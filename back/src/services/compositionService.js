@@ -57,4 +57,34 @@ async function calculerCompositionPack(type) {
   };
 }
 
-module.exports = { typeDepuisSlug, calculerCompositionPack };
+/**
+ * Synthèse coût et marge par pack (écran Référentiel et son export), même règle que calculerCompositionPack : produits
+ * « base fixe » actifs, quantité positive, quantité × prix ; un prix manquant rend le coût incomplet. Méthode du
+ * référentiel : coût réel = matières × coefficient ; prix calculé = coût réel ÷ (1 − marge cible) ; marge réelle =
+ * 1 − coût réel ÷ prix de vente. Arrondi au franc à la fin seulement (comme le simulateur). Coût incomplet, pack sans
+ * produit ou coefficient inconnu : coût réel, prix calculé et marge réelle vides (aucune valeur inventée).
+ * @param {{ type, prix, quantites, deletedAt? }[]} produits - forme de GET /api/admin/referentiel
+ * @param {{ type, nom, prixVente }[]} packs
+ * @param {{ coefficient: number|null, margeCiblePct: number|null }} parametres
+ * @returns {{ type, nom, prixManquants, coutMatieres, coutReel, prixCalcule, prixVente, margeReellePct }[]}
+ */
+function syntheseCouts(produits, packs, { coefficient, margeCiblePct }) {
+  return packs.map(({ type, nom, prixVente }) => {
+    const lignes = produits.filter(p => p.type === 'base fixe' && !p.deletedAt && p.quantites?.[type] > 0);
+    const connues = lignes.filter(p => p.prix !== null && p.prix !== undefined);
+    const matieres = connues.reduce((s, p) => s + p.quantites[type] * p.prix, 0);
+    const complet = lignes.length > 0 && connues.length === lignes.length;
+    const cout = complet && coefficient !== null && coefficient !== undefined ? matieres * coefficient : null;
+    return {
+      type, nom,
+      prixManquants: lignes.length - connues.length,
+      coutMatieres: Math.round(matieres), // Somme des prix connus : incomplète si prixManquants > 0
+      coutReel: cout === null ? null : Math.round(cout),
+      prixCalcule: cout === null || margeCiblePct === null || margeCiblePct === undefined ? null : Math.round(cout / (1 - margeCiblePct / 100)),
+      prixVente: prixVente ?? null,
+      margeReellePct: cout === null || !prixVente ? null : Math.round((1 - cout / prixVente) * 1000) / 10
+    };
+  });
+}
+
+module.exports = { typeDepuisSlug, calculerCompositionPack, syntheseCouts };

@@ -54,4 +54,7 @@ function ecrireCsv(lignes) {
   return '﻿' + lignes.map(l => l.map(echapper).join(';')).join('\r\n');
 }
 
-module.exports = { lireCsv, lireNombre, ecrireCsv };
+// Nombre pour une cellule d'Excel en français (virgule décimale) ; vide si absent
+const nombreCsv = (n) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
+
+module.exports = { lireCsv, lireNombre, ecrireCsv, nombreCsv };
