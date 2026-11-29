@@ -140,6 +140,12 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/components/admin/bases/produits/ProductManagement.vue')
       },
       {
+        path: 'referentiel',
+        name: 'referentiel-page',
+        meta: { roles: ACCES.referentiel.lecture },
+        component: () => import('@/components/admin/referentiel/ReferentielView.vue')
+      },
+      {
         path: 'formulas',
         name: 'formulas-page',
         meta: { roles: ACCES.donneesBase.lecture },

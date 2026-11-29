@@ -8,7 +8,8 @@ import { X, ClipboardCopy } from 'lucide-vue-next'
 import Swal from 'sweetalert2'
 import api from '@/stores/api'
 import { messageErreur } from '@/services/erreurs'
-import { modeleReferentiel, colonnesFacultatives, peutAppliquerReferentiel, lignesAffichees, type ReponseReferentiel } from '@/services/importReferentiel'
+import { modeleReferentiel, colonnesFacultatives, peutAppliquerReferentiel, type ReponseReferentiel } from '@/services/importReferentiel'
+import ApercuReferentiel from '@/components/admin/referentiel/ApercuReferentiel.vue'
 import { usePacks } from '@/composables/usePacks'
 
 const emit = defineEmits<{ fermer: []; importe: [message: string] }>()
@@ -20,12 +21,10 @@ const texteVerifie = ref<string | null>(null) // Texte de la dernière vérifica
 const apercu = ref<ReponseReferentiel | null>(null)
 const erreur = ref('')
 const enCours = ref(false)
-const masquerInchangees = ref(true)
 const modeleCopie = ref(false)
 
 const applicable = computed(() => peutAppliquerReferentiel(apercu.value, texte.value, texteVerifie.value))
 const texteModifie = computed(() => texteVerifie.value !== null && texte.value !== texteVerifie.value)
-const lignes = computed(() => (apercu.value ? lignesAffichees(apercu.value.lignes, masquerInchangees.value) : []))
 
 async function envoyer(appliquer: boolean) {
   const t = texte.value
@@ -82,8 +81,6 @@ async function copierModele() {
   }
 }
 
-const libelleStatut = { creation: 'Création', modification: 'Modifiée', inchange: 'Inchangée', erreur: 'Erreur' }
-const classeStatut = { creation: 'bg-savane/10 text-savane', modification: 'bg-foret/10 text-foret', inchange: 'bg-creme2 text-gris', erreur: 'bg-red-50 text-red-800' }
 const champ = 'w-full px-3 py-2 rounded-xl border border-creme2 bg-creme text-noir focus:outline-none focus:border-foret'
 </script>
 
@@ -131,47 +128,7 @@ const champ = 'w-full px-3 py-2 rounded-xl border border-creme2 bg-creme text-no
     </form>
 
     <section v-if="apercu" aria-labelledby="referentiel-apercu-titre" class="space-y-3">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="referentiel-apercu-titre" class="font-bold text-noir text-sm">Aperçu</h3>
-        <p class="text-[11px]" aria-live="polite">
-          {{ apercu.message }}
-          <span class="block sm:inline">
-            {{ apercu.resume.modifications }} modifié(s) · {{ apercu.resume.creations }} créé(s) · {{ apercu.resume.inchanges }} inchangé(s)<span v-if="apercu.resume.erreurs" class="text-red-700 font-bold"> · {{ apercu.resume.erreurs }} en erreur</span>
-          </span>
-        </p>
-      </div>
-      <label class="inline-flex items-center gap-2 cursor-pointer text-[11px] font-semibold">
-        <input v-model="masquerInchangees" type="checkbox" class="accent-foret" /> Masquer les lignes inchangées
-      </label>
-
-      <p v-if="!lignes.length" class="text-center py-4 text-gris">Toutes les lignes sont inchangées.</p>
-      <div v-else v-defilable="'Aperçu du référentiel'" class="overflow-x-auto border border-creme2 rounded-xl">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="bg-creme border-b border-creme2 text-[10px] font-bold uppercase tracking-wider text-gris">
-              <!-- Statut et détail d'abord : ce qu'il faut corriger reste visible sur téléphone -->
-              <th scope="col" class="py-2 px-3">Ligne</th>
-              <th scope="col" class="py-2 px-3">Statut</th>
-              <th scope="col" class="py-2 px-3">Détail</th>
-              <th scope="col" class="py-2 px-3">Réf.</th>
-              <th scope="col" class="py-2 px-3">Produit</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-creme2 text-noir">
-            <tr v-for="l in lignes" :key="l.ligne" class="align-top">
-              <td class="py-2 px-3 font-mono">{{ l.ligne }}</td>
-              <td class="py-2 px-3"><span :class="[classeStatut[l.statut], 'px-2 py-0.5 rounded font-bold whitespace-nowrap']">{{ libelleStatut[l.statut] }}</span></td>
-              <td class="py-2 px-3 min-w-[14rem]">
-                <ul v-if="l.messages.length" class="space-y-0.5 text-red-800"><li v-for="(m, i) in l.messages" :key="i">{{ m }}</li></ul>
-                <ul v-else-if="l.changements.length" class="space-y-0.5"><li v-for="(c, i) in l.changements" :key="i">{{ c }}</li></ul>
-                <span v-else class="text-gris">—</span>
-              </td>
-              <td class="py-2 px-3 font-mono whitespace-nowrap">{{ l.reference || '—' }}</td>
-              <td class="py-2 px-3 font-bold whitespace-nowrap">{{ l.produit || '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <ApercuReferentiel :apercu="apercu" />
 
       <p v-if="texteModifie" class="p-2 rounded-lg bg-amber-50 text-amber-900 text-[11px]">Le tableau a changé depuis la vérification : cliquez de nouveau sur « Vérifier ».</p>
       <p v-else-if="apercu.resume.erreurs" class="p-2 rounded-lg bg-red-50 text-red-800 text-[11px]">Corrigez les lignes en erreur, puis vérifiez de nouveau. Rien n'est enregistré tant qu'une ligne est en erreur.</p>
