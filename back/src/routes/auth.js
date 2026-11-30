@@ -9,6 +9,7 @@ const nutritionC = require('../controllers/NutritionController');
 const avisC = require('../controllers/AvisController');
 const ficheC = require('../controllers/FicheController');
 const vipC = require('../controllers/VipController');
+const bonusC = require('../controllers/admin/BonusController');
 const { limiteTentatives } = require('../middlewares/limiteTentatives');
 
 // Force brute : 5 échecs de connexion par compte en 15 minutes, 30 par adresse IP ;
@@ -77,6 +78,9 @@ router.get('/fiches', verifyToken, ficheC.fichesPubliees);
 router.post('/vip/code', verifyToken, limiteCodeVip, vipC.utiliserCode);
 router.get('/vip/catalogue', verifyToken, vipC.catalogueVip);
 router.post('/vip/commande', verifyToken, limiteCommandes, orderC.saveAchatLibre);
+
+// Mes bonus (saisis par l'admin ; sans les annulés)
+router.get('/bonus', verifyToken, bonusC.mesBonus);
 
 module.exports = router;
         

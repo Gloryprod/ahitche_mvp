@@ -47,6 +47,8 @@ const ACCES = {
   nutrition:     { lecture: ['admin', 'nutritionniste'],                            ecriture: ['admin', 'nutritionniste'] },
   repas:         { lecture: ['admin', 'gestionnaire', 'nutritionniste', 'coordinateur'], ecriture: ['admin', 'gestionnaire', 'nutritionniste'] },
   avis:          { lecture: ['admin', 'coordinateur'],                              ecriture: ['admin'] },
+  // Bonus des clients (produit offert, réduction, remplacement…) : information sans effet sur le prix d'une commande
+  bonus:         { lecture: ['admin', 'coordinateur'],                              ecriture: ['admin'] },
   // Référentiel des packs : prix unitaires et quantités par pack, coût et marge par pack (pas les gestionnaires, D-17) ;
   // le prix de vente d'un pack reste à l'admin (contrôlé dans le contrôleur)
   referentiel:   { lecture: ['admin', 'comptable', 'coordinateur'],                 ecriture: ['admin', 'comptable'] },

@@ -7,18 +7,26 @@ const { ANNULABLES_PAR_CLIENT } = require('../services/commandeService');
 const { prixDeVente } = require('../services/formuleService');
 const { lireAchatLibre, preparerLignes, enregistrerAchatLibre } = require('../services/achatLibreService');
 
-const CHAMPS_CLIENT = 'reference formule formuleSlug typeCommande total modePaiement statut creneau dateLivraison paiement.statut createdAt demandesLibres';
+const CHAMPS_CLIENT = 'reference formule formuleSlug typeCommande total modePaiement statut creneau dateLivraison paiement.statut paiement.date paiement.reference remise.montant remise.statut createdAt demandesLibres';
 
 // Commande telle que renvoyée au client (liste et réponse à la création) : jamais le coût interne de la course,
 // le livreur, les notes internes, l'historique avec les identifiants de l'équipe, ni les prix du catalogue d'un pack.
 // Achat libre : ses lignes (au prix VIP, celui que paie le client) et ses demandes libres, sans le motif interne.
+// Reçu de livraison : la remise seulement validée (jamais son motif ni qui l'a demandée), la référence Mobile Money
+// seulement une fois payé.
 function versClient(o, lignes = []) {
+    const paye = o.paiement?.statut === 'Payé';
     const commande = {
         _id: o._id, reference: o.reference, formule: o.formule, formuleSlug: o.formuleSlug,
         typeCommande: o.typeCommande || 'pack', total: o.total,
+        remise: o.remise?.statut === 'Validée' ? (o.remise.montant ?? 0) : 0,
         modePaiement: o.modePaiement, statut: o.statut,
         creneau: o.creneau ?? { date: null, periode: null }, dateLivraison: o.dateLivraison ?? null,
-        paiement: { statut: o.paiement?.statut ?? 'En attente' }, createdAt: o.createdAt
+        paiement: {
+            statut: o.paiement?.statut ?? 'En attente', date: o.paiement?.date ?? null,
+            reference: paye && o.modePaiement === 'Mobile Money' ? (o.paiement?.reference || '') : ''
+        },
+        createdAt: o.createdAt
     };
     if (commande.typeCommande !== 'achat-libre') return commande;
     return {
