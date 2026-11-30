@@ -9,6 +9,7 @@ import {
   Users,
   MessageSquareQuote,
   Crown,
+  Gift,
   Tags,
   Carrot,
   Megaphone,
@@ -68,6 +69,7 @@ export const GROUPES_MENU: GroupeMenu[] = [
       { id: 'clients', nom: 'Clients', icone: Users, chemin: '/dashboard/admin/clients', section: 'clients', motsCles: ['client', 'contact', 'téléphone', 'adresse', 'quartier'] },
       { id: 'avis', nom: 'Avis clients', icone: MessageSquareQuote, chemin: '/dashboard/admin/avis', section: 'avis', motsCles: ['avis', 'témoignage', 'note', 'publier', 'à valider'], compteur: 'avisAValider' },
       { id: 'vip', nom: 'Codes VIP', icone: Crown, chemin: '/dashboard/admin/vip', section: 'vip', motsCles: ['vip', 'code', 'achat libre', 'remise'] },
+      { id: 'bonus', nom: 'Bonus clients', icone: Gift, chemin: '/dashboard/admin/bonus', section: 'bonus', motsCles: ['bonus', 'cadeau', 'produit offert', 'réduction', 'remplacement', 'geste commercial', 'manquant', 'abîmé'] },
     ],
   },
   {

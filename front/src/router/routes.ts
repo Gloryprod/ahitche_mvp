@@ -103,6 +103,12 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/components/admin/vip/CodesVip.vue')
       },
       {
+        path: 'bonus',
+        name: 'bonus-page',
+        meta: { roles: ACCES.bonus.lecture },
+        component: () => import('@/components/admin/bonus/BonusClients.vue')
+      },
+      {
         path: 'equipe',
         name: 'equipe-page',
         meta: { roles: ACCES.equipe.lecture },

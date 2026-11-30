@@ -8,7 +8,7 @@ export const EQUIPE: Role[] = ['admin', 'gestionnaire', 'comptable', 'nutritionn
 export type Section =
   | 'tableauDeBord' | 'commandes' | 'clients' | 'stock' | 'prestataires' | 'logistique'
   | 'finances' | 'simulateurs' | 'nutrition' | 'repas' | 'avis' | 'donneesBase' | 'contenus' | 'complements' | 'mesures' | 'parametres'
-  | 'fiches' | 'vip' | 'equipe' | 'site' | 'referentiel'
+  | 'fiches' | 'vip' | 'equipe' | 'site' | 'referentiel' | 'bonus'
 
 export const ACCES: Record<Section, { lecture: Role[]; ecriture: Role[] }> = {
   tableauDeBord: { lecture: ['admin', 'gestionnaire', 'comptable', 'coordinateur'], ecriture: [] },
@@ -22,6 +22,8 @@ export const ACCES: Record<Section, { lecture: Role[]; ecriture: Role[] }> = {
   nutrition:     { lecture: ['admin', 'nutritionniste'],                            ecriture: ['admin', 'nutritionniste'] },
   repas:         { lecture: ['admin', 'gestionnaire', 'nutritionniste', 'coordinateur'], ecriture: ['admin', 'gestionnaire', 'nutritionniste'] },
   avis:          { lecture: ['admin', 'coordinateur'],                              ecriture: ['admin'] },
+  // Bonus des clients (produit offert, réduction, remplacement…) : information sans effet sur le prix d'une commande
+  bonus:         { lecture: ['admin', 'coordinateur'],                              ecriture: ['admin'] },
   // Écrans de gestion du catalogue seulement : le serveur ouvre la lecture des données de base à toute l'équipe
   // (back/src/config/roles.js), dont les écrans du stock et des commandes ont besoin. Différence voulue (D-17).
   donneesBase:   { lecture: ['admin', 'comptable', 'nutritionniste', 'coordinateur'], ecriture: ['admin'] },

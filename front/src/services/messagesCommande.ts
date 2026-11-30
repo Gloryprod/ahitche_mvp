@@ -1,6 +1,7 @@
 import { quantiteEtUnite } from '@/config/vip'
 
-// Messages WhatsApp pré-remplis des commandes de l'espace client : pack (« Commander rapidement ») et achat libre VIP.
+// Messages WhatsApp pré-remplis des commandes de l'espace client : pack (« Commander rapidement »), achat libre VIP et
+// signalement d'un produit manquant ou abîmé.
 // Le montant et la référence viennent de la commande enregistrée par le serveur quand elle existe.
 
 export interface InfosLivraison {
@@ -25,6 +26,20 @@ export function texteLivraison(infos: InfosLivraison): string {
   texte += `- *Contact de livraison :* ${infos.telephone || 'Non spécifié'}`
   return texte
 }
+
+// Pack (« Commander rapidement », « Prochain renouvellement ») : montant et référence de la commande enregistrée,
+// sinon prix de vente de la formule
+export function messageCommandePack(commande: { formule: string; montant: number | null; reference?: string }, infos: InfosLivraison): string {
+  let message = `Bonjour Ahitché ! 👋\n\n`
+  message += `Je souhaite commander la formule *${commande.formule}*`
+  message += commande.montant ? ` (${fcfa(commande.montant)}).\n` : `.\n`
+  message += commande.reference ? `Référence de commande : *${commande.reference}*\n\n` : `\n`
+  return message + texteLivraison(infos)
+}
+
+// Produit manquant ou abîmé à la livraison (garantie : remplacé à l'identique à la livraison suivante)
+export const messageSignalement = (reference: string) =>
+  `Bonjour Ahitché, il manque un produit ou un produit est abîmé dans ma commande ${reference} : …`
 
 // Achat libre enregistré : référence, total fixé par le serveur, demandes libres dont le prix reste à confirmer
 export function messageAchatLibre(commande: { reference: string; total: number; demandesAChiffrer: number }, infos: InfosLivraison): string {
