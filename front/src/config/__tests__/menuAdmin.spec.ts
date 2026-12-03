@@ -17,7 +17,7 @@ describe('menu du back-office', () => {
   })
 
   it('trouve un outil par son nom ou ses mots-clés, sans tenir compte des accents', () => {
-    expect(noms('prix')).toEqual(['Site public', 'Formules et prix', 'Produits (catalogue)'])
+    expect(noms('prix')).toEqual(['Site public', 'Formules et prix', 'Produits (catalogue)', 'Référentiel'])
     expect(noms('livreur')).toEqual(['Logistique', 'Équipe et accès'])
     expect(noms('fournisseur')).toEqual(['Bons de commande', 'Prestataires'])
     expect(noms('photo')).toEqual(['Site public', 'Compléments de la semaine', 'Fiches produits'])
@@ -44,6 +44,13 @@ describe('menu du back-office', () => {
     const ids = (role: Parameters<typeof filtrerMenu>[0]) => filtrerMenu(role).flatMap(g => g.entrees.map(e => e.id))
     expect(ids('coordinateur')).toContain('site')
     expect(ids('gestionnaire')).not.toContain('site')
+  })
+
+  it('ouvre le « Référentiel » à l’admin, au comptable et au coordinateur, pas au gestionnaire', () => {
+    const ids = (role: Parameters<typeof filtrerMenu>[0]) => filtrerMenu(role).flatMap(g => g.entrees.map(e => e.id))
+    for (const role of ['admin', 'comptable', 'coordinateur'] as const) expect(ids(role)).toContain('referentiel')
+    expect(ids('gestionnaire')).not.toContain('referentiel')
+    expect(noms('excel')).toEqual(['Référentiel'])
   })
 
   it('n’affiche que les sections que le rôle peut lire', () => {

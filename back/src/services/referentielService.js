@@ -14,6 +14,8 @@
 //    d'alerte et prix VIP aussi ; jamais deux fois (unité déjà la bonne : rien à convertir).
 // Tout ou rien, dans une transaction : une ligne en erreur et rien n'est enregistré ; simulation : transaction
 // annulée. Chaque produit modifié ou créé est journalisé, plus une ligne de résumé.
+// Mode « écran » (écran Référentiel de l'admin, controllers/admin/ReferentielController.js) : produits existants
+// seulement, référence et type inchangés ; un produit introuvable est une erreur de sa ligne, jamais créé.
 const Product = require('../models/product');
 const Category = require('../models/category');
 const PurchaseOrder = require('../models/purchaseOrder');
@@ -111,7 +113,7 @@ function lireLignes(texte, packs) {
 }
 
 // Produit visé (ou création) et changements de chaque ligne sans erreur de lecture ; motifs ajoutés aux lignes
-async function preparer(lignes, packs, s) {
+async function preparer(lignes, packs, s, ecran) {
   const produits = await Product.find({ deletedAt: null }).session(s);
   const categories = await Category.find({ deletedAt: null }).session(s);
   const parNom = new Map(), parRef = new Map();
@@ -127,6 +129,11 @@ async function preparer(lignes, packs, s) {
     if (p === 'double') { l.messages.push('Plusieurs produits portent ce nom en base'); continue; }
     if (!p && parRef.has(l.reference)) {
       l.messages.push(`La référence ${l.reference} est « ${parRef.get(l.reference).name} » en base (nom différent : corrige le tableau ou le nom dans l'admin)`);
+      continue;
+    }
+    if (!p && ecran) { l.messages.push('Produit inconnu : créez-le dans Produits'); continue; }
+    if (p && ecran && (p.reference !== l.reference || p.type !== l.type)) {
+      l.messages.push(`En base : référence ${p.reference ?? 'vide'}, type ${p.type} ; seuls le prix et les quantités se modifient ici (rechargez l'écran ou corrigez dans Produits)`);
       continue;
     }
     if (p && cibles.has(String(p._id))) { l.messages.push('Produit déjà visé par une autre ligne'); continue; }
@@ -215,7 +222,7 @@ const champsJournal = (p, packs) => ({
   quantites: Object.fromEntries(packs.map(k => [k, p.quantites?.[k] ?? null])), seuilAlerte: p.seuilAlerte ?? null, cetteSemaine: !!p.cetteSemaine
 });
 
-async function ecrire(lignes, packs, req, s) {
+async function ecrire(lignes, packs, req, s, origine) {
   const aEcrire = lignes.filter(l => l.statut === 'creation' || l.statut === 'modification');
   // Références provisoires d'abord : deux produits peuvent échanger leurs références sans heurter l'index unique
   for (const l of aEcrire) {
@@ -227,7 +234,7 @@ async function ecrire(lignes, packs, req, s) {
       await Product.updateOne({ _id: l.p._id }, { $set: l.maj }, { session: s, runValidators: true });
       await journaliser(req, {
         action: 'Modification', entite: 'Produit', entiteId: l.p._id,
-        resume: `Produit ${l.reference} · ${l.p.name} (référentiel) : ${l.changements.join(' ; ')}`,
+        resume: `Produit ${l.reference} · ${l.p.name} (${origine}) : ${l.changements.join(' ; ')}`,
         avant: champsJournal(l.p, packs), apres: champsJournal({ ...l.p.toObject(), ...l.maj }, packs)
       }, s);
       continue;
@@ -243,15 +250,16 @@ async function ecrire(lignes, packs, req, s) {
 /**
  * Import d'un tableau du référentiel (texte collé ou fichier). Démarre la transaction de la session ; simulation
  * (appliquer = false) : annulée. Une ligne en erreur : rien n'est enregistré.
+ * @param {{ ecran?: boolean }} [options] - ecran : mode restreint de l'écran Référentiel (voir en tête du fichier)
  * @returns {{ statut: number, corps: object }} 400 { message } pour une erreur de fichier ; sinon message, resume, lignes
  */
-async function importerReferentiel(req, texte, appliquer, session) {
+async function importerReferentiel(req, texte, appliquer, session, { ecran = false } = {}) {
   const packs = await typesPacks(); // Packs de la base : une colonne quantite_<type> par pack
   const lu = lireLignes(texte, packs);
   if (lu.erreur) return { statut: 400, corps: { message: lu.erreur } };
   const { lignes } = lu;
   session.startTransaction();
-  await preparer(lignes, packs, session);
+  await preparer(lignes, packs, session, ecran);
   const compte = (statut) => lignes.filter(l => l.statut === statut).length;
   const resume = { lignes: lignes.length, creations: compte('creation'), modifications: compte('modification'), inchanges: compte('inchange'), erreurs: compte('erreur') };
   const corps = (message) => ({
@@ -267,15 +275,15 @@ async function importerReferentiel(req, texte, appliquer, session) {
     await annulerTransaction(session);
     return { statut: 200, corps: corps('Aucun changement : le catalogue suit déjà le tableau.') };
   }
-  await ecrire(lignes, packs, req, session);
+  await ecrire(lignes, packs, req, session, ecran ? 'écran Référentiel' : 'référentiel');
   const bilan = [resume.modifications && pluriel(resume.modifications, 'modification'), resume.creations && pluriel(resume.creations, 'création')].filter(Boolean).join(', ');
   if (!appliquer) {
     await annulerTransaction(session);
     return { statut: 200, corps: corps(`Prêt : ${bilan}.`) };
   }
-  await journaliser(req, { action: 'Import', entite: 'Produit', resume: `Import du référentiel : ${bilan}` }, session);
+  await journaliser(req, { action: ecran ? 'Modification' : 'Import', entite: 'Produit', resume: `${ecran ? 'Écran Référentiel' : 'Import du référentiel'} : ${bilan}` }, session);
   await session.commitTransaction();
-  return { statut: 201, corps: corps(`Référentiel importé : ${bilan}.`) };
+  return { statut: 201, corps: corps(`Référentiel ${ecran ? 'enregistré' : 'importé'} : ${bilan}.`) };
 }
 
 module.exports = { importerReferentiel, MAX_OCTETS };

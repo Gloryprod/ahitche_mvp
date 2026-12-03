@@ -24,6 +24,7 @@ const vipC = require('../controllers/VipController');
 const equipeC = require('../controllers/admin/EquipeController');
 const compteurC = require('../controllers/admin/CompteurController');
 const siteC = require('../controllers/admin/SiteController');
+const referentielC = require('../controllers/admin/ReferentielController');
 const enqueteC = require('../controllers/admin/EnqueteController');
 const { verifyToken, checkRole, acces } = require('../middlewares/auth');
 const { EQUIPE, ACCES } = require('../config/roles');
@@ -55,6 +56,7 @@ router.use('/fiches', acces(ACCES.fiches));
 router.use('/vip', acces(ACCES.vip));
 router.use('/equipe', acces(ACCES.equipe));
 router.use('/site', acces(ACCES.site));
+router.use('/referentiel', acces(ACCES.referentiel));
 router.use('/enquete', acces(ACCES.enquete));
 
 // Compteurs du menu admin (pastilles) : lecture pour toute l'équipe, aucune écriture. Ce n'est pas une section :
@@ -160,6 +162,16 @@ router.get('/site', siteC.listerContenus);
 router.get('/site/:cle/versions/:id', siteC.voirVersion);
 router.put('/site/:cle', siteC.publierContenu); // { valeurs }
 router.post('/site/:cle/versions/:id/restaurer', siteC.restaurerVersion);
+
+// Référentiel des packs : prix unitaires et quantités par pack (écriture admin et comptable), synthèse, historique, export
+router.get('/referentiel', referentielC.obtenirReferentiel);
+router.get('/referentiel/historique', referentielC.obtenirHistorique); // ?produit=<id>&limite=<n> (100 par défaut, 500 au plus)
+router.get('/referentiel/export', referentielC.exporterReferentiel);
+// Jusqu'à 200 produits par appel (aperçu puis enregistrement) : 60 appels par compte en 10 minutes
+router.post('/referentiel/enregistrer', limiteTentatives({
+  nom: 'referentielEcran', minutes: 10, maxParCompte: 60, maxParIp: 120, compteDe: (req) => String(req.user?.id ?? ''), message: "Trop d'enregistrements à la suite."
+}), referentielC.enregistrerReferentiel);
+router.patch('/referentiel/packs/:packType/prix', referentielC.changerPrixPack); // Prix de vente : admin seulement (contrôlé dans le contrôleur)
 
 // --- Formules / Packs ---
 // Liste des packs (Formules en base) : toute l'équipe ; création : admin seulement (écriture des données de base)

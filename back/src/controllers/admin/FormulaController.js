@@ -27,12 +27,16 @@ async function getPackDetails(req, res) {
   }
 }
 
-async function updateFormulaPrice(req, res) {
-  try {
-    const { packType } = req.params;
-    const { prixFixe } = req.body;
+// Prix de vente d'un pack (prixCommercial), fixé par l'admin et journalisé : écran Formules
+// (PATCH /formulas/:packType/price, { prixFixe }) et écran Référentiel (PATCH /referentiel/packs/:packType/prix, { prix })
+const updateFormulaPrice = (req, res) => changerPrixFormule(req, res, req.body?.prixFixe);
 
-    const type = packType.toLowerCase();
+async function changerPrixFormule(req, res, prixFixe) {
+  try {
+    const type = String(req.params.packType).toLowerCase();
+    if (!TYPE_PACK.test(type)) {
+      return res.status(400).json({ success: false, message: 'Type de pack invalide.' });
+    }
 
     if (typeof prixFixe !== 'number' || !Number.isFinite(prixFixe) || prixFixe < 0) {
       return res.status(400).json({ 
@@ -202,6 +206,7 @@ async function updateFormulaDisponibilite(req, res) {
 module.exports = {
   getPackDetails,
   updateFormulaPrice,
+  changerPrixFormule,
   updateFormulaCycle,
   updateFormulaDisponibilite,
   listerPacksEquipe,

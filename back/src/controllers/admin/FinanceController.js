@@ -14,7 +14,7 @@ const { lireNombre: lireDecimal } = require('../../utils/texte');
 
 // Montant facultatif : vide = 0, sinon décimal strict (« 0x10 » et « 1e2 » refusés)
 const montantOuZero = (v) => (v === undefined || v === null || (typeof v === 'string' && v.trim() === '') ? 0 : lireDecimal(v));
-const { lireCsv, lireNombre, ecrireCsv } = require('../../utils/csv');
+const { lireCsv, lireNombre, ecrireCsv, nombreCsv } = require('../../utils/csv');
 const { ficheJustificatif, lienSigne, supprimerFichier, DUREE_LIEN_SECONDES } = require('../../services/justificatifService');
 const { moisProjet, bornesMois, MOIS_CONVENTION, etatPieces, appliquerValiditeAudit, estMoisClos } = require('../../services/financeService');
 const { SOURCES_FINANCEMENT, MODES_PAIEMENT_DEPENSE } = require('../../config/convention');
@@ -588,7 +588,6 @@ async function supprimerJustificatif(req, res) {
 // Exports CSV (Excel, séparateur « ; ») : dépenses (par mois du projet) et registres obligatoires
 // ------------------------------------------------------------------
 
-const nombreCsv = (n) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
 const libelleCategorie = (d) => (d.categorie === 'Budget' ? `${d.referenceLigne}${d.sousLigne && d.sousLigne !== d.referenceLigne ? ` (${d.sousLigne})` : ''}` : d.typeExploitation || '');
 
 // GET /api/admin/finances/depenses/export?mois=M4

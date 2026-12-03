@@ -29,6 +29,7 @@ import {
   ListTree,
   UserCog,
   PanelsTopLeft,
+  FileSpreadsheet,
 } from 'lucide-vue-next'
 import { peutLire, type Role, type Section } from './roles'
 
@@ -109,6 +110,7 @@ export const GROUPES_MENU: GroupeMenu[] = [
     titre: 'Réglages',
     entrees: [
       { id: 'produits', nom: 'Produits (catalogue)', icone: Package, chemin: '/dashboard/admin/products', section: 'donneesBase', motsCles: ['produit', 'catalogue', 'prix', 'unité', 'article'] },
+      { id: 'referentiel', nom: 'Référentiel', icone: FileSpreadsheet, chemin: '/dashboard/admin/referentiel', section: 'referentiel', motsCles: ['référentiel', 'excel', 'prix unitaire', 'quantité', 'composition', 'coût', 'marge', 'historique', 'export'] },
       { id: 'categorie', nom: 'Catégories', icone: FolderTree, chemin: '/dashboard/admin/categories', section: 'donneesBase', motsCles: ['catégorie', 'famille', 'classement'] },
       { id: 'regles', nom: 'Règles de composition', icone: ListTree, chemin: '/dashboard/admin/regles', section: 'donneesBase', motsCles: ['règle', 'composition', 'multiplicateur'] },
       { id: 'equipe', nom: 'Équipe et accès', icone: UserCog, chemin: '/dashboard/admin/equipe', section: 'equipe', motsCles: ['équipe', 'compte', 'livreur', 'rôle', 'mot de passe', 'accès', 'utilisateur'] },
