@@ -25,6 +25,8 @@ import {
   Wallet,
   Calculator,
   Salad,
+  Apple,
+  Target,
   Package,
   FolderTree,
   ListTree,
@@ -105,6 +107,8 @@ export const GROUPES_MENU: GroupeMenu[] = [
       { id: 'finances', nom: 'Finances', icone: Wallet, chemin: '/dashboard/admin/finances', section: 'finances', motsCles: ['dépense', 'budget', 'justificatif', 'taux', 'audit', 'convention', 'comptabilité'] },
       { id: 'simulateur', nom: 'Simulateurs', icone: Calculator, chemin: '/dashboard/admin/simulateurs', section: 'simulateurs', motsCles: ['simulation', 'marge', 'coût', 'rentabilité', 'objectif', 'paramètres'] },
       { id: 'nutrition', nom: 'Nutrition', icone: Salad, chemin: '/dashboard/admin/nutrition', section: 'nutrition', motsCles: ['nutritionniste', 'suivi alimentaire', 'équilibre'] },
+      { id: 'valeurs-nutritionnelles', nom: 'Valeurs nutritionnelles', icone: Apple, chemin: '/dashboard/admin/valeurs-nutritionnelles', section: 'nutrition', motsCles: ['nutritionniste', 'fiche nutritionnelle', 'kcal', 'énergie', 'protéines', 'lipides', 'glucides', 'usda', 'ciqual', 'famille d’aliments'] },
+      { id: 'reperes-alimentaires', nom: 'Repères et règles', icone: Target, chemin: '/dashboard/admin/reperes-alimentaires', section: 'nutrition', motsCles: ['nutritionniste', 'repères alimentaires', 'règle', 'coefficient', 'équivalent adulte', 'fruits et légumes', 'objectif du mois', 'oms', 'fao', 'simulation'] },
     ],
   },
   {
