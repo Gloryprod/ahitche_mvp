@@ -44,6 +44,11 @@ import { lienWhatsApp, WHATSAPP_AFFICHAGE, RESEAUX_SOCIAUX } from '@/config/cont
           texte sont publiés sur le site avec votre accord, après validation par notre équipe.
         </p>
         <p class="mt-2">
+          Si vous activez l'analyse de vos livraisons, les produits livrés et la composition de votre foyer servent aussi à
+          calculer des repères d'équilibre alimentaire, sans aucune donnée de santé ; vous pouvez la désactiver à tout moment
+          depuis votre espace client.
+        </p>
+        <p class="mt-2">
           Conformément à la loi n° 2017-20 du 20 avril 2018 portant Code du numérique en République du Bénin, vous pouvez
           demander l'accès à vos données, leur rectification ou leur suppression en nous écrivant sur WhatsApp.
           Les informations de votre suivi alimentaire et votre avis se suppriment aussi directement depuis votre espace client.

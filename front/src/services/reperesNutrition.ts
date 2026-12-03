@@ -1,4 +1,4 @@
-import { FAMILLES, TRANCHES_COMPTEES, type CodeFamille, type Indicateur, type TrancheComptee } from '@/config/nutrition'
+import { FAMILLES, TRANCHES_COMPTEES, VERSION_ANALYSE, type CodeFamille, type Indicateur, type TrancheComptee } from '@/config/nutrition'
 
 // Repères alimentaires (lot 1) : formes des réponses de l'API (section nutrition) et fonctions pures des écrans.
 // Aucune fonction n'invente de valeur : un champ vide part vide (null) et le serveur refait tous les contrôles.
@@ -142,6 +142,7 @@ export interface ReponseReperes {
   publieLe: string | null
   publiePar: string | null
   versions: VersionReperes[]
+  ouvertClients: boolean // Analyse ouverte aux clients par l'admin (lot 2)
 }
 
 export const valeursVides = (): ValeursReperes => ({
@@ -270,3 +271,85 @@ export const formaterGrammes = (g: number) => (g >= 1000 ? `${formaterNombre(g /
 // Largeur d'une barre en % de la plus grande ; une famille livrée reste visible (2 % au moins)
 export const largeurBarre = (valeur: number, max: number) =>
   (max > 0 && valeur > 0 ? Math.max(2, Math.round((valeur / max) * 100)) : 0)
+
+// ---------- Espace client : analyse des livraisons (lot 2) ----------
+
+export interface AnalyseClient { active: boolean; date: string | null; version: string }
+export interface AccordWhatsApp { actif: boolean; date: string | null }
+// Champs de GET /api/auth/nutrition utiles à l'onglet « Alimentation » (le reste sert à SuiviAlimentaire.vue)
+export interface SuiviClient {
+  profil: object | null // Questionnaire rempli (foyer)
+  ouvertClients: boolean
+  analyse: AnalyseClient | null
+  accordWhatsApp: AccordWhatsApp | null
+  famillesAilleurs: CodeFamille[]
+}
+
+// Pas encore ouverte par l'admin : « Bientôt » ; ouverte : consentement tant que l'analyse n'est pas active avec le
+// texte affiché ici (un accord donné à une ancienne version se redemande, comme le fait le serveur)
+export type EtatAlimentation = 'bientot' | 'inactive' | 'active'
+export const etatAlimentation = (s: Pick<SuiviClient, 'ouvertClients' | 'analyse'>): EtatAlimentation => {
+  if (!s.ouvertClients) return 'bientot'
+  return s.analyse?.active && s.analyse.version === VERSION_ANALYSE ? 'active' : 'inactive'
+}
+
+// Familles connues, dans l'ordre de FAMILLES, sans doublon
+const famillesConnues = (codes: readonly string[]): CodeFamille[] => FAMILLES.map(f => f.code).filter(c => codes.includes(c))
+
+export interface ReglagesAnalyse { famillesAilleurs: string[]; accordWhatsApp: boolean }
+
+// Corps de POST /api/auth/nutrition/analyse : l'accord vient de la case cochée, jamais d'office
+export const corpsActivation = (r: ReglagesAnalyse & { consentement: boolean }) => ({
+  consentement: r.consentement === true,
+  version: VERSION_ANALYSE,
+  accordWhatsApp: r.accordWhatsApp === true,
+  famillesAilleurs: famillesConnues(r.famillesAilleurs),
+})
+
+// Corps de PATCH /api/auth/nutrition/analyse
+export const corpsModificationAnalyse = (r: ReglagesAnalyse) => ({
+  famillesAilleurs: famillesConnues(r.famillesAilleurs),
+  accordWhatsApp: r.accordWhatsApp === true,
+})
+
+export const reglagesIdentiques = (a: ReglagesAnalyse, b: ReglagesAnalyse) =>
+  JSON.stringify(corpsModificationAnalyse(a)) === JSON.stringify(corpsModificationAnalyse(b))
+
+// GET /api/auth/nutrition/reperes : 90 derniers jours ; sans livraison, { periode, vide: true }
+export interface PeriodeReperes { du: string; au: string; livraisons: number }
+export type ReperesClient = (ResultatReperes & { periode: PeriodeReperes; vide?: false }) | { periode: PeriodeReperes; vide: true }
+
+// GET /api/auth/nutrition/historique : 6 mois, du plus récent au plus ancien ; valeurs null sans livraison
+export interface MoisHistorique {
+  mois: string // AAAA-MM
+  livraisons: number
+  famillesPresentes: number | null
+  fruitsLegumesGParPersonneJour: number | null
+  joursRepas: number | null
+}
+
+const pluriel = (n: number, mot: string) => `${formaterNombre(n)} ${mot}${n > 1 ? 's' : ''}`
+const dateLongue = (d: string) =>
+  new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Porto-Novo' })
+
+// « Livraisons du 4 septembre 2026 au 3 décembre 2026 · 3 livraisons »
+export const formaterPeriode = (p: PeriodeReperes) =>
+  `Livraisons du ${dateLongue(p.du)} au ${dateLongue(p.au)} · ${pluriel(p.livraisons, 'livraison')}`
+
+// « 2026-11 » : « Novembre 2026 »
+export function nomMois(mois: string): string {
+  const [annee = 0, numero = 1] = mois.split('-').map(Number)
+  const nom = new Date(Date.UTC(annee, numero - 1, 15)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  return nom.charAt(0).toUpperCase() + nom.slice(1)
+}
+
+// Détail d'un mois de l'historique ; une valeur manquante n'est pas affichée (jamais inventée)
+export function detailsMois(m: MoisHistorique): string {
+  if (!m.livraisons) return 'Aucune livraison'
+  return [
+    pluriel(m.livraisons, 'livraison'),
+    m.famillesPresentes === null ? '' : `${pluriel(m.famillesPresentes, 'famille')} sur 12`,
+    m.fruitsLegumesGParPersonneJour === null ? '' : `fruits et légumes ≈ ${formaterNombre(m.fruitsLegumesGParPersonneJour)} g par personne et par jour`,
+    m.joursRepas === null ? '' : `≈ ${formaterNombre(m.joursRepas)} jours de repas`,
+  ].filter(Boolean).join(' · ')
+}

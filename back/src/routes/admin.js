@@ -296,6 +296,7 @@ router.route('/nutrition/reperes')
   .get(reperesC.lireReperes)
   .put(reperesC.enregistrerBrouillon);
 router.post('/nutrition/reperes/publier', reperesC.publierReperes); // Admin seulement (contrôlé dans le contrôleur)
+router.patch('/nutrition/reperes/ouverture', reperesC.ouvrirClients); // { ouvert } : admin seulement (contrôlé dans le contrôleur)
 router.post('/nutrition/simulation', reperesC.simuler);
 // Idées de repas (D-18) : section séparée, sans accès aux données des clients
 router.route('/repas')

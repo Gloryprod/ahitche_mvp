@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { FAMILLES, INDICATEURS, MOTS_INTERDITS, SOURCES, TRANCHES_COMPTEES, motInterdit } from '../nutrition'
+import { CONSENTEMENT_ANALYSE, FAMILLES, INDICATEURS, MOTS_INTERDITS, SOURCES, TRANCHES_COMPTEES, VERSION_ANALYSE, motInterdit } from '../nutrition'
 import ReperesLivraisons from '@/components/nutrition/ReperesLivraisons.vue?raw'
+import OngletAlimentation from '@/components/client/OngletAlimentation.vue?raw'
+import SuiviAlimentaire from '@/components/client/SuiviAlimentaire.vue?raw'
+import NutritionView from '@/components/admin/nutrition/NutritionView.vue?raw'
+import MentionsLegales from '@/views/MentionsLegalesView.vue?raw'
 import ValeursNutritionnelles from '@/components/admin/nutrition/ValeursNutritionnelles.vue?raw'
 import ReperesRegles from '@/components/admin/nutrition/ReperesRegles.vue?raw'
 import SimulationReperes from '@/components/admin/nutrition/SimulationReperes.vue?raw'
@@ -53,7 +57,33 @@ describe('vocabulaire des écrans des repères', () => {
     ['SimulationReperes.vue', SimulationReperes],
     ['NavigationNutrition.vue', NavigationNutrition],
     ['services/reperesNutrition.ts', servicesReperes],
+    ['OngletAlimentation.vue', OngletAlimentation],
+    ['SuiviAlimentaire.vue', SuiviAlimentaire],
+    ['NutritionView.vue', NutritionView],
+    ['MentionsLegalesView.vue', MentionsLegales],
   ])('%s ne contient aucun mot interdit', (_fichier, source) => {
     expect(motInterdit(source)).toBeNull()
+  })
+})
+
+// Concept, section 5.1 : texte du consentement v2 repris mot pour mot
+describe('consentement à l’analyse des livraisons', () => {
+  it('reprend le texte du concept, version 2026-12-v2', () => {
+    expect(VERSION_ANALYSE).toBe('2026-12-v2')
+    expect(CONSENTEMENT_ANALYSE.titre).toBe("Activer l'analyse de mes livraisons")
+    expect(CONSENTEMENT_ANALYSE.paragraphes.join('\n')).toBe([
+      "Ahitché calcule automatiquement, à partir des produits et quantités livrés à votre foyer sur les 6 derniers mois et du nombre de personnes par tranche d'âge que vous avez indiqué : une estimation des familles d'aliments et de l'énergie de vos livraisons, des repères d'équilibre (OMS, FAO) et des idées de repas ou de produits Ahitché.",
+      "Ce calcul n'utilise aucune donnée de santé (poids, maladie, allergie, grossesse…) et ne constitue pas un bilan de santé ; il ne prend aucune décision vous concernant.",
+      "Les résultats sont visibles par vous, notre nutritionniste et l'administrateur d'Ahitché. Ils ne sont ni vendus ni cédés.",
+      "Ils sont conservés tant que l'option est active. Vous pouvez la désactiver à tout moment depuis votre espace : le calcul s'arrête et les résultats sont effacés aussitôt. Vos commandes et vos prix ne changent pas. Sans commande pendant 12 mois, votre suivi est effacé.",
+      "Accès, rectification, suppression : depuis votre espace ou sur WhatsApp. En cas de difficulté, vous pouvez saisir l'APDP.",
+    ].join('\n'))
+    expect(CONSENTEMENT_ANALYSE.accord).toBe("J'active l'analyse de mes livraisons et j'ai lu ces informations.")
+    expect(CONSENTEMENT_ANALYSE.accordWhatsApp).toBe('Je souhaite aussi recevoir ces repères et idées sur WhatsApp (facultatif, je peux refuser à tout moment).')
+  })
+  it('n’a pour seul mot interdit que la négation « ne constitue pas un bilan de santé »', () => {
+    const texte = Object.values(CONSENTEMENT_ANALYSE).flat().join(' ')
+    expect(motInterdit(texte)).toBe('bilan de santé')
+    expect(motInterdit(texte.replace('ne constitue pas un bilan de santé', ''))).toBeNull()
   })
 })

@@ -231,7 +231,8 @@ function lireValeurs(v) {
   };
 }
 
-// État renvoyé à l'écran : { brouillon, publie, publieLe, publiePar, versions: [{ id, date, auteur }] } (noms des auteurs)
+// État renvoyé à l'écran : { brouillon, publie, publieLe, publiePar, versions: [{ id, date, auteur }], ouvertClients }
+// (noms des auteurs)
 async function etatReperes() {
   const doc = await ReperesNutrition.findOne({ cle: 'general' }).select({ 'versions.valeurs': 0 })
     .populate('publiePar', 'username').populate('versions.auteur', 'username').lean();
@@ -241,6 +242,7 @@ async function etatReperes() {
     publieLe: doc?.publieLe ?? null,
     publiePar: doc?.publiePar ? doc.publiePar.username : null,
     versions: (doc?.versions || []).map(v => ({ id: v._id, date: v.date, auteur: v.auteur?.username ?? '' })),
+    ouvertClients: doc?.ouvertClients === true,
   };
 }
 const resumeValeurs = (v) => `${v.regles.length} règle${v.regles.length > 1 ? 's' : ''}, ${v.objectifs.length} objectif${v.objectifs.length > 1 ? 's' : ''}`;
@@ -297,6 +299,31 @@ async function publierReperes(req, res) {
     if (error instanceof Refus) return res.status(400).json({ message: `Le brouillon ne respecte plus les règles actuelles : ${error.message}` });
     console.error("Erreur publierReperes:", error);
     return res.status(500).json({ message: "Erreur lors de la publication des repères." });
+  }
+}
+
+// PATCH /api/admin/nutrition/reperes/ouverture  { ouvert: boolean } -> { message, ...état } : admin seulement ; ouvrir
+// exige des repères publiés. Fermer n'efface rien : les clients déjà activés retrouvent leurs repères à la réouverture.
+async function ouvrirClients(req, res) {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ message: "Seul l'admin ouvre l'analyse aux clients." });
+    const ouvert = req.body?.ouvert;
+    if (typeof ouvert !== 'boolean') return res.status(400).json({ message: 'Ouverture aux clients : oui ou non.' });
+    const doc = await ReperesNutrition.findOne({ cle: 'general' }).select('publie ouvertClients').lean();
+    if (ouvert && !doc?.publie) return res.status(400).json({ message: "Publiez d'abord les repères avant d'ouvrir l'analyse aux clients." });
+    if ((doc?.ouvertClients === true) === ouvert) {
+      return res.status(200).json({ message: `Aucun changement : l'analyse est déjà ${ouvert ? 'ouverte' : 'fermée'} aux clients.`, ...(await etatReperes()) });
+    }
+    await ReperesNutrition.updateOne({ cle: 'general' }, { $set: { ouvertClients: ouvert } });
+    await journaliser(req, {
+      action: 'Modification', entite: 'Repères nutrition', entiteId: 'general',
+      resume: `Analyse des livraisons ${ouvert ? 'ouverte' : 'fermée'} aux clients`,
+      avant: { ouvertClients: !ouvert }, apres: { ouvertClients: ouvert },
+    });
+    return res.status(200).json({ message: ouvert ? 'Analyse ouverte aux clients.' : 'Analyse fermée aux clients.', ...(await etatReperes()) });
+  } catch (error) {
+    console.error("Erreur ouvrirClients (repères):", error);
+    return res.status(500).json({ message: "Erreur lors de l'ouverture aux clients." });
   }
 }
 
@@ -372,4 +399,4 @@ async function simuler(req, res) {
   }
 }
 
-module.exports = { listerFiches, enregistrerFiche, validerFiche, lireReperes, enregistrerBrouillon, publierReperes, simuler };
+module.exports = { listerFiches, enregistrerFiche, validerFiche, lireReperes, enregistrerBrouillon, publierReperes, ouvrirClients, simuler };

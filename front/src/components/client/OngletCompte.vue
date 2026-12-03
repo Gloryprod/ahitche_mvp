@@ -9,10 +9,9 @@ import { formaterFcfa } from '@/config/vip'
 import { prixDeVente, type FormuleClient } from '@/services/espaceClient'
 import AchatsLibresVip from '@/components/client/AchatsLibresVip.vue'
 import MonAvis from '@/components/client/MonAvis.vue'
-import SuiviAlimentaire from '@/components/client/SuiviAlimentaire.vue'
 
 // Onglet « Mon compte » : infos de livraison, formule préférée (« Commander rapidement »), code VIP et achats libres,
-// avis et suivi alimentaire. Blocs repris tels quels de l'ancienne page de l'espace client.
+// avis. Blocs repris tels quels de l'ancienne page de l'espace client ; le suivi alimentaire est dans l'onglet « Alimentation ».
 
 const toast = useToast()
 const { clientInfos, zones, formules, chargement, nomZone, infosLivraison, charger, lancerCommande, commandeEnCours } = useEspaceClient()
@@ -268,8 +267,5 @@ const etiquette = 'block text-xs font-bold uppercase tracking-wider text-gris mb
 
     <!-- MON AVIS (publié sur l'accueil après validation de l'admin) -->
     <MonAvis />
-
-    <!-- SUIVI ALIMENTAIRE (questionnaire, conseils, menus) -->
-    <SuiviAlimentaire />
   </div>
 </template>

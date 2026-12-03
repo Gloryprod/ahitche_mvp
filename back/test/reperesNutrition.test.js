@@ -278,7 +278,7 @@ test('E. Repères : brouillon par défaut, corps invalides et mots interdits', a
   verif(r0.statut === 200 && JSON.stringify(r0.json) === JSON.stringify({
     brouillon: { coefficients: { '6-12': null, '13-17': null, '18-59': null, '60+': null }, energieReferenceKcal: null, sourceEnergie: '',
       fruitsLegumesMinG: null, sourceFruitsLegumes: '', lipidesMaxPct: null, sourceLipides: '', regles: [], objectifs: [] },
-    publie: null, publieLe: null, publiePar: null, versions: [],
+    publie: null, publieLe: null, publiePar: null, versions: [], ouvertClients: false,
   }), 'repères vides au départ', r0.json);
   const p0 = await ctx.appel(c.admin, 'POST', `${N}/reperes/publier`);
   verif(p0.statut === 400, 'publier sans brouillon : 400', p0);

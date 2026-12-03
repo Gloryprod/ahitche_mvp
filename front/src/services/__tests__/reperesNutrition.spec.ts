@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  apercuTexteRegle, controleEnergie, corpsFiche, corpsReperes, corpsSimulation, exemplesRegle, ficheEnFormulaire, formaterGrammes,
-  formaterNombre, largeurBarre, nouvelleRegle, valeursEnFormulaire, valeursVides, type Regle,
+  apercuTexteRegle, controleEnergie, corpsActivation, corpsFiche, corpsModificationAnalyse, corpsReperes, corpsSimulation, detailsMois,
+  etatAlimentation, exemplesRegle, ficheEnFormulaire, formaterGrammes, formaterNombre, formaterPeriode, largeurBarre, nomMois, nouvelleRegle,
+  reglagesIdentiques, valeursEnFormulaire, valeursVides, type Regle,
 } from '../reperesNutrition'
 
 // Intl met une espace fine insécable entre les milliers : comparée comme une espace simple
@@ -108,5 +109,58 @@ describe('formats des chiffres de ReperesLivraisons', () => {
     expect(largeurBarre(10, 10000)).toBe(2)
     expect(largeurBarre(0, 10000)).toBe(0)
     expect(largeurBarre(0, 0)).toBe(0)
+  })
+})
+
+// ---------- Espace client (lot 2) ----------
+
+describe('état de l’onglet « Alimentation »', () => {
+  const analyse = (active: boolean, version = '2026-12-v2') => ({ active, date: '2026-12-03T10:00:00.000Z', version })
+  it('« Bientôt » tant que l’admin n’a pas ouvert l’analyse, même déjà activée', () => {
+    expect(etatAlimentation({ ouvertClients: false, analyse: null })).toBe('bientot')
+    expect(etatAlimentation({ ouvertClients: false, analyse: analyse(true) })).toBe('bientot')
+  })
+  it('consentement tant que l’analyse n’est pas active, ou l’a été avec un autre texte', () => {
+    expect(etatAlimentation({ ouvertClients: true, analyse: null })).toBe('inactive')
+    expect(etatAlimentation({ ouvertClients: true, analyse: analyse(false) })).toBe('inactive')
+    expect(etatAlimentation({ ouvertClients: true, analyse: analyse(true, '2026-10-v1') })).toBe('inactive')
+  })
+  it('repères quand l’analyse est active avec la version en vigueur', () => {
+    expect(etatAlimentation({ ouvertClients: true, analyse: analyse(true) })).toBe('active')
+  })
+})
+
+describe('corps envoyés pour l’analyse des livraisons', () => {
+  it('activation : version du texte, accord pris de la case seulement, familles connues dans l’ordre et sans doublon', () => {
+    expect(corpsActivation({ consentement: true, accordWhatsApp: false, famillesAilleurs: ['poissons', 'viandes', 'inconnue', 'poissons'] })).toEqual({
+      consentement: true, version: '2026-12-v2', accordWhatsApp: false, famillesAilleurs: ['viandes', 'poissons'],
+    })
+    expect(corpsActivation({ consentement: false, accordWhatsApp: true, famillesAilleurs: [] }).consentement).toBe(false)
+  })
+  it('modification : familles et accord WhatsApp seulement', () => {
+    expect(corpsModificationAnalyse({ accordWhatsApp: true, famillesAilleurs: ['fruits', 'legumes'] })).toEqual({ famillesAilleurs: ['legumes', 'fruits'], accordWhatsApp: true })
+  })
+  it('compare les réglages sans tenir compte de l’ordre des cases cochées', () => {
+    expect(reglagesIdentiques({ accordWhatsApp: false, famillesAilleurs: ['fruits', 'legumes'] }, { accordWhatsApp: false, famillesAilleurs: ['legumes', 'fruits'] })).toBe(true)
+    expect(reglagesIdentiques({ accordWhatsApp: true, famillesAilleurs: [] }, { accordWhatsApp: false, famillesAilleurs: [] })).toBe(false)
+  })
+})
+
+describe('période et historique', () => {
+  it('écrit la période à l’heure de Cotonou, avec le nombre de livraisons', () => {
+    expect(formaterPeriode({ du: '2026-09-04T23:30:00.000Z', au: '2026-12-03T10:00:00.000Z', livraisons: 3 }))
+      .toBe('Livraisons du 5 septembre 2026 au 3 décembre 2026 · 3 livraisons')
+    expect(formaterPeriode({ du: '2026-09-05T00:00:00.000Z', au: '2026-12-03T00:00:00.000Z', livraisons: 1 })).toMatch(/· 1 livraison$/)
+  })
+  it('nomme le mois avec une majuscule', () => {
+    expect(nomMois('2026-12')).toBe('Décembre 2026')
+    expect(nomMois('2026-01')).toBe('Janvier 2026')
+  })
+  it('détaille un mois sans inventer les valeurs absentes', () => {
+    expect(detailsMois({ mois: '2026-11', livraisons: 2, famillesPresentes: 7, fruitsLegumesGParPersonneJour: 82.4, joursRepas: 28 }))
+      .toBe('2 livraisons · 7 familles sur 12 · fruits et légumes ≈ 82 g par personne et par jour · ≈ 28 jours de repas')
+    expect(detailsMois({ mois: '2026-10', livraisons: 1, famillesPresentes: 1, fruitsLegumesGParPersonneJour: null, joursRepas: null }))
+      .toBe('1 livraison · 1 famille sur 12')
+    expect(detailsMois({ mois: '2026-09', livraisons: 0, famillesPresentes: null, fruitsLegumesGParPersonneJour: null, joursRepas: null })).toBe('Aucune livraison')
   })
 })
