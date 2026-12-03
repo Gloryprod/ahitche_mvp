@@ -11,7 +11,7 @@ const bcrypt = require('bcryptjs');
 
 const BACK = path.join(__dirname, '..');
 const MOT_DE_PASSE = 'Essai-Local-2026';
-const ROLES = ['admin', 'gestionnaire', 'comptable', 'coordinateur', 'user'];
+const ROLES = ['admin', 'gestionnaire', 'comptable', 'coordinateur', 'nutritionniste', 'user'];
 
 function portLibre() {
   return new Promise((ok, ko) => {

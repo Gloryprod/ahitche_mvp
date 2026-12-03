@@ -18,7 +18,8 @@ const TITRES: Record<string, string> = {
   'regles-page': 'Règles de composition', 'products-page': 'Produits (catalogue)', 'formulas-page': 'Formules et prix', 'saveStock-page': 'Entrées de stock',
   'inventaire-page': 'Inventaire', 'mouvement-stock-page': 'Mouvements de stock', 'bon-commande-page': 'Bons de commande', 'prevision-achats-page': 'Prévision d\'achats',
   'prestataires-page': 'Prestataires', 'logistique-page': 'Logistique', 'finances-page': 'Finances', 'simulateurs-page': 'Simulateurs',
-  'idees-repas-page': 'Idées de repas', 'nutrition-page': 'Nutrition', 'posts-page': 'Articles du blog', 'complements-page': 'Compléments de la semaine',
+  'idees-repas-page': 'Idées de repas', 'nutrition-page': 'Nutrition', 'valeurs-nutritionnelles-page': 'Valeurs nutritionnelles',
+  'reperes-alimentaires-page': 'Repères et règles','posts-page': 'Articles du blog', 'complements-page': 'Compléments de la semaine',
   'avis-page': 'Avis clients', 'fiches-page': 'Fiches produits', 'vip-page': 'Codes VIP', 'bonus-page': 'Bonus clients', 'equipe-page': 'Équipe et accès',
   'site-public-page': 'Site public', enquete: 'Ton avis sur Ahitché', 'enquete-page': 'Enquête de satisfaction', 'referentiel-page': 'Référentiel',
 }
