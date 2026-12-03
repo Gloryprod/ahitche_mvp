@@ -55,7 +55,7 @@ describe('menu du back-office', () => {
 
   it('range « Bonus clients » avec les clients, lisible par l’admin et le coordinateur seulement', () => {
     const ids = (role: Parameters<typeof filtrerMenu>[0]) => filtrerMenu(role).flatMap(g => g.entrees.map(e => e.id))
-    expect(filtrerMenu('admin').find(g => g.id === 'clients')?.entrees.map(e => e.id)).toEqual(['clients', 'avis', 'vip', 'bonus'])
+    expect(filtrerMenu('admin').find(g => g.id === 'clients')?.entrees.map(e => e.id)).toEqual(['clients', 'avis', 'enquete', 'vip', 'bonus'])
     expect(ids('coordinateur')).toContain('bonus')
     for (const role of ['gestionnaire', 'comptable', 'nutritionniste', 'auditeur'] as const) expect(ids(role)).not.toContain('bonus')
     expect(ACCES.bonus).toEqual({ lecture: ['admin', 'coordinateur'], ecriture: ['admin'] })
