@@ -8,8 +8,8 @@ export interface RecuData {
   commandeId: string;
   reference?: string; // Référence CMD-xxx fixée par le serveur (ancienne forme tirée de l'identifiant si elle manque)
   formule: string;
-  date: string;
-  total: string;
+  date: string; // Date de la commande
+  total: number; // Total payé, remise déduite
   clientNom: string;
   clientEmail: string;
   clientPhone?: string;
@@ -18,6 +18,13 @@ export interface RecuData {
   // Achat libre VIP : une ligne par produit (prix VIP), puis les demandes libres (chiffrées ou retirées)
   lignes?: LigneAchatLibre[];
   demandesLibres?: DemandeLibre[];
+  // Livraison et paiement
+  dateLivraison?: string;
+  modePaiement?: string;
+  payeLe?: string; // Date du paiement, si elle est notée
+  referencePaiement?: string; // Référence Mobile Money (vide pour les espèces)
+  remise?: number; // Remise validée par l'admin, déjà déduite du total
+  payee?: boolean; // false : paiement pas encore noté par l'équipe
 }
 
 // Les espaces insécables (séparateur de milliers à la française) ne passent pas dans la police du PDF
@@ -33,6 +40,34 @@ function lignesAchatLibre(data: RecuData): string[][] {
     return d.prix === null ? [libelle, 'à confirmer', '1', '-'] : [libelle, fcfaPDF(d.prix), '1', fcfaPDF(d.prix)];
   });
   return [...produits, ...demandes];
+}
+
+// Colonne « Informations commande » : libellé et valeur, lignes vides retirées
+export function infosCommandeRecu(data: RecuData, reference: string, dateRecu: string): [string, string][] {
+  const lignes: [string, string | undefined][] = [
+    ['Réf. Commande :', reference],
+    ['Date de commande :', data.date],
+    ['Date de livraison :', data.dateLivraison],
+    ['Date du reçu :', dateRecu],
+    ['Mode de paiement :', data.modePaiement],
+    ['Payé le :', data.payeLe],
+    ['Réf. Mobile Money :', data.referencePaiement?.trim()],
+  ];
+  return lignes.filter((l): l is [string, string] => !!l[1]);
+}
+
+// Lignes du tableau : un pack au prix avant remise (la remise est retirée sous le tableau), sinon l'achat libre
+export function lignesTableauRecu(data: RecuData): string[][] {
+  if (data.lignes || data.demandesLibres) return lignesAchatLibre(data);
+  const avantRemise = fcfaPDF(data.total + (data.remise ?? 0));
+  return [[`Formule : ${data.formule}`, avantRemise, '1', avantRemise]];
+}
+
+// Récapitulatif sous le tableau : remise (tiret simple : la police du PDF n'a pas le signe moins), puis total
+export function recapitulatifRecu(data: RecuData): [string, string][] {
+  const remise = data.remise ?? 0;
+  const total: [string, string] = ['TOTAL REÇU :', fcfaPDF(data.total)];
+  return remise > 0 ? [['Remise :', `-${fcfaPDF(remise)}`], total] : [total];
 }
 
 export const genererRecuPDF = (data: RecuData) => {
@@ -71,12 +106,12 @@ export const genererRecuPDF = (data: RecuData) => {
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(21, 128, 61); // Vert succès
-  doc.text('STATUT : LIVRÉE ET PAYÉE', 196, 26, { align: 'right' });
+  doc.text(data.payee === false ? 'STATUT : LIVRÉE' : 'STATUT : LIVRÉE ET PAYÉE', 196, 26, { align: 'right' });
 
   // Ligne de séparation
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.5);
-  doc.line(14, 35, 196, 35);
+  doc.line(14, 38, 196, 38);
 
   // --- BLOC DÉTAILS CLIENT & COMMANDE ---
   // Colonne Gauche : Client
@@ -104,41 +139,22 @@ export const genererRecuPDF = (data: RecuData) => {
   doc.text('INFORMATIONS COMMANDE', 120, 44);
 
   doc.setFontSize(9);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(...grisTexte);
-  
-  doc.text('Réf. Commande :', 120, 50);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...noirTexte);
-  doc.text(reference, 160, 50);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(...grisTexte);
-  doc.text('Date de commande :', 120, 56);
-  doc.setTextColor(...noirTexte);
-  doc.text(data.date, 160, 56);
-
-  doc.setTextColor(...grisTexte);
-  doc.text('Date du reçu :', 120, 62);
-  doc.setTextColor(...noirTexte);
-  doc.text(new Date().toLocaleDateString('fr-FR'), 160, 62);
-
-  const totalPropre = data.total.replace(/[\u202f\u00a0]/g, ' ');
+  // Libellés en gris, valeurs en noir (la référence en gras), une ligne tous les 6 mm
+  const infos = infosCommandeRecu(data, reference, new Date().toLocaleDateString('fr-FR'));
+  infos.forEach(([libelle, valeur], i) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...grisTexte);
+    doc.text(libelle, 120, 50 + i * 6);
+    doc.setFont('helvetica', i === 0 ? 'bold' : 'normal');
+    doc.setTextColor(...noirTexte);
+    doc.text(sansInsecable(valeur), 160, 50 + i * 6);
+  });
 
   // --- TABLEAU DES ARTICLES ---
   autoTable(doc, {
-    startY: 80,
+    startY: Math.max(80, 50 + infos.length * 6 + 8),
     head: [['Désignation', 'Prix unitaire', 'Qté', 'Total']],
-    body: data.lignes || data.demandesLibres
-      ? lignesAchatLibre(data)
-      : [
-          [
-            `Formule : ${data.formule}`,
-            totalPropre,
-            '1',
-            totalPropre
-          ]
-        ],
+    body: lignesTableauRecu(data),
     headStyles: {
       fillColor: vertForet,
       textColor: [255, 255, 255],
@@ -164,8 +180,10 @@ export const genererRecuPDF = (data: RecuData) => {
   doc.setFontSize(11);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(...vertForet);
-  doc.text('TOTAL REÇU :', 130, finalY);
-  doc.text(totalPropre, 196, finalY, { align: 'right' });
+  recapitulatifRecu(data).forEach(([libelle, montant], i) => {
+    doc.text(libelle, 130, finalY + i * 7);
+    doc.text(montant, 196, finalY + i * 7, { align: 'right' });
+  });
 
   // --- PIED DE PAGE ---
   doc.setDrawColor(226, 232, 240);

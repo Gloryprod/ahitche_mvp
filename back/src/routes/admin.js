@@ -25,6 +25,7 @@ const equipeC = require('../controllers/admin/EquipeController');
 const compteurC = require('../controllers/admin/CompteurController');
 const siteC = require('../controllers/admin/SiteController');
 const referentielC = require('../controllers/admin/ReferentielController');
+const bonusC = require('../controllers/admin/BonusController');
 const enqueteC = require('../controllers/admin/EnqueteController');
 const { verifyToken, checkRole, acces } = require('../middlewares/auth');
 const { EQUIPE, ACCES } = require('../config/roles');
@@ -57,6 +58,7 @@ router.use('/vip', acces(ACCES.vip));
 router.use('/equipe', acces(ACCES.equipe));
 router.use('/site', acces(ACCES.site));
 router.use('/referentiel', acces(ACCES.referentiel));
+router.use('/bonus', acces(ACCES.bonus));
 router.use('/enquete', acces(ACCES.enquete));
 
 // Compteurs du menu admin (pastilles) : lecture pour toute l'équipe, aucune écriture. Ce n'est pas une section :
@@ -172,6 +174,12 @@ router.post('/referentiel/enregistrer', limiteTentatives({
   nom: 'referentielEcran', minutes: 10, maxParCompte: 60, maxParIp: 120, compteDe: (req) => String(req.user?.id ?? ''), message: "Trop d'enregistrements à la suite."
 }), referentielC.enregistrerReferentiel);
 router.patch('/referentiel/packs/:packType/prix', referentielC.changerPrixPack); // Prix de vente : admin seulement (contrôlé dans le contrôleur)
+
+// Bonus des clients (produit offert, réduction, remplacement…) : information sans effet sur le prix d'une commande
+router.get('/bonus', bonusC.listerBonus); // ?statut=<statut>&userId=<id>
+router.get('/bonus/clients', bonusC.chercherClients); // ?q=<nom, téléphone ou e-mail> (2 caractères au moins)
+router.post('/bonus', bonusC.creerBonus);
+router.patch('/bonus/:id/statut', bonusC.changerStatut); // { statut, motif? }
 
 // --- Formules / Packs ---
 // Liste des packs (Formules en base) : toute l'équipe ; création : admin seulement (écriture des données de base)

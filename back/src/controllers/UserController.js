@@ -65,6 +65,10 @@ async function saveUserDetails(req, res){
         });
 
     } catch (error) {
+        // Index unique du téléphone : numéro déjà enregistré sur un autre compte
+        if (error.code === 11000 && error.keyPattern?.telephone) {
+            return res.status(409).json({ message: "Ce numéro de téléphone est déjà utilisé par un autre compte. Contactez-nous sur WhatsApp si c'est bien le vôtre." });
+        }
         console.error("Erreur backend /profile/delivery :", error);
         return res.status(500).json({ message: "Erreur interne du serveur lors de l'enregistrement." });
     }
