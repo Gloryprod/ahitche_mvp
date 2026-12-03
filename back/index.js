@@ -20,7 +20,9 @@ const publicRoutes = require('./src/routes/public');
 
 // Middlewares
 // En-têtes de sécurité HTTP (nosniff, HSTS, frameguard, etc.)
-app.use(helmet());
+// Ressources lisibles par le même site (ahitchebj.com et api.ahitchebj.com) : « same-origin » (défaut) bloquait la
+// réponse de la mesure d'audience (sendBeacon, requête sans CORS) et affichait une erreur sur chaque page
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
 
 const allowedOrigins = [
     'http://localhost:5173',
