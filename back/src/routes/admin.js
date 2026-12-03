@@ -16,6 +16,7 @@ const financeC = require('../controllers/admin/FinanceController');
 const simulateurC = require('../controllers/admin/SimulateurController');
 const parametresC = require('../controllers/admin/ParametresController');
 const nutritionC = require('../controllers/NutritionController');
+const reperesC = require('../controllers/admin/ReperesNutritionController');
 const complementC = require('../controllers/admin/ComplementController');
 const mesureC = require('../controllers/admin/MesureController');
 const avisC = require('../controllers/AvisController');
@@ -287,6 +288,15 @@ router.route('/parametres')
 router.get('/nutrition/clients', nutritionC.listerClientsSuivis);
 router.get('/nutrition/clients/:userId', nutritionC.ficheClient);
 router.post('/nutrition/clients/:userId/suivi', nutritionC.ajouterSuivi);
+// Repères alimentaires (lot 1) : fiches nutritionnelles, repères et règles, simulation d'un foyer fictif
+router.get('/nutrition/fiches', reperesC.listerFiches);
+router.put('/nutrition/fiches/:produitId', reperesC.enregistrerFiche);
+router.post('/nutrition/fiches/:produitId/validation', reperesC.validerFiche);
+router.route('/nutrition/reperes')
+  .get(reperesC.lireReperes)
+  .put(reperesC.enregistrerBrouillon);
+router.post('/nutrition/reperes/publier', reperesC.publierReperes); // Admin seulement (contrôlé dans le contrôleur)
+router.post('/nutrition/simulation', reperesC.simuler);
 // Idées de repas (D-18) : section séparée, sans accès aux données des clients
 router.route('/repas')
   .get(nutritionC.listerMenus)
