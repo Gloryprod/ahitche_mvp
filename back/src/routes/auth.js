@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { verifyToken } = require('../middlewares/auth');
+const { verifyToken, checkRole } = require('../middlewares/auth');
 const authC  = require('../controllers/AuthController');
 const userC = require('../controllers/UserController');
 const formuleC = require('../controllers/FormuleController');
@@ -64,6 +64,13 @@ router.route('/nutrition')
   .get(verifyToken, nutritionC.monSuivi)
   .put(verifyToken, nutritionC.enregistrerProfil)
   .delete(verifyToken, nutritionC.supprimerMonSuivi);
+// Analyse des livraisons (repères alimentaires, lot 2) : comptes clients seulement, après l'ouverture par l'admin
+router.route('/nutrition/analyse')
+  .post(verifyToken, checkRole(['user']), nutritionC.activerAnalyse)
+  .patch(verifyToken, checkRole(['user']), nutritionC.modifierAnalyse)
+  .delete(verifyToken, checkRole(['user']), nutritionC.desactiverAnalyse);
+router.get('/nutrition/reperes', verifyToken, checkRole(['user']), nutritionC.mesReperes); // 90 derniers jours
+router.get('/nutrition/historique', verifyToken, checkRole(['user']), nutritionC.monHistorique); // 6 mois civils
 
 // Mon avis (publié sur l'accueil après validation de l'admin ; un avis par client)
 router.route('/avis')

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { CODES_FAMILLES } = require('../config/nutrition');
 
 // Suivi alimentaire (docs/conception-menu-admin.md, Nutrition et point 4.2).
 // v1 : uniquement des données NON sensibles. Aucune donnée de santé (maladies, allergies, objectifs médicaux)
@@ -8,6 +9,8 @@ const mongoose = require('mongoose');
 const TRANCHES_AGE = ['0-5', '6-12', '13-17', '18-59', '60+'];
 const OBJECTIFS = ['Manger plus équilibré', 'Varier les repas', 'Cuisiner plus vite', 'Maîtriser le budget', 'Repas adaptés aux enfants'];
 const VERSION_CONSENTEMENT = '2026-10-v1';
+// Consentement distinct à l'analyse des livraisons (repères alimentaires, lot 2 ; texte : concept, section 5.1)
+const VERSION_ANALYSE = '2026-12-v2';
 
 // Profil du foyer, rempli par le client dans son espace
 const profilSchema = new mongoose.Schema({
@@ -26,7 +29,19 @@ const profilSchema = new mongoose.Schema({
     date: { type: Date, required: true },
     version: { type: String, required: true }
   },
-  prochainPoint: { type: Date, default: null } // Point mensuel (question 33)
+  prochainPoint: { type: Date, default: null }, // Point mensuel (question 33)
+  // Analyse des livraisons (lot 2) : activée par le client seul (jamais d'office). La désactivation efface les accords
+  // et les familles achetées ailleurs ; rien du calcul n'est enregistré.
+  famillesAilleurs: [{ type: String, enum: CODES_FAMILLES }],
+  analyse: {
+    active: { type: Boolean, default: false },
+    date: { type: Date, default: null },
+    version: { type: String, default: '' }
+  },
+  accordWhatsApp: {
+    actif: { type: Boolean, default: false },
+    date: { type: Date, default: null }
+  }
 }, { timestamps: true });
 
 // Journal du suivi dans la fiche client
@@ -65,5 +80,5 @@ module.exports = {
   ProfilNutrition: mongoose.model('ProfilNutrition', profilSchema),
   SuiviNutrition: mongoose.model('SuiviNutrition', suiviSchema),
   MenuType: mongoose.model('MenuType', menuSchema),
-  TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, STATUTS_IDEE, MENTION_SANTE
+  TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, STATUTS_IDEE, MENTION_SANTE
 };

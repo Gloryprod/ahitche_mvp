@@ -19,6 +19,8 @@ const reperesNutritionSchema = new mongoose.Schema({
   publieLe: { type: Date, default: null },
   publiePar: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   versions: { type: [versionSchema], default: [] },
+  // Lot 2 : tant que l'admin n'a pas ouvert l'analyse aux clients (repères publiés exigés), aucun client ne l'active
+  ouvertClients: { type: Boolean, default: false },
 }, { timestamps: true, minimize: false });
 
 module.exports = mongoose.model('ReperesNutrition', reperesNutritionSchema);

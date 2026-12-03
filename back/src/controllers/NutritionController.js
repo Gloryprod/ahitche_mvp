@@ -1,22 +1,168 @@
 const mongoose = require('mongoose');
 const User = require('../models/user');
 const Formule = require('../models/formules');
-const { ProfilNutrition, SuiviNutrition, MenuType, TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, MENTION_SANTE } = require('../models/nutrition');
+const Order = require('../models/order');
+const OrderProductSnapshot = require('../models/orderProductSnapshot');
+const Product = require('../models/product');
+const FicheNutrition = require('../models/ficheNutrition');
+const ReperesNutrition = require('../models/reperesNutrition');
+const { ProfilNutrition, SuiviNutrition, MenuType, TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, MENTION_SANTE } = require('../models/nutrition');
+const { CODES_FAMILLES } = require('../config/nutrition');
+const { calculerReperes } = require('../services/reperesLivraisonsService');
 const { journaliser } = require('../services/journalService');
 const { listerPacks } = require('../services/packService');
 const { echapperRegex } = require('../utils/texte');
 
 // ------------------------------------------------------------------
+// Analyse des livraisons (repères alimentaires, lot 2 ; concept : docs-internes/nutrition/CONCEPT-suivi-nutritionnel.md).
+// Le client vient toujours de la session (req.user.id), jamais d'un paramètre. Rien du calcul n'est enregistré.
+// ------------------------------------------------------------------
+
+const JOUR_MS = 86400 * 1000;
+const HEURE_COTONOU_MS = 3600 * 1000; // UTC+1 toute l'année (pas d'heure d'été au Bénin)
+const FENETRE_JOURS = 90;
+const MOIS_HISTORIQUE = 6;
+const objet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// Analyse active = activée par le client avec le texte de consentement en vigueur (un nouveau texte demande un nouvel accord)
+const analyseActive = (profil) => profil?.analyse?.active === true && profil.analyse.version === VERSION_ANALYSE;
+
+// Partie « analyse » d'un profil, valeurs par défaut pour un profil ancien ou absent
+const etatAnalyse = (profil) => ({
+  analyse: { active: profil?.analyse?.active === true, date: profil?.analyse?.date ?? null, version: profil?.analyse?.version ?? '' },
+  accordWhatsApp: { actif: profil?.accordWhatsApp?.actif === true, date: profil?.accordWhatsApp?.date ?? null },
+  famillesAilleurs: profil?.famillesAilleurs ?? []
+});
+
+// Familles achetées ailleurs : absent = undefined (inchangé) ; sinon tableau de codes connus, doublons retirés ; null = refus
+function lireFamillesAilleurs(valeur) {
+  if (valeur === undefined) return undefined;
+  if (!Array.isArray(valeur) || valeur.some(c => !CODES_FAMILLES.includes(c))) return null;
+  return [...new Set(valeur)];
+}
+
+// Accord WhatsApp : la date du premier accord est gardée tant qu'il n'est pas retiré ; un retrait l'efface
+const accordWhatsApp = (actif, avant, maintenant) => (actif
+  ? { actif: true, date: avant?.actif ? avant.date : maintenant }
+  : { actif: false, date: null });
+
+const ouvertAuxClients = async () => (await ReperesNutrition.findOne({ cle: 'general' }).select('ouvertClients').lean())?.ouvertClients === true;
+
+/**
+ * Commandes livrées du client entre du (inclus) et au (exclu) d'après dateLivraison (sans date : jamais comptée), non
+ * supprimées. Lignes : packs, compléments et achats libres (les demandes libres n'ont pas de produit) ; jours : cycle de
+ * la formule pour un pack, 0 pour un achat libre. Fiches nutritionnelles des produits livrés (Map par identifiant).
+ */
+async function livraisonsDuClient(userId, du, au) {
+  const commandes = await Order.find({ userId, statut: 'Livrée', deletedAt: null, dateLivraison: { $gte: du, $lt: au } })
+    .select('formuleSlug typeCommande dateLivraison').lean();
+  if (!commandes.length) return { commandes: [], fiches: new Map() };
+  const [lignes, formules] = await Promise.all([
+    OrderProductSnapshot.find({ orderId: { $in: commandes.map(c => c._id) } }).select('orderId productId name quantity unit').lean(),
+    Formule.find({ slug: { $in: [...new Set(commandes.map(c => c.formuleSlug))] } }).select('slug cycleJours').lean()
+  ]);
+  const ids = [...new Set(lignes.map(l => String(l.productId)))];
+  const [produits, fiches] = await Promise.all([
+    Product.find({ _id: { $in: ids } }).select('unit').lean(),
+    FicheNutrition.find({ produitId: { $in: ids } }).lean()
+  ]);
+  const unites = new Map(produits.map(p => [String(p._id), p.unit]));
+  const cycles = new Map(formules.map(f => [f.slug, f.cycleJours]));
+  const parCommande = new Map(commandes.map(c => [String(c._id), {
+    date: c.dateLivraison,
+    jours: c.typeCommande === 'achat-libre' ? 0 : (cycles.get(c.formuleSlug) ?? 0),
+    lignes: []
+  }]));
+  for (const l of lignes) {
+    const id = String(l.productId);
+    // Unité du produit changée depuis la commande (référentiel) : sa fiche ne s'applique plus, ligne non comptée
+    const cle = unites.has(id) && unites.get(id) !== l.unit ? `${id}:${l.unit}` : id;
+    parCommande.get(String(l.orderId)).lignes.push({ produitId: cle, nom: l.name, quantite: l.quantity });
+  }
+  return { commandes: [...parCommande.values()], fiches: new Map(fiches.map(f => [String(f.produitId), f])) };
+}
+
+// Repères d'un groupe de commandes : une ligne par produit, jours couverts = Σ cycles plafonnée
+function reperesDe(commandes, fiches, profil, valeurs, plafondJours) {
+  const lignes = new Map();
+  for (const l of commandes.flatMap(c => c.lignes)) {
+    const ligne = lignes.get(l.produitId) ?? { ...l, quantite: 0 };
+    ligne.quantite += l.quantite;
+    lignes.set(l.produitId, ligne);
+  }
+  return calculerReperes({
+    lignes: [...lignes.values()], fiches, foyer: profil.foyer, famillesAilleurs: profil.famillesAilleurs ?? [],
+    joursCouverts: Math.min(plafondJours, commandes.reduce((s, c) => s + c.jours, 0)), valeurs
+  });
+}
+
+// Profil et repères publiés si l'analyse peut tourner ; sinon envoie le 409 et renvoie null
+async function contexteAnalyse(req, res) {
+  const [doc, profil] = await Promise.all([
+    ReperesNutrition.findOne({ cle: 'general' }).select('publie ouvertClients').lean(),
+    ProfilNutrition.findOne({ userId: req.user.id }).select('foyer famillesAilleurs analyse').lean()
+  ]);
+  if (doc?.ouvertClients !== true || !doc.publie) {
+    res.status(409).json({ message: "L'analyse des livraisons n'est pas encore ouverte." });
+    return null;
+  }
+  if (!analyseActive(profil)) {
+    res.status(409).json({ message: "Activez d'abord l'analyse de vos livraisons." });
+    return null;
+  }
+  return { profil, valeurs: doc.publie };
+}
+
+/**
+ * Effacement après 12 mois sans commande livrée : profil nutrition et journal de suivi des clients dont le profil a
+ * été créé il y a plus de 12 mois et qui n'ont aucune commande livrée depuis (un profil plus récent n'est jamais
+ * effacé). Trois requêtes au plus pour tous les clients. Commande livrée sans dateLivraison (anciennes commandes) :
+ * sa date de création sert de borne basse, par prudence. Journal : nombre seulement, aucun nom.
+ * N'interrompt jamais la page qui l'appelle : une erreur est seulement loguée. Renvoie le nombre de profils effacés.
+ */
+async function effacerSuivisInactifs(req) {
+  try {
+    const limite = new Date();
+    limite.setFullYear(limite.getFullYear() - 1);
+    const anciens = await ProfilNutrition.find({ createdAt: { $lt: limite } }).select('userId').lean();
+    if (!anciens.length) return 0;
+    const actifs = new Set((await Order.distinct('userId', {
+      userId: { $in: anciens.map(p => p.userId) }, statut: 'Livrée', deletedAt: null,
+      $or: [{ dateLivraison: { $gte: limite } }, { dateLivraison: null, createdAt: { $gte: limite } }]
+    })).map(String));
+    const inactifs = anciens.map(p => p.userId).filter(id => !actifs.has(String(id)));
+    if (!inactifs.length) return 0;
+    // createdAt revérifié : un profil recréé entre-temps n'est pas touché
+    const { deletedCount } = await ProfilNutrition.deleteMany({ userId: { $in: inactifs }, createdAt: { $lt: limite } });
+    await SuiviNutrition.deleteMany({ userId: { $in: inactifs } });
+    if (deletedCount) {
+      await journaliser(req, {
+        action: 'Suppression', entite: 'Suivi alimentaire',
+        resume: `Effacement automatique : ${deletedCount} suivi${deletedCount > 1 ? 's' : ''} alimentaire${deletedCount > 1 ? 's' : ''} sans commande livrée depuis 12 mois (questionnaire et journal de suivi)`,
+        apres: { nombre: deletedCount }
+      });
+    }
+    return deletedCount;
+  } catch (error) {
+    console.error("Erreur effacerSuivisInactifs:", error);
+    return 0;
+  }
+}
+
+// ------------------------------------------------------------------
 // Espace client : questionnaire, recommandations, menus
 // ------------------------------------------------------------------
 
-// GET /api/auth/nutrition
+// GET /api/auth/nutrition -> { profil, recommandations, menus, mentionSante, objectifsPossibles, tranches,
+//   ouvertClients, analyse, accordWhatsApp, famillesAilleurs, versionAnalyse }
 async function monSuivi(req, res) {
   try {
-    const [profil, recommandations, client] = await Promise.all([
+    await effacerSuivisInactifs(req);
+    const [profil, recommandations, client, ouvertClients] = await Promise.all([
       ProfilNutrition.findOne({ userId: req.user.id }).lean(),
       SuiviNutrition.find({ userId: req.user.id, visibleClient: true }).sort({ createdAt: -1 }).limit(20).lean(),
-      User.findById(req.user.id).select('formuleHabituelle').lean()
+      User.findById(req.user.id).select('formuleHabituelle').lean(),
+      ouvertAuxClients()
     ]);
 
     // Menus de la formule habituelle du client (sinon de toutes les formules ouvertes)
@@ -25,20 +171,26 @@ async function monSuivi(req, res) {
     const menus = await MenuType.find({ statut: 'Publié', ...(formule ? { formuleSlug: formule.slug } : {}) })
       .select('formuleSlug titre jours conseil').sort({ valideLe: -1 }).limit(4).lean();
 
-    return res.status(200).json({ profil, recommandations: recommandations.map(r => ({ type: r.type, contenu: r.contenu, date: r.createdAt })), menus, mentionSante: MENTION_SANTE, objectifsPossibles: OBJECTIFS, tranches: TRANCHES_AGE });
+    return res.status(200).json({
+      profil, recommandations: recommandations.map(r => ({ type: r.type, contenu: r.contenu, date: r.createdAt })), menus,
+      mentionSante: MENTION_SANTE, objectifsPossibles: OBJECTIFS, tranches: TRANCHES_AGE,
+      ouvertClients, ...etatAnalyse(profil), versionAnalyse: VERSION_ANALYSE
+    });
   } catch (error) {
     console.error("Erreur monSuivi:", error);
     return res.status(500).json({ message: "Erreur lors du chargement de votre suivi alimentaire." });
   }
 }
 
-// PUT /api/auth/nutrition  { foyer, objectifs, platsAimes, alimentsNonAimes, consentement: true }
+// PUT /api/auth/nutrition  { foyer, objectifs, platsAimes, alimentsNonAimes, consentement: true, famillesAilleurs? }
 async function enregistrerProfil(req, res) {
   try {
-    const { foyer = {}, objectifs = [], platsAimes = '', alimentsNonAimes = '', consentement } = req.body;
+    const { foyer = {}, objectifs = [], platsAimes = '', alimentsNonAimes = '', consentement } = req.body ?? {};
     if (consentement !== true) {
       return res.status(400).json({ message: "Votre accord est nécessaire pour enregistrer le questionnaire." });
     }
+    const famillesAilleurs = lireFamillesAilleurs(req.body.famillesAilleurs);
+    if (famillesAilleurs === null) return res.status(400).json({ message: "Famille d'aliments inconnue." });
 
     const foyerPropre = {};
     for (const t of TRANCHES_AGE) {
@@ -58,7 +210,8 @@ async function enregistrerProfil(req, res) {
       {
         $set: {
           foyer: foyerPropre, objectifs: [...new Set(objectifs)], platsAimes: platsAimes.trim(), alimentsNonAimes: alimentsNonAimes.trim(),
-          consentement: { date: new Date(), version: VERSION_CONSENTEMENT }
+          consentement: { date: new Date(), version: VERSION_CONSENTEMENT },
+          ...(famillesAilleurs ? { famillesAilleurs } : {})
         },
         // Premier questionnaire : un premier point avec la nutritionniste sous 7 jours
         $setOnInsert: { prochainPoint: new Date(Date.now() + 7 * 86400 * 1000) }
@@ -86,6 +239,139 @@ async function supprimerMonSuivi(req, res) {
   }
 }
 
+// Routes de l'analyse : comptes clients seulement (checkRole(['user']) dans routes/auth.js)
+
+// POST /api/auth/nutrition/analyse  { consentement: true, version: VERSION_ANALYSE, accordWhatsApp: boolean, famillesAilleurs? }
+//   -> { message, analyse, accordWhatsApp, famillesAilleurs }
+async function activerAnalyse(req, res) {
+  try {
+    const corps = objet(req.body) ? req.body : {};
+    if (corps.consentement !== true) return res.status(400).json({ message: "Cochez la case « J'active l'analyse de mes livraisons » pour continuer." });
+    if (corps.version !== VERSION_ANALYSE) return res.status(400).json({ message: "Le texte d'information a changé : rechargez la page et relisez-le avant d'activer l'analyse." });
+    if (typeof corps.accordWhatsApp !== 'boolean') return res.status(400).json({ message: "Accord WhatsApp : oui ou non." });
+    const famillesAilleurs = lireFamillesAilleurs(corps.famillesAilleurs);
+    if (famillesAilleurs === null) return res.status(400).json({ message: "Famille d'aliments inconnue." });
+    if (!(await ouvertAuxClients())) return res.status(409).json({ message: "L'analyse des livraisons n'est pas encore ouverte." });
+
+    const profil = await ProfilNutrition.findOne({ userId: req.user.id }).select('foyer accordWhatsApp').lean();
+    if (!profil || !TRANCHES_AGE.some(t => profil.foyer?.[t] > 0)) {
+      return res.status(400).json({ message: "Remplissez d'abord le questionnaire (composition de votre foyer)." });
+    }
+    const maintenant = new Date();
+    const maj = await ProfilNutrition.findOneAndUpdate({ userId: req.user.id }, {
+      $set: {
+        analyse: { active: true, date: maintenant, version: VERSION_ANALYSE },
+        accordWhatsApp: accordWhatsApp(corps.accordWhatsApp, profil.accordWhatsApp, maintenant),
+        ...(famillesAilleurs ? { famillesAilleurs } : {})
+      }
+    }, { returnDocument: 'after', runValidators: true }).lean();
+    if (!maj) return res.status(400).json({ message: "Remplissez d'abord le questionnaire (composition de votre foyer)." });
+    return res.status(200).json({ message: "Analyse de vos livraisons activée.", ...etatAnalyse(maj) });
+  } catch (error) {
+    console.error("Erreur activerAnalyse:", error);
+    return res.status(500).json({ message: "Erreur lors de l'activation de l'analyse." });
+  }
+}
+
+// PATCH /api/auth/nutrition/analyse  { famillesAilleurs?, accordWhatsApp? } -> { message, analyse, accordWhatsApp,
+//   famillesAilleurs } ; 409 si l'analyse n'est pas active, sauf pour retirer l'accord WhatsApp (toujours possible)
+async function modifierAnalyse(req, res) {
+  try {
+    const corps = objet(req.body) ? req.body : {};
+    const famillesAilleurs = lireFamillesAilleurs(corps.famillesAilleurs);
+    if (famillesAilleurs === null) return res.status(400).json({ message: "Famille d'aliments inconnue." });
+    if (corps.accordWhatsApp !== undefined && typeof corps.accordWhatsApp !== 'boolean') return res.status(400).json({ message: "Accord WhatsApp : oui ou non." });
+    if (famillesAilleurs === undefined && corps.accordWhatsApp === undefined) return res.status(400).json({ message: "Rien à modifier." });
+
+    const profil = await ProfilNutrition.findOne({ userId: req.user.id }).select('analyse accordWhatsApp').lean();
+    const retraitSeul = corps.accordWhatsApp === false && famillesAilleurs === undefined;
+    if (!analyseActive(profil) && !retraitSeul) return res.status(409).json({ message: "Activez d'abord l'analyse de vos livraisons." });
+
+    const $set = {
+      ...(famillesAilleurs ? { famillesAilleurs } : {}),
+      ...(corps.accordWhatsApp !== undefined ? { accordWhatsApp: accordWhatsApp(corps.accordWhatsApp, profil?.accordWhatsApp, new Date()) } : {})
+    };
+    const maj = profil ? await ProfilNutrition.findOneAndUpdate({ userId: req.user.id }, { $set }, { returnDocument: 'after', runValidators: true }).lean() : null;
+    return res.status(200).json({ message: "Préférences de l'analyse enregistrées.", ...etatAnalyse(maj) });
+  } catch (error) {
+    console.error("Erreur modifierAnalyse:", error);
+    return res.status(500).json({ message: "Erreur lors de la modification de l'analyse." });
+  }
+}
+
+// DELETE /api/auth/nutrition/analyse -> { message } : le calcul s'arrête, accords et familles achetées ailleurs effacés ;
+// le questionnaire reste (son bouton « Supprimer mes réponses » efface tout)
+async function desactiverAnalyse(req, res) {
+  try {
+    await ProfilNutrition.updateOne({ userId: req.user.id }, {
+      $set: { analyse: { active: false, date: null, version: '' }, accordWhatsApp: { actif: false, date: null }, famillesAilleurs: [] }
+    });
+    return res.status(200).json({ message: "Analyse désactivée : le calcul est arrêté, vos accords et vos familles achetées ailleurs sont effacés." });
+  } catch (error) {
+    console.error("Erreur desactiverAnalyse:", error);
+    return res.status(500).json({ message: "Erreur lors de la désactivation de l'analyse." });
+  }
+}
+
+// GET /api/auth/nutrition/reperes -> résultat de calculerReperes + { periode: { du, au, livraisons } } sur les 90 derniers
+//   jours (jours couverts plafonnés à 90) ; aucune livraison : { periode, vide: true }
+async function mesReperes(req, res) {
+  try {
+    const contexte = await contexteAnalyse(req, res);
+    if (!contexte) return;
+    const au = new Date();
+    const du = new Date(au.getTime() - FENETRE_JOURS * JOUR_MS);
+    const { commandes, fiches } = await livraisonsDuClient(req.user.id, du, au);
+    const periode = { du, au, livraisons: commandes.length };
+    res.set('Cache-Control', 'no-store');
+    if (!commandes.length) return res.status(200).json({ periode, vide: true });
+    return res.status(200).json({ ...reperesDe(commandes, fiches, contexte.profil, contexte.valeurs, FENETRE_JOURS), periode });
+  } catch (error) {
+    console.error("Erreur mesReperes:", error);
+    return res.status(500).json({ message: "Erreur lors du calcul de vos repères." });
+  }
+}
+
+// Les `nombre` derniers mois civils à l'heure de Cotonou, du plus récent au plus ancien : { mois: 'AAAA-MM', debut, fin, jours }
+function moisCotonou(nombre, maintenant = new Date()) {
+  const local = new Date(maintenant.getTime() + HEURE_COTONOU_MS);
+  const annee = local.getUTCFullYear();
+  const mois = local.getUTCMonth();
+  return Array.from({ length: nombre }, (_, i) => {
+    const premier = new Date(Date.UTC(annee, mois - i, 1));
+    return {
+      mois: `${premier.getUTCFullYear()}-${String(premier.getUTCMonth() + 1).padStart(2, '0')}`,
+      debut: new Date(premier.getTime() - HEURE_COTONOU_MS),
+      fin: new Date(Date.UTC(annee, mois - i + 1, 1) - HEURE_COTONOU_MS),
+      jours: new Date(Date.UTC(annee, mois - i + 1, 0)).getUTCDate()
+    };
+  });
+}
+
+// GET /api/auth/nutrition/historique -> { mois: [{ mois: 'AAAA-MM', livraisons, famillesPresentes,
+//   fruitsLegumesGParPersonneJour, joursRepas }] } : 6 mois civils (heure de Cotonou), du plus récent au plus ancien ;
+//   jours couverts d'un mois plafonnés à son nombre de jours ; mois sans livraison : livraisons 0 et valeurs null
+async function monHistorique(req, res) {
+  try {
+    const contexte = await contexteAnalyse(req, res);
+    if (!contexte) return;
+    const periodes = moisCotonou(MOIS_HISTORIQUE);
+    const { commandes, fiches } = await livraisonsDuClient(req.user.id, periodes.at(-1).debut, periodes[0].fin);
+    res.set('Cache-Control', 'no-store');
+    return res.status(200).json({
+      mois: periodes.map(p => {
+        const duMois = commandes.filter(c => c.date >= p.debut && c.date < p.fin);
+        if (!duMois.length) return { mois: p.mois, livraisons: 0, famillesPresentes: null, fruitsLegumesGParPersonneJour: null, joursRepas: null };
+        const r = reperesDe(duMois, fiches, contexte.profil, contexte.valeurs, p.jours);
+        return { mois: p.mois, livraisons: duMois.length, famillesPresentes: r.famillesPresentes, fruitsLegumesGParPersonneJour: r.fruitsLegumesGParPersonneJour, joursRepas: r.joursRepas };
+      })
+    });
+  } catch (error) {
+    console.error("Erreur monHistorique:", error);
+    return res.status(500).json({ message: "Erreur lors du chargement de votre historique." });
+  }
+}
+
 // ------------------------------------------------------------------
 // Back-office : clients suivis, fiche, journal
 // ------------------------------------------------------------------
@@ -93,6 +379,7 @@ async function supprimerMonSuivi(req, res) {
 // GET /api/admin/nutrition/clients?search : clients ayant rempli le questionnaire (avec leur accord)
 async function listerClientsSuivis(req, res) {
   try {
+    await effacerSuivisInactifs(req);
     const profils = await ProfilNutrition.find().populate('userId', 'username telephone quartier formuleHabituelle').sort({ prochainPoint: 1 }).lean();
     const recherche = typeof req.query.search === 'string' && req.query.search.trim() ? new RegExp(echapperRegex(req.query.search.trim()), 'i') : null;
 
@@ -112,7 +399,8 @@ async function listerClientsSuivis(req, res) {
         formule: p.userId.formuleHabituelle || '',
         personnes: TRANCHES_AGE.reduce((s, t) => s + (p.foyer?.[t] || 0), 0),
         prochainPoint: p.prochainPoint,
-        dernierSuivi: dernierParClient.get(String(p.userId._id)) || null
+        dernierSuivi: dernierParClient.get(String(p.userId._id)) || null,
+        analyseActive: analyseActive(p)
       }));
     return res.status(200).json(clients);
   } catch (error) {
@@ -268,6 +556,7 @@ async function deciderMenu(req, res) {
 
 module.exports = {
   monSuivi, enregistrerProfil, supprimerMonSuivi,
+  activerAnalyse, modifierAnalyse, desactiverAnalyse, mesReperes, monHistorique, effacerSuivisInactifs,
   listerClientsSuivis, ficheClient, ajouterSuivi,
   listerMenus, creerMenu, modifierMenu, supprimerMenu, deciderMenu
 };
