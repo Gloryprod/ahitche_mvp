@@ -93,7 +93,7 @@ async function ajouterObjectif() {
 }
 
 // --- Enregistrer, publier ---
-const envoi = ref<'' | 'enregistrer' | 'publier'>('')
+const envoi = ref<'' | 'enregistrer' | 'publier' | 'ouverture'>('')
 const erreur = ref('')
 
 async function enregistrer() {
@@ -140,6 +140,39 @@ async function publier() {
   }
 }
 
+// --- Ouverture aux clients (lot 2) : admin seulement, repères publiés exigés pour ouvrir ---
+const ouvert = computed(() => data.value?.ouvertClients === true)
+async function changerOuverture() {
+  if (!estAdmin.value || envoi.value || (!ouvert.value && !data.value?.publie)) return
+  erreur.value = ''
+  const choix = await Swal.fire({
+    ...STYLE_SWAL,
+    ...(ouvert.value
+      ? {
+          title: 'Fermer l’analyse aux clients ?',
+          text: 'Les clients ne pourront plus activer l’analyse de leurs livraisons ni voir leurs repères. Leurs accords sont gardés : ceux qui l’ont activée retrouveront leurs repères à la réouverture.',
+          confirmButtonText: 'Fermer aux clients',
+        }
+      : {
+          title: 'Ouvrir l’analyse aux clients ?',
+          text: 'Chaque client pourra activer l’analyse de ses livraisons depuis son espace (onglet « Alimentation »), avec son accord. Il verra les repères de la version publiée.',
+          confirmButtonText: 'Ouvrir aux clients',
+        }),
+    showCancelButton: true, cancelButtonText: 'Annuler', focusCancel: true,
+  })
+  if (!choix.isConfirmed) return
+  envoi.value = 'ouverture'
+  try {
+    const { data: r } = await api.patch('/api/admin/nutrition/reperes/ouverture', { ouvert: !ouvert.value })
+    toast.success(r?.message || (ouvert.value ? 'Analyse fermée aux clients.' : 'Analyse ouverte aux clients.'))
+    await queryClient.invalidateQueries({ queryKey: CLE })
+  } catch (err) {
+    erreur.value = messageErreur(err, 'Changement impossible. Réessayez.')
+  } finally {
+    envoi.value = ''
+  }
+}
+
 const carte = 'bg-white rounded-2xl p-4 space-y-3 min-w-0'
 const champ = 'mt-1 w-full min-h-11 px-3 py-2 rounded-xl border border-creme2 bg-creme text-sm text-noir font-normal aria-invalid:border-red-400'
 const etiquette = 'block text-xs font-bold text-noir'
@@ -157,7 +190,7 @@ const boutonOnglet = (actif: boolean) => [
       <h1 class="font-display font-bold text-xl flex items-center gap-2"><Target class="w-5 h-5 text-foret" aria-hidden="true" /> Repères et règles</h1>
       <p class="text-xs text-gris">
         Équivalents adultes, repères de référence avec leurs sources, règles et objectifs du mois. La nutritionniste ou l'administrateur enregistre le brouillon ; l'administrateur le publie.
-        Rien n'est encore visible des clients.
+        {{ ouvert ? 'Les clients voient la version publiée s’ils ont activé l’analyse de leurs livraisons.' : 'Rien n’est encore visible des clients.' }}
       </p>
     </div>
 
@@ -327,6 +360,28 @@ const boutonOnglet = (actif: boolean) => [
             </button>
             <p v-else class="text-xs text-gris">L'administrateur publie la version enregistrée.</p>
           </div>
+
+          <!-- Ouverture aux clients : l'admin décide ; la nutritionniste voit l'état -->
+          <section class="space-y-2 pt-4 border-t border-creme2" aria-labelledby="titre-ouverture">
+            <h3 id="titre-ouverture" class="font-bold">Ouverture aux clients</h3>
+            <p class="flex items-center gap-2 text-xs">
+              <span :class="['px-2 py-0.5 rounded-full text-[11px] font-bold', ouvert ? 'bg-foret/10 text-foret' : 'bg-creme2 text-gris']">{{ ouvert ? 'Ouverte' : 'Fermée' }}</span>
+              <span class="text-gris">{{ ouvert ? 'Les clients peuvent activer l’analyse de leurs livraisons.' : 'Aucun client ne peut activer l’analyse.' }}</span>
+            </p>
+            <template v-if="estAdmin">
+              <button
+                type="button" :disabled="envoi !== '' || (!ouvert && !data?.publie)" aria-describedby="aide-ouverture"
+                :class="[bouton, 'w-full', ouvert ? 'border border-creme2 text-noir hover:bg-creme' : 'bg-foret text-white hover:bg-savane']"
+                @click="changerOuverture"
+              >
+                {{ envoi === 'ouverture' ? 'Enregistrement…' : ouvert ? 'Fermer aux clients' : 'Ouvrir aux clients' }}
+              </button>
+              <p id="aide-ouverture" class="text-xs text-gris">
+                {{ !ouvert && !data?.publie ? 'Publiez d’abord les repères.' : 'Les clients activent eux-mêmes l’analyse, avec leur accord ; personne n’est activé d’office.' }}
+              </p>
+            </template>
+            <p v-else class="text-xs text-gris">L'administrateur ouvre ou ferme l'analyse aux clients.</p>
+          </section>
 
           <section class="space-y-2" aria-labelledby="titre-versions">
             <h3 id="titre-versions" class="font-bold">Versions publiées</h3>

@@ -28,6 +28,23 @@ export type TrancheComptee = (typeof TRANCHES_COMPTEES)[number]
 export const INDICATEURS = ['fruitsLegumes', 'lipides', 'familles', 'familleAbsente'] as const
 export type Indicateur = (typeof INDICATEURS)[number]
 
+// Analyse des livraisons (lot 2) : consentement distinct, mot pour mot (concept, section 5.1). La version envoyée
+// désigne ce texte : le changer oblige à changer la version, ici et sur le serveur (VERSION_ANALYSE).
+// La phrase « ne constitue pas un bilan de santé » est une négation voulue par le texte, seule exception aux mots interdits.
+export const VERSION_ANALYSE = '2026-12-v2'
+export const CONSENTEMENT_ANALYSE = {
+  titre: "Activer l'analyse de mes livraisons",
+  paragraphes: [
+    "Ahitché calcule automatiquement, à partir des produits et quantités livrés à votre foyer sur les 6 derniers mois et du nombre de personnes par tranche d'âge que vous avez indiqué : une estimation des familles d'aliments et de l'énergie de vos livraisons, des repères d'équilibre (OMS, FAO) et des idées de repas ou de produits Ahitché.",
+    "Ce calcul n'utilise aucune donnée de santé (poids, maladie, allergie, grossesse…) et ne constitue pas un bilan de santé ; il ne prend aucune décision vous concernant.",
+    "Les résultats sont visibles par vous, notre nutritionniste et l'administrateur d'Ahitché. Ils ne sont ni vendus ni cédés.",
+    "Ils sont conservés tant que l'option est active. Vous pouvez la désactiver à tout moment depuis votre espace : le calcul s'arrête et les résultats sont effacés aussitôt. Vos commandes et vos prix ne changent pas. Sans commande pendant 12 mois, votre suivi est effacé.",
+    "Accès, rectification, suppression : depuis votre espace ou sur WhatsApp. En cas de difficulté, vous pouvez saisir l'APDP.",
+  ],
+  accord: "J'active l'analyse de mes livraisons et j'ai lu ces informations.",
+  accordWhatsApp: 'Je souhaite aussi recevoir ces repères et idées sur WhatsApp (facultatif, je peux refuser à tout moment).',
+} as const
+
 export const MOTS_INTERDITS = [
   'diagnostic', 'bilan nutritionnel', 'bilan de santé', 'carence', 'déficit', 'dénutrition', 'malnutrition',
   'anémie', 'risque de', 'surpoids', 'obésité', 'maigrir', 'mincir', 'perdre du poids', 'détox', 'guérir', 'soigner',

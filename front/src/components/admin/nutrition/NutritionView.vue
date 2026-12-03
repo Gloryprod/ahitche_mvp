@@ -12,7 +12,7 @@ import NavigationNutrition from './NavigationNutrition.vue'
 // Les idées de repas ont leur propre écran (IdeesRepas.vue).
 // v1 sans données de santé (autorisation APDP préalable, voir docs/conception-menu-admin.md, point 4.2).
 
-interface ClientSuivi { userId: string; nom: string; telephone: string; quartier: string; formule: string; personnes: number; prochainPoint: string | null; dernierSuivi: { date: string; type: string } | null }
+interface ClientSuivi { userId: string; nom: string; telephone: string; quartier: string; formule: string; personnes: number; prochainPoint: string | null; dernierSuivi: { date: string; type: string } | null; analyseActive?: boolean }
 interface Fiche {
   client: { username: string; telephone: string; quartier: string; adresse: string; formuleHabituelle: string }
   profil: { foyer: Record<string, number>; objectifs: string[]; platsAimes: string; alimentsNonAimes: string; prochainPoint: string | null; consentement: { date: string; version: string } }
@@ -111,12 +111,15 @@ const lienWhatsApp = (telephone: string, nom: string, texte: string) =>
           <input v-model="recherche" type="search" aria-label="Rechercher un client" placeholder="Nom ou téléphone" class="w-full pl-9 pr-4 py-2.5 bg-white border border-creme2 rounded-xl text-xs" />
         </div>
         <p v-if="isLoading" class="text-gris text-center py-6">Chargement...</p>
-        <p v-else-if="!clients?.length" class="bg-white rounded-2xl p-6 text-center text-gris text-xs border border-dashed border-creme2">Aucun client n'a encore rempli le questionnaire (espace client > « Mon suivi alimentaire »).</p>
+        <p v-else-if="!clients?.length" class="bg-white rounded-2xl p-6 text-center text-gris text-xs border border-dashed border-creme2">Aucun client n'a encore rempli le questionnaire (espace client, onglet « Alimentation »).</p>
         <button v-for="c in clients" :key="c.userId" @click="clientOuvert = c.userId"
           :class="['cursor-pointer w-full text-left bg-white rounded-2xl border p-4 space-y-1', clientOuvert === c.userId ? 'border-foret ring-2 ring-foret/15' : 'border-creme2']">
-          <span class="flex items-center justify-between gap-2">
+          <span class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-bold">{{ c.nom }}</span>
-            <span v-if="pointAFaire(c)" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-or/20">Point à faire</span>
+            <span class="flex flex-wrap gap-1">
+              <span v-if="c.analyseActive" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-foret/10 text-foret">Analyse active</span>
+              <span v-if="pointAFaire(c)" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-or/20">Point à faire</span>
+            </span>
           </span>
           <span class="block text-xs text-gris">{{ c.formule || 'Formule non choisie' }} · {{ c.personnes }} personne(s)<span v-if="c.quartier"> · {{ c.quartier }}</span></span>
           <span class="block text-[11px] text-gris">{{ c.dernierSuivi ? `Dernier suivi : ${c.dernierSuivi.type.toLowerCase()} du ${dateFr(c.dernierSuivi.date)}` : 'Aucun suivi pour le moment' }}</span>

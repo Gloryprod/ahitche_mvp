@@ -3,12 +3,12 @@ import { computed, onMounted, defineAsyncComponent, h, type Component } from 'vu
 import { useAuthStore } from '@/stores/auth'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
-import { MailIcon, LogOutIcon, GlobeIcon, HouseIcon, ShoppingBagIcon, ReceiptIcon, GiftIcon, CircleUserIcon } from 'lucide-vue-next'
+import { MailIcon, LogOutIcon, GlobeIcon, HouseIcon, ShoppingBagIcon, ReceiptIcon, GiftIcon, SaladIcon, CircleUserIcon } from 'lucide-vue-next'
 import { useDeconnexion } from '@/composables/useDeconnexion'
 import { fournirEspaceClient } from '@/composables/useEspaceClient'
 import OngletAccueil from '@/components/client/OngletAccueil.vue'
 
-// Espace client : en-tête, onglets (Accueil, Commandes, Reçus, Bonus, Mon compte) et chargement des données partagées.
+// Espace client : en-tête, onglets (Accueil, Commandes, Reçus, Bonus, Alimentation, Mon compte) et chargement des données partagées.
 // L'onglet ouvert est dans l'adresse (?onglet=commandes) : un lien ou un retour arrière rouvre le bon onglet.
 // Seul l'Accueil est dans le fichier de la page ; les autres onglets se chargent à leur première ouverture.
 
@@ -31,6 +31,7 @@ const ONGLETS = [
   { id: 'commandes', libelle: 'Commandes', icone: ShoppingBagIcon, composant: ongletDiffere(() => import('@/components/client/OngletCommandes.vue')) },
   { id: 'recus', libelle: 'Reçus', icone: ReceiptIcon, composant: ongletDiffere(() => import('@/components/client/OngletRecus.vue')) },
   { id: 'bonus', libelle: 'Bonus', icone: GiftIcon, composant: ongletDiffere(() => import('@/components/client/OngletBonus.vue')) },
+  { id: 'alimentation', libelle: 'Alimentation', icone: SaladIcon, composant: ongletDiffere(() => import('@/components/client/OngletAlimentation.vue')) },
   { id: 'compte', libelle: 'Mon compte', icone: CircleUserIcon, composant: ongletDiffere(() => import('@/components/client/OngletCompte.vue')) },
 ] as const
 type IdOnglet = (typeof ONGLETS)[number]['id']
@@ -41,11 +42,12 @@ const router = useRouter()
 const toast = useToast()
 const espace = fournirEspaceClient()
 
-// Onglet de l'adresse ; l'ancien lien « Donnez votre avis » (/dashboard/user#mon-avis) ouvre « Mon compte »
+// Onglet de l'adresse ; anciens liens : « Donnez votre avis » (#mon-avis) ouvre « Mon compte », #suivi « Alimentation »
+const ANCRES: Record<string, IdOnglet> = { '#mon-avis': 'compte', '#suivi': 'alimentation' }
 const onglet = computed<IdOnglet>(() => {
   const demande = ONGLETS.find(o => o.id === route.query.onglet)
   if (demande) return demande.id
-  return route.hash === '#mon-avis' ? 'compte' : 'accueil'
+  return ANCRES[route.hash] ?? 'accueil'
 })
 const ongletActif = computed(() => ONGLETS.find(o => o.id === onglet.value) ?? ONGLETS[0])
 
@@ -116,8 +118,8 @@ onMounted(async () => {
         </div>
       </div>
 
-      <!-- ONGLETS -->
-      <div v-onglets role="tablist" aria-label="Mon espace" class="grid grid-cols-5 gap-1 p-1 bg-white rounded-2xl border border-creme2 shadow-sm">
+      <!-- ONGLETS : 2 rangées de 3 au téléphone (« Alimentation » ne tient pas en 6 colonnes à 375 px), une rangée dès 640 px -->
+      <div v-onglets role="tablist" aria-label="Mon espace" class="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 bg-white rounded-2xl border border-creme2 shadow-sm">
         <button
           v-for="o in ONGLETS"
           :id="`onglet-${o.id}`"
@@ -127,12 +129,12 @@ onMounted(async () => {
           :aria-selected="onglet === o.id"
           :aria-controls="onglet === o.id ? 'panneau-espace' : undefined"
           :class="[
-            'cursor-pointer min-w-0 min-h-14 sm:min-h-11 px-0.5 sm:px-3 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 text-[10.5px] sm:text-sm tracking-tight sm:tracking-normal font-bold leading-tight text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret',
+            'cursor-pointer min-w-0 min-h-14 lg:min-h-11 px-1 lg:px-3 rounded-xl flex flex-col lg:flex-row items-center justify-center gap-0.5 lg:gap-2 text-xs lg:text-sm font-bold leading-tight text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret',
             onglet === o.id ? 'bg-foret text-white' : 'text-gris hover:bg-creme hover:text-foret',
           ]"
           @click="ouvrir(o.id)"
         >
-          <component :is="o.icone" class="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+          <component :is="o.icone" class="w-5 h-5 lg:w-4 lg:h-4 shrink-0" aria-hidden="true" />
           <span>{{ o.libelle }}</span>
         </button>
       </div>

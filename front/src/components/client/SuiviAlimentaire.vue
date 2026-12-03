@@ -5,9 +5,13 @@ import Swal from 'sweetalert2'
 import { useToast } from 'vue-toastification'
 import api from '@/stores/api'
 import { messageErreur } from '@/services/erreurs'
+import type { SuiviClient } from '@/services/reperesNutrition'
 
 // Suivi alimentaire du client : questionnaire (données non sensibles), recommandations, menus types.
 // Aucune donnée de santé n'est demandée en v1 (autorisation APDP préalable, voir docs/conception-menu-admin.md).
+// Placé dans l'onglet « Alimentation » (OngletAlimentation.vue), qui lit la réponse chargée ici (événement « charge ») :
+// une seule requête pour le questionnaire et l'état de l'analyse des livraisons.
+const emit = defineEmits<{ charge: [suivi: SuiviClient] }>()
 
 interface Profil {
   foyer: Record<string, number>
@@ -44,6 +48,7 @@ async function charger() {
     mentionSante.value = data.mentionSante ?? ''
     objectifsPossibles.value = data.objectifsPossibles
     tranches.value = data.tranches
+    emit('charge', data)
   } catch {
     // Section secondaire : en cas d'erreur, le reste de l'espace client reste utilisable
   } finally {
@@ -99,7 +104,7 @@ const dateFr = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'nu
 <template>
   <section class="bg-white rounded-2xl p-6 border border-creme2 shadow-sm space-y-5" aria-labelledby="titre-suivi">
     <div class="flex items-center gap-3">
-      <div class="p-2 bg-gray-50 rounded-xl border border-gray-100"><Salad class="w-5 h-5 text-foret" /></div>
+      <div class="p-2 bg-creme rounded-xl border border-creme2"><Salad class="w-5 h-5 text-foret" aria-hidden="true" /></div>
       <div>
         <h2 id="titre-suivi" class="font-display font-bold text-xl">Mon suivi alimentaire</h2>
         <p class="text-xs text-gris">Gratuit, avec notre nutritionniste</p>
@@ -114,23 +119,23 @@ const dateFr = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'nu
         <legend class="text-xs font-bold uppercase tracking-wider text-gris mb-2">Votre foyer (nombre de personnes)</legend>
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
           <label v-for="t in tranches" :key="t" class="text-xs text-gris">{{ LIBELLES_TRANCHES[t] }}
-            <input v-model.number="form.foyer[t]" type="number" min="0" max="20" class="mt-1 w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-noir" />
+            <input v-model.number="form.foyer[t]" type="number" min="0" max="20" class="mt-1 w-full px-3 py-2 border border-creme2 rounded-xl text-sm text-noir" />
           </label>
         </div>
       </fieldset>
       <fieldset>
         <legend class="text-xs font-bold uppercase tracking-wider text-gris mb-2">Ce que vous souhaitez</legend>
         <div class="flex flex-wrap gap-2">
-          <label v-for="o in objectifsPossibles" :key="o" :class="['cursor-pointer px-3 py-2 rounded-full border text-xs font-semibold', form.objectifs.includes(o) ? 'bg-foret text-white border-foret' : 'border-gray-200 text-gris']">
+          <label v-for="o in objectifsPossibles" :key="o" :class="['cursor-pointer px-3 py-2 rounded-full border text-xs font-semibold', form.objectifs.includes(o) ? 'bg-foret text-white border-foret' : 'border-creme2 text-gris']">
             <input v-model="form.objectifs" :value="o" type="checkbox" class="sr-only" />{{ o }}
           </label>
         </div>
       </fieldset>
       <label class="block text-xs font-bold uppercase tracking-wider text-gris">Plats que vous aimez
-        <textarea v-model="form.platsAimes" rows="2" maxlength="500" placeholder="Ex : sauce arachide, amiwo, pâte de maïs…" class="mt-1 w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-normal normal-case text-noir resize-none"></textarea>
+        <textarea v-model="form.platsAimes" rows="2" maxlength="500" placeholder="Ex : sauce arachide, amiwo, pâte de maïs…" class="mt-1 w-full px-4 py-2.5 border border-creme2 rounded-xl text-sm font-normal normal-case text-noir resize-none"></textarea>
       </label>
       <label class="block text-xs font-bold uppercase tracking-wider text-gris">Aliments que vous n'aimez pas
-        <textarea v-model="form.alimentsNonAimes" rows="2" maxlength="500" placeholder="Ex : gombo, poisson fumé…" class="mt-1 w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-normal normal-case text-noir resize-none"></textarea>
+        <textarea v-model="form.alimentsNonAimes" rows="2" maxlength="500" placeholder="Ex : gombo, poisson fumé…" class="mt-1 w-full px-4 py-2.5 border border-creme2 rounded-xl text-sm font-normal normal-case text-noir resize-none"></textarea>
       </label>
       <p class="text-xs text-gris bg-creme rounded-xl p-3">
         N'indiquez ici aucune information de santé (maladie, allergie, traitement) : pour ces sujets, parlez-en directement avec notre nutritionniste.
@@ -141,12 +146,12 @@ const dateFr = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'nu
       </label>
       <div class="flex gap-3">
         <button type="submit" :disabled="envoi || !form.consentement" class="cursor-pointer flex-1 bg-foret text-white text-sm font-bold px-4 py-3 rounded-xl disabled:opacity-50">{{ envoi ? 'Enregistrement...' : 'Enregistrer' }}</button>
-        <button type="button" @click="enEdition = false" class="cursor-pointer px-4 py-3 border border-gray-200 rounded-xl text-sm font-semibold">Annuler</button>
+        <button type="button" @click="enEdition = false" class="cursor-pointer px-4 py-3 border border-creme2 rounded-xl text-sm font-semibold">Annuler</button>
       </div>
     </form>
 
     <!-- Pas encore de profil -->
-    <div v-else-if="!profil" class="rounded-xl border border-dashed border-gray-200 p-5 text-center space-y-3">
+    <div v-else-if="!profil" class="rounded-xl border border-dashed border-creme2 p-5 text-center space-y-3">
       <p class="text-sm text-gris">Répondez à quelques questions sur votre foyer : notre nutritionniste vous propose des menus et des conseils adaptés à votre formule.</p>
       <button @click="ouvrirQuestionnaire" class="cursor-pointer px-5 py-3 rounded-xl bg-foret text-white text-sm font-bold">Remplir le questionnaire</button>
     </div>
@@ -157,8 +162,8 @@ const dateFr = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'nu
         <p><strong>{{ personnes }} personne(s)</strong> dans le foyer<span v-if="profil.objectifs.length"> · {{ profil.objectifs.join(', ') }}</span></p>
         <p v-if="profil.prochainPoint" class="text-xs text-gris">Prochain point avec la nutritionniste : vers le {{ dateFr(profil.prochainPoint) }}</p>
         <div class="flex flex-wrap gap-3 pt-2">
-          <button @click="ouvrirQuestionnaire" class="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-foret"><Edit3 class="w-3.5 h-3.5" /> Modifier mes réponses</button>
-          <button @click="supprimer" class="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-red-700"><Trash2 class="w-3.5 h-3.5" /> Supprimer mes réponses</button>
+          <button @click="ouvrirQuestionnaire" class="cursor-pointer inline-flex items-center gap-1 min-h-11 text-xs font-semibold text-foret"><Edit3 class="w-3.5 h-3.5" /> Modifier mes réponses</button>
+          <button @click="supprimer" class="cursor-pointer inline-flex items-center gap-1 min-h-11 text-xs font-semibold text-red-700"><Trash2 class="w-3.5 h-3.5" /> Supprimer mes réponses</button>
         </div>
       </div>
 
