@@ -292,6 +292,10 @@ router.post('/nutrition/clients/:userId/suivi', nutritionC.ajouterSuivi);
 router.get('/nutrition/fiches', reperesC.listerFiches);
 router.put('/nutrition/fiches/:produitId', reperesC.enregistrerFiche);
 router.post('/nutrition/fiches/:produitId/validation', reperesC.validerFiche);
+// Import Markdown des fiches (200 lignes au plus) : vérifier puis enregistrer, 60 appels par compte en 10 minutes
+router.post('/nutrition/fiches/import', limiteTentatives({
+  nom: 'importFichesNutrition', minutes: 10, maxParCompte: 60, maxParIp: 120, compteDe: (req) => String(req.user?.id ?? ''), message: "Trop d'imports à la suite."
+}), reperesC.importerFiches);
 router.route('/nutrition/reperes')
   .get(reperesC.lireReperes)
   .put(reperesC.enregistrerBrouillon);
