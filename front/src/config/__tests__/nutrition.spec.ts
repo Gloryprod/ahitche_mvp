@@ -6,6 +6,7 @@ import SuiviAlimentaire from '@/components/client/SuiviAlimentaire.vue?raw'
 import NutritionView from '@/components/admin/nutrition/NutritionView.vue?raw'
 import MentionsLegales from '@/views/MentionsLegalesView.vue?raw'
 import ValeursNutritionnelles from '@/components/admin/nutrition/ValeursNutritionnelles.vue?raw'
+import ImportFichesMarkdown from '@/components/admin/nutrition/ImportFichesMarkdown.vue?raw'
 import ReperesRegles from '@/components/admin/nutrition/ReperesRegles.vue?raw'
 import SimulationReperes from '@/components/admin/nutrition/SimulationReperes.vue?raw'
 import NavigationNutrition from '@/components/admin/nutrition/NavigationNutrition.vue?raw'
@@ -53,6 +54,7 @@ describe('vocabulaire des écrans des repères', () => {
   it.each([
     ['ReperesLivraisons.vue', ReperesLivraisons],
     ['ValeursNutritionnelles.vue', ValeursNutritionnelles],
+    ['ImportFichesMarkdown.vue', ImportFichesMarkdown],
     ['ReperesRegles.vue', ReperesRegles],
     ['SimulationReperes.vue', SimulationReperes],
     ['NavigationNutrition.vue', NavigationNutrition],

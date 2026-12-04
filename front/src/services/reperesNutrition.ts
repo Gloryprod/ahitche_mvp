@@ -1,4 +1,5 @@
-import { FAMILLES, TRANCHES_COMPTEES, VERSION_ANALYSE, type CodeFamille, type Indicateur, type TrancheComptee } from '@/config/nutrition'
+import { FAMILLES, SOURCES, TRANCHES_COMPTEES, VERSION_ANALYSE, type CodeFamille, type Indicateur, type TrancheComptee } from '@/config/nutrition'
+import type { ReponseReferentiel } from '@/services/importReferentiel'
 
 // Repères alimentaires (lot 1) : formes des réponses de l'API (section nutrition) et fonctions pures des écrans.
 // Aucune fonction n'invente de valeur : un champ vide part vide (null) et le serveur refait tous les contrôles.
@@ -352,4 +353,70 @@ export function detailsMois(m: MoisHistorique): string {
     m.fruitsLegumesGParPersonneJour === null ? '' : `fruits et légumes ≈ ${formaterNombre(m.fruitsLegumesGParPersonneJour)} g par personne et par jour`,
     m.joursRepas === null ? '' : `≈ ${formaterNombre(m.joursRepas)} jours de repas`,
   ].filter(Boolean).join(' · ')
+}
+
+// ---------- Import Markdown des fiches (POST /api/admin/nutrition/fiches/import) ----------
+
+// Même réponse que l'import du référentiel, plus le nombre de fiches validées (case « Valider les fiches complètes »)
+export type ReponseImportFiches = ReponseReferentiel & { resume: ReponseReferentiel['resume'] & { validees: number } }
+
+export const TAILLE_MAX_FICHES_MD = 100 * 1024 // 100 Ko, comme le serveur
+
+// En-têtes lus par le serveur (casse, accents et texte entre parenthèses ignorés)
+// « Unité » : pour information, ignorée à l'enregistrement
+const COLONNES_MD = ['Référence', 'Produit', 'Unité', 'Famille', "Poids d'une unité (g)", 'Part comestible (%)', 'Énergie (kcal)', 'Protéines (g)',
+  'Lipides (g)', 'Glucides (g)', 'Source', 'Code', 'Note', 'Hors calcul']
+
+// Cellule : virgule décimale, « | » échappé, retour à la ligne remplacé par une espace (il couperait la ligne du tableau)
+const celluleMd = (v: string | number | null | undefined) =>
+  (typeof v === 'number' ? enTexte(v) : String(v ?? '')).replace(/\s*\r?\n\s*/g, ' ').replace(/\|/g, '\\|').trim()
+const ligneMd = (cellules: (string | number | null | undefined)[]) => `| ${cellules.map(celluleMd).join(' | ')} |`
+
+// Jour à Cotonou (UTC+1 toute l'année) : AAAA-MM-JJ
+const jourCotonou = (d: Date) => new Date(d.getTime() + 3600 * 1000).toISOString().slice(0, 10)
+export const nomModeleFiches = (d: Date) => `fiches-nutritionnelles-${jourCotonou(d)}.md`
+
+// Modèle à remplir dans un éditeur de texte ou de notes (Obsidian, Notion, Typora…) : explication, puis une ligne par
+// produit vendu, pré-remplie si la fiche existe, sinon vide
+export function modeleFichesMarkdown(produits: ProduitFiche[], d: Date): string {
+  const lignes = produits.map(({ reference, nom, unite, fiche: f }) => {
+    const p = f?.pour100g
+    return ligneMd([
+      reference, nom, unite, nomFamille(f?.famille ?? null), f?.poidsUniteG, f?.partComestiblePct,
+      p?.energieKcal, p?.proteinesG, p?.lipidesG, p?.glucidesG,
+      f?.source?.base, f?.source?.code, f?.source?.note, f ? (f.horsCalcul ? 'oui' : 'non') : '',
+    ])
+  })
+  return [
+    '# Fiches nutritionnelles Ahitché',
+    '',
+    `Modèle du ${jourCotonou(d).split('-').reverse().join('/')} : une ligne par produit vendu. Les fiches déjà saisies sont pré-remplies. Complétez le tableau, puis importez ce fichier dans l'écran « Valeurs nutritionnelles » de l'administration.`,
+    '',
+    '## Comment remplir',
+    '',
+    '- **Référence**, **Produit** et **Unité** : ne les modifiez pas, ils désignent le produit.',
+    '- **Famille** : un nom de la liste ci-dessous.',
+    "- **Poids d'une unité (g)** : le poids en grammes d'une unité du produit (colonne Unité).",
+    '- **Part comestible (%)** : 100 si tout se mange.',
+    '- **Énergie**, **Protéines**, **Lipides**, **Glucides** : pour 100 g comestibles, avec une virgule ou un point décimal (7,5 ou 7.5).',
+    "- **Source** : une source de la liste ci-dessous ; **Code** : le code de l'aliment dans cette source ; **Note** : d'où viennent les valeurs, et leur date (obligatoire avec « Autre » pour valider la fiche).",
+    "- **Hors calcul** : oui ou non (vide = non). Oui pour un produit qui pourrait renseigner sur la santé d'un client (lait infantile, produit de régime…).",
+    '- Une cellule vide laisse le champ vide. Une barre verticale dans un texte s’écrit `\\|`.',
+    "- À l'import, toute fiche créée ou modifiée repasse en brouillon jusqu'à sa validation.",
+    '',
+    "## Familles d'aliments",
+    '',
+    ...FAMILLES.map(f => `- ${f.nom}`),
+    '',
+    '## Sources',
+    '',
+    ...SOURCES.map(s => `- ${s}`),
+    '',
+    '## Fiches',
+    '',
+    ligneMd(COLONNES_MD),
+    `|${COLONNES_MD.map(() => '---').join('|')}|`,
+    ...lignes,
+    '',
+  ].join('\n')
 }

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useToast } from 'vue-toastification'
-import { Apple, Search, X, Save, CheckCircle2, Info, TriangleAlert } from 'lucide-vue-next'
+import { Apple, Search, X, Save, CheckCircle2, Info, TriangleAlert, Upload } from 'lucide-vue-next'
 import api from '@/stores/api'
 import { messageErreur } from '@/services/erreurs'
 import { useAuthStore } from '@/stores/auth'
@@ -18,6 +18,8 @@ import NavigationNutrition from './NavigationNutrition.vue'
 // Fiches nutritionnelles des produits vendus (P et V), saisies par la nutritionniste (lot 1 des repères alimentaires,
 // docs-internes/nutrition/CONCEPT-suivi-nutritionnel.md, 4.2). Seules les fiches validées entrent dans les calculs ;
 // tout enregistrement remet la fiche en brouillon (le serveur fait foi). Section nutrition : admin et nutritionniste.
+// Import Markdown de plusieurs fiches : ImportFichesMarkdown.vue, chargé à l'ouverture du bloc.
+const ImportFichesMarkdown = defineAsyncComponent(() => import('./ImportFichesMarkdown.vue'))
 
 const toast = useToast()
 const queryClient = useQueryClient()
@@ -119,6 +121,17 @@ async function valider() {
 
 const champ = 'mt-1 w-full min-h-11 px-3 py-2 rounded-xl border border-creme2 bg-creme text-sm text-noir font-normal'
 const etiquette = 'block text-xs font-bold text-noir'
+
+// --- Import Markdown : la liste, le compteur et la fiche ouverte reprennent les valeurs du serveur ---
+const importOuvert = ref(false)
+async function fichesImportees(message: string) {
+  importOuvert.value = false
+  toast.success(message || 'Fiches enregistrées.')
+  // Une saisie non enregistrée dans la fiche ouverte est gardée
+  if (modifie.value) await queryClient.invalidateQueries({ queryKey: CLE })
+  else await recharger()
+}
+
 const VALEURS_100G = [
   { cle: 'energieKcal', nom: 'Énergie', unite: 'kcal', max: 900 },
   { cle: 'proteinesG', nom: 'Protéines', unite: 'g', max: 100 },
@@ -135,11 +148,19 @@ const VALEURS_100G = [
         Une fiche par produit vendu : famille d'aliments, poids d'une unité, valeurs pour 100 g et source. Seules les fiches validées entrent dans les repères.
         <template v-if="!ecriture"> Lecture seule.</template>
       </p>
-      <p v-if="data" class="text-sm"><strong class="font-display text-lg text-foret">{{ data.compteur.validees }}/{{ data.compteur.total }}</strong> fiches validées</p>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p v-if="data" class="text-sm"><strong class="font-display text-lg text-foret">{{ data.compteur.validees }}/{{ data.compteur.total }}</strong> fiches validées</p>
+        <button v-if="ecriture && data" type="button" :aria-expanded="importOuvert" aria-controls="import-fiches" @click="importOuvert = !importOuvert"
+          class="cursor-pointer inline-flex items-center gap-1.5 min-h-11 px-4 rounded-xl border border-creme2 bg-white text-xs font-bold text-noir hover:bg-creme">
+          <Upload class="w-4 h-4" aria-hidden="true" /> Importer un fichier Markdown
+        </button>
+      </div>
       <p class="text-xs text-gris flex items-start gap-1.5"><Info class="w-3.5 h-3.5 shrink-0 mt-0.5 text-savane" aria-hidden="true" /> La table de composition des aliments d'Afrique de l'Ouest (FAO/INFOODS) n'est pas proposée : sa licence est non commerciale, il faut d'abord l'accord de la FAO.</p>
     </div>
 
     <NavigationNutrition />
+
+    <ImportFichesMarkdown v-if="ecriture && data && importOuvert" :produits="tous" @fermer="importOuvert = false" @importe="fichesImportees" />
 
     <p v-if="isLoading" class="bg-white rounded-2xl p-6 text-center text-gris">Chargement des produits…</p>
     <p v-else-if="isError" role="alert" class="bg-red-50 text-red-700 rounded-2xl p-6 text-center">La liste des produits n'a pas pu être chargée.</p>
