@@ -204,7 +204,8 @@ test('synthèse coût et marge : règle de la composition, coût incomplet, para
     { type: 'base fixe', prix: 100, quantites: { a: 2, b: 0 } },
     { type: 'base fixe', prix: 10, quantites: { a: 0.5 } },
     { type: 'base fixe', prix: null, quantites: { b: 1 } },
-    { type: 'extra', prix: 500, quantites: { a: 1 } }, // Extra : hors pack
+    { type: 'extra', prix: 500, quantites: { b: 0 } }, // Variable sans quantité : hors pack (avec une quantité : voir unitesPacks.test.js)
+    { type: 'matière première', prix: 500, quantites: { a: 1 } }, // Jamais dans un pack
     { type: 'base fixe', prix: 1000, quantites: { a: 1 }, deletedAt: new Date() }, // Supprimé
   ];
   const packs = [{ type: 'a', nom: 'A', prixVente: 400 }, { type: 'b', nom: 'B', prixVente: 300 }, { type: 'c', nom: 'C', prixVente: null }];

@@ -3,6 +3,7 @@
 const Category = require('../models/category');
 const CompositionRule = require('../models/compositionRule');
 const Product = require('../models/product');
+const { TYPES_VENDUS } = require('../models/product');
 const Formule = require('../models/formules');
 const Zone = require('../models/zone');
 const Partner = require('../models/partner');
@@ -33,10 +34,10 @@ async function controlerDonnees(session = null) {
   ]) resultats.push(await requete());
   const [categories, regles, produits, formules, zones, prestataires, lignes, depenses, lots, comptes] = resultats;
 
-  // Coût des matières de chaque pack aux prix du catalogue (produits de base fixe)
+  // Coût des matières de chaque pack aux prix du catalogue (produits vendus P et V, même règle que la composition)
   const matieres = {}, prixManquants = {};
   for (const pack of PACKS) {
-    const items = produits.filter(p => p.type === 'base fixe' && p.quantites?.[pack] > 0);
+    const items = produits.filter(p => TYPES_VENDUS.includes(p.type) && p.quantites?.[pack] > 0);
     matieres[pack] = arrondi(items.reduce((s, p) => s + (p.priceUnit ?? 0) * p.quantites[pack], 0));
     prixManquants[pack] = items.filter(p => p.priceUnit === null || p.priceUnit === undefined).length;
   }

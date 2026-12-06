@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Product = require('../../models/product');
 const { journaliser } = require('../../services/journalService');
 const { lireNombre } = require('../../utils/texte');
+const { memeUnite, aUnHistorique, UNITE_BLOQUEE } = require('../../services/referentielService');
 
 // Compléments de la semaine : les produits « extra » du catalogue, avec photo, description et affichage sur le site.
 // Un seul prix : celui du catalogue, que le serveur applique aussi aux extras des commandes.
@@ -102,6 +103,8 @@ async function modifierComplement(req, res) {
     if (erreur) return res.status(400).json({ message: erreur });
     const avant = await Product.findOne({ _id: req.params.id, type: 'extra', deletedAt: null }).lean();
     if (!avant) return res.status(404).json({ message: 'Produit introuvable.' });
+    // Unité vraiment changée sur un produit en stock, commandé ou dans un pack : seulement par l'écran Référentiel (conversion)
+    if (champs.unit !== undefined && !memeUnite(avant.unit, champs.unit) && await aUnHistorique(avant)) return res.status(409).json({ message: UNITE_BLOQUEE });
     const apres = await Product.findByIdAndUpdate(avant._id, { $set: champs }, { new: true, runValidators: true }).select(CHAMPS).lean();
     const changements = differences(avant, { ...avant, ...apres });
     if (changements.length) {
