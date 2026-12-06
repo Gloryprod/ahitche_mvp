@@ -277,6 +277,8 @@ export const largeurBarre = (valeur: number, max: number) =>
 
 export interface AnalyseClient { active: boolean; date: string | null; version: string }
 export interface AccordWhatsApp { actif: boolean; date: string | null }
+// Objectif du mois (lot 3) : choisi dans la liste fermée des objectifs publiés ; ne vaut que pour son mois
+export interface ObjectifDuMois { texte: string; mois: string /* AAAA-MM, heure de Cotonou */; date: string }
 // Champs de GET /api/auth/nutrition utiles à l'onglet « Alimentation » (le reste sert à SuiviAlimentaire.vue)
 export interface SuiviClient {
   profil: object | null // Questionnaire rempli (foyer)
@@ -284,6 +286,8 @@ export interface SuiviClient {
   analyse: AnalyseClient | null
   accordWhatsApp: AccordWhatsApp | null
   famillesAilleurs: CodeFamille[]
+  objectifDuMois?: ObjectifDuMois | null // null s'il date d'un mois précédent
+  objectifsDuMois?: string[] // Objectifs publiés ; vide : pas de bloc « Mon objectif du mois »
 }
 
 // Pas encore ouverte par l'admin : « Bientôt » ; ouverte : consentement tant que l'analyse n'est pas active avec le
@@ -343,6 +347,13 @@ export function nomMois(mois: string): string {
   const nom = new Date(Date.UTC(annee, numero - 1, 15)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
   return nom.charAt(0).toUpperCase() + nom.slice(1)
 }
+
+// ---------- Admin : clients suivis (lot 3) ; repères visibles seulement si l'analyse du client est active ----------
+
+// GET /api/admin/nutrition/clients : résumé des 90 derniers jours (même calcul que le client), null sans analyse active
+export interface ResumeReperes { famillesPresentes: number | null; aCompleter: number; fruitsLegumesGParPersonneJour: number | null; livraisons: number }
+// GET /api/admin/nutrition/clients/:userId/reperes (409 sans analyse active)
+export interface ReperesFicheClient { reperes: ReperesClient; historique: { mois: MoisHistorique[] }; objectifDuMois: ObjectifDuMois | null }
 
 // Détail d'un mois de l'historique ; une valeur manquante n'est pas affichée (jamais inventée)
 export function detailsMois(m: MoisHistorique): string {

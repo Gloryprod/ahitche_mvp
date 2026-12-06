@@ -83,4 +83,20 @@ describe('onglet « Alimentation »', () => {
     expect(vue.text()).toContain('Décembre 2026')
     expect(vue.text()).toContain('Désactiver l’analyse')
   })
+
+  const ACTIVE = { analyse: { active: true, date: '2026-12-01T09:00:00.000Z', version: '2026-12-v2' } }
+  it('analyse active : « Mon objectif du mois » seulement si des objectifs sont publiés', async () => {
+    repondre(suivi({ ...ACTIVE, objectifsDuMois: [], objectifDuMois: null }))
+    expect((await monter()).text()).not.toContain('Mon objectif du mois')
+
+    repondre(suivi({ ...ACTIVE, objectifsDuMois: ['Ajouter des légumes à 3 repas par semaine'], objectifDuMois: null }))
+    const vue = await monter()
+    expect(vue.text()).toContain('Mon objectif du mois')
+    expect(vue.find('input[type="radio"][value="Ajouter des légumes à 3 repas par semaine"]').exists()).toBe(true)
+  })
+
+  it('analyse inactive : pas de bloc objectif, même avec des objectifs publiés', async () => {
+    repondre(suivi({ objectifsDuMois: ['Ajouter des légumes à 3 repas par semaine'] }))
+    expect((await monter()).text()).not.toContain('Mon objectif du mois')
+  })
 })

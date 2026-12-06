@@ -7,16 +7,18 @@ import api from '@/stores/api'
 import { messageErreur } from '@/services/erreurs'
 import { CONSENTEMENT_ANALYSE, FAMILLES } from '@/config/nutrition'
 import {
-  corpsActivation, corpsModificationAnalyse, detailsMois, etatAlimentation, formaterPeriode, largeurBarre, nomMois, reglagesIdentiques,
-  type MoisHistorique, type ReperesClient, type SuiviClient,
+  corpsActivation, corpsModificationAnalyse, etatAlimentation, formaterPeriode, reglagesIdentiques,
+  type MoisHistorique, type ObjectifDuMois as Objectif, type ReperesClient, type SuiviClient,
 } from '@/services/reperesNutrition'
 import ReperesLivraisons from '@/components/nutrition/ReperesLivraisons.vue'
+import HistoriqueReperes from '@/components/nutrition/HistoriqueReperes.vue'
+import ObjectifDuMois from './ObjectifDuMois.vue'
 import SuiviAlimentaire from './SuiviAlimentaire.vue'
 
 // Onglet « Alimentation » de l'espace client (repères alimentaires, lot 2) :
 //  - analyse pas encore ouverte par l'admin : le suivi alimentaire seul, avec « Bientôt » ;
 //  - ouverte, pas activée : présentation, familles achetées ailleurs et consentement distinct (jamais coché d'office) ;
-//  - activée : repères des 90 derniers jours, historique sur 6 mois, réglages et désactivation.
+//  - activée : repères des 90 derniers jours, objectif du mois (lot 3), historique sur 6 mois, réglages et désactivation.
 // Le questionnaire (SuiviAlimentaire) reste en bas dans tous les cas : il charge GET /api/auth/nutrition et nous en
 // passe la réponse. Rien n'est enregistré : repères et historique sont recalculés par le serveur à chaque consultation.
 
@@ -74,6 +76,12 @@ const dateActivation = computed(() => {
   return d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Porto-Novo' }) : ''
 })
 
+// Objectif du mois : bloc affiché seulement si des objectifs sont publiés
+const objectifsDuMois = computed(() => suivi.value?.objectifsDuMois ?? [])
+function majObjectif(objectif: Objectif | null) {
+  if (suivi.value) suivi.value = { ...suivi.value, objectifDuMois: objectif }
+}
+
 // --- Activation, modification, désactivation ---
 const envoi = ref<'' | 'activer' | 'reglages' | 'desactiver'>('')
 
@@ -116,7 +124,7 @@ async function desactiver() {
   if (envoi.value || !suivi.value) return
   const choix = await Swal.fire({
     title: 'Désactiver l’analyse ?',
-    text: 'Le calcul s’arrête ; vos accords et les familles achetées ailleurs sont effacés. Votre questionnaire reste : « Supprimer mes réponses » l’efface. Vos commandes et vos prix ne changent pas.',
+    text: 'Le calcul s’arrête ; vos accords, les familles achetées ailleurs et votre objectif du mois sont effacés. Votre questionnaire reste : « Supprimer mes réponses » l’efface. Vos commandes et vos prix ne changent pas.',
     icon: 'warning', showCancelButton: true, focusCancel: true,
     confirmButtonText: 'Oui, désactiver', cancelButtonText: 'Annuler',
     confirmButtonColor: 'var(--color-foret)', cancelButtonColor: 'var(--color-gris)', customClass: { popup: 'rounded-2xl font-body' },
@@ -127,7 +135,7 @@ async function desactiver() {
     const { data } = await api.delete('/api/auth/nutrition/analyse')
     toast.success(data.message)
     const analyse = suivi.value.analyse ? { ...suivi.value.analyse, active: false } : null
-    suivi.value = { ...suivi.value, analyse, accordWhatsApp: { actif: false, date: null }, famillesAilleurs: [] }
+    suivi.value = { ...suivi.value, analyse, accordWhatsApp: { actif: false, date: null }, famillesAilleurs: [], objectifDuMois: null }
   } catch (err) {
     toast.error(messageErreur(err, 'L’analyse n’a pas pu être désactivée. Réessayez.'))
   } finally {
@@ -229,22 +237,13 @@ const boutonPrincipal = 'cursor-pointer inline-flex items-center justify-center 
       </section>
 
       <div class="space-y-6 min-w-0">
+        <ObjectifDuMois v-if="objectifsDuMois.length" :objectifs="objectifsDuMois" :objectif="suivi?.objectifDuMois ?? null"
+          :class="[carte, 'space-y-3']" @maj="majObjectif" />
+
         <!-- Historique : un mois par ligne, barre = familles présentes sur 12 -->
         <section v-if="historique.length" :class="[carte, 'space-y-3']" aria-labelledby="titre-historique">
           <h2 id="titre-historique" class="font-display font-bold text-lg">Vos 6 derniers mois</h2>
-          <ol class="space-y-3">
-            <li v-for="m in historique" :key="m.mois" class="space-y-1">
-              <p class="flex items-baseline justify-between gap-2 text-sm">
-                <span class="font-semibold">{{ nomMois(m.mois) }}</span>
-                <span v-if="m.livraisons && m.famillesPresentes !== null" class="text-xs font-bold text-foret">{{ m.famillesPresentes }}/12</span>
-              </p>
-              <span class="block h-2 rounded-full bg-creme2 overflow-hidden" aria-hidden="true">
-                <span class="block h-full rounded-full bg-savane" :style="{ width: `${largeurBarre(m.famillesPresentes ?? 0, 12)}%` }"></span>
-              </span>
-              <p class="text-xs text-gris">{{ detailsMois(m) }}</p>
-            </li>
-          </ol>
-          <p class="text-xs text-gris">Barres : familles d'aliments présentes dans les livraisons du mois, sur 12.</p>
+          <HistoriqueReperes :mois="historique" />
         </section>
 
         <!-- Réglages et désactivation -->
