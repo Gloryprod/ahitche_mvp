@@ -287,6 +287,7 @@ router.route('/parametres')
 // Nutrition : clients suivis (avec leur accord), journal de suivi, menus types
 router.get('/nutrition/clients', nutritionC.listerClientsSuivis);
 router.get('/nutrition/clients/:userId', nutritionC.ficheClient);
+router.get('/nutrition/clients/:userId/reperes', nutritionC.reperesClient); // Lot 3 : seulement si l'analyse du client est active
 router.post('/nutrition/clients/:userId/suivi', nutritionC.ajouterSuivi);
 // Repères alimentaires (lot 1) : fiches nutritionnelles, repères et règles, simulation d'un foyer fictif
 router.get('/nutrition/fiches', reperesC.listerFiches);

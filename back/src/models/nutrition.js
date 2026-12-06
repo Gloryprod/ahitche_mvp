@@ -41,6 +41,16 @@ const profilSchema = new mongoose.Schema({
   accordWhatsApp: {
     actif: { type: Boolean, default: false },
     date: { type: Date, default: null }
+  },
+  // Objectif du mois (lot 3) : un des objectifs publiés, mot pour mot (liste fermée) ; ne vaut que pour son mois
+  // (heure de Cotonou). Effacé avec l'analyse.
+  objectifDuMois: {
+    type: new mongoose.Schema({
+      texte: { type: String, required: true, maxlength: 120 },
+      mois: { type: String, required: true, match: /^\d{4}-(0[1-9]|1[0-2])$/ },
+      date: { type: Date, required: true }
+    }, { _id: false }),
+    default: null
   }
 }, { timestamps: true });
 
