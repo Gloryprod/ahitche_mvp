@@ -3,8 +3,8 @@
 // le référentiel des packs vit ici et non plus dans l'Excel. Grille produits (feuilles 1 et 2 : prix unitaire et quantité
 // par pack, modifiables dans la cellule), synthèse coût et marge par pack (feuille 3), historique (feuille 5), export CSV.
 // Enregistrement : simulation du serveur, aperçu ligne par ligne, puis application (tout ou rien, journalisé).
-import { ref, computed, nextTick } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { ref, computed, nextTick, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import axios from 'axios'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useToast } from 'vue-toastification'
@@ -17,7 +17,7 @@ import { normaliser } from '@/config/menuAdmin'
 import { messageErreur } from '@/services/erreurs'
 import { libelleCourt } from '@/services/packs'
 import { peutAppliquerReferentiel, type ReponseReferentiel } from '@/services/importReferentiel'
-import { cleCellule, etatSaisies, texteNombre, type DonneesReferentiel, type ProduitReferentiel, type Saisies } from '@/services/referentielCalcul'
+import { cleCellule, cleConversion, cleUnite, etatSaisies, texteNombre, type DonneesReferentiel, type ProduitReferentiel, type Saisies } from '@/services/referentielCalcul'
 import SyntheseReferentiel from './SyntheseReferentiel.vue'
 import HistoriqueReferentiel from './HistoriqueReferentiel.vue'
 import ApercuReferentiel from './ApercuReferentiel.vue'
@@ -48,22 +48,35 @@ const libelleChangements = computed(() => {
   return n === 0 ? 'Aucun changement non enregistré' : `${n} changement${n > 1 ? 's' : ''} non enregistré${n > 1 ? 's' : ''}`
 })
 
+// Valeurs affichées : saisies, sinon calculées (prix proposé et quantités converties après un changement d'unité)
+const effectifs = computed(() => new Map(etat.value.produits.map(p => [p.id, p])))
+const effectif = (p: ProduitReferentiel) => effectifs.value.get(p.id) ?? p
 const texteCellule = (p: ProduitReferentiel, type?: string) => {
   const s = saisies.value[p.id]
   const saisi = type === undefined ? s?.prix : s?.quantites?.[type]
-  return saisi ?? texteNombre(type === undefined ? p.prix : p.quantites[type])
+  return saisi ?? texteNombre(type === undefined ? effectif(p).prix : effectif(p).quantites[type])
 }
-function saisir(p: ProduitReferentiel, type: string | undefined, evenement: Event) {
-  const texte = (evenement.target as HTMLInputElement).value
+function saisir(p: ProduitReferentiel, champ: 'prix' | 'unite' | 'conversion', evenement: Event) {
   const s = (saisies.value[p.id] ??= {})
-  if (type === undefined) s.prix = texte
-  else s.quantites = { ...s.quantites, [type]: texte }
+  s[champ] = (evenement.target as HTMLInputElement).value
+}
+function saisirQuantite(p: ProduitReferentiel, type: string, evenement: Event) {
+  const s = (saisies.value[p.id] ??= {})
+  s.quantites = { ...s.quantites, [type]: (evenement.target as HTMLInputElement).value }
 }
 // Sans référence (P01, V19…), le serveur ne reconnaît pas la ligne : à compléter d'abord dans Produits
 const modifiable = (p: ProduitReferentiel) => ecriture.value && !!p.reference
 
-const classeCellule = (cle: string) => (etat.value.erreurs[cle] ? 'bg-red-50' : etat.value.modifiees.has(cle) ? 'bg-or/15' : '')
-const classeChamp = (cle: string) => (etat.value.erreurs[cle] ? 'border-red-500' : etat.value.modifiees.has(cle) ? 'border-or-deep font-bold' : 'border-creme2')
+const classeCellule = (cle: string, colonneChoisie = false) => {
+  const { erreurs, modifiees, converties } = etat.value
+  return erreurs[cle] ? 'bg-red-50' : modifiees.has(cle) ? 'bg-or/15' : converties.has(cle) ? 'bg-savane/10' : colonneChoisie ? 'bg-foret/5' : ''
+}
+const classeChamp = (cle: string) => {
+  const { erreurs, modifiees, converties } = etat.value
+  return erreurs[cle] ? 'border-red-500' : modifiees.has(cle) ? 'border-or-deep font-bold' : converties.has(cle) ? 'border-savane' : 'border-creme2'
+}
+// Texte lu sous un champ : son erreur, sinon « convertie »
+const decritPar = (cle: string) => (etat.value.erreurs[cle] ? `erreur-${cle}` : etat.value.converties.has(cle) ? `convertie-${cle}` : undefined)
 
 async function annulerChangements() {
   const { isConfirmed } = await Swal.fire({
@@ -88,10 +101,27 @@ async function annulerChangements() {
 const filtre = ref<'tous' | 'base fixe' | 'extra'>('tous')
 const recherche = ref('')
 const FILTRES = [{ id: 'tous', libelle: 'Tous' }, { id: 'base fixe', libelle: 'Fixes' }, { id: 'extra', libelle: 'Variables' }] as const
+// Composer un pack : pack choisi (ou ?pack=<type> dans l'adresse, lien de « Créer un pack »), colonne mise en avant,
+// produits dans le pack ou hors du pack selon les valeurs enregistrées (une ligne ne disparaît pas pendant la saisie)
+const route = useRoute()
+const packChoisi = ref(typeof route.query.pack === 'string' ? route.query.pack : '')
+const packActif = computed(() => (types.value.includes(packChoisi.value) ? packChoisi.value : ''))
+const presence = ref<'tous' | 'dans' | 'hors'>('tous')
+const PRESENCES = [{ id: 'tous', libelle: 'Tous' }, { id: 'dans', libelle: 'Dans le pack' }, { id: 'hors', libelle: 'Hors du pack' }] as const
 const visibles = computed(() => {
   const mots = normaliser(recherche.value)
-  return produits.value.filter(p => (filtre.value === 'tous' || p.type === filtre.value) && (!mots || normaliser(`${p.reference ?? ''} ${p.nom}`).includes(mots)))
+  const pack = packActif.value
+  return produits.value.filter(p => (filtre.value === 'tous' || p.type === filtre.value)
+    && (!pack || presence.value === 'tous' || (presence.value === 'dans') === ((p.quantites[pack] ?? 0) > 0))
+    && (!mots || normaliser(`${p.reference ?? ''} ${p.nom}`).includes(mots)))
 })
+// Sur téléphone, la colonne du pack choisi est amenée à côté de la colonne Produit
+const zoneGrille = ref<HTMLElement | null>(null)
+watch(packActif, async (pack) => {
+  await nextTick()
+  const colonne = pack ? document.getElementById(`colonne-${pack}`) : null
+  if (colonne && zoneGrille.value) zoneGrille.value.scrollLeft = colonne.offsetLeft - (zoneGrille.value.querySelector('th')?.offsetWidth ?? 0)
+}, { immediate: true })
 
 // --- Vérification (simulation) puis enregistrement ---
 const apercu = ref<ReponseReferentiel | null>(null)
@@ -143,9 +173,11 @@ async function envoyer(appliquer: boolean) {
 async function enregistrer() {
   const r = apercu.value?.resume
   if (!r) return
+  const conversions = etat.value.lignes.filter(l => l.conversion).length
   const { isConfirmed } = await Swal.fire({
     title: 'Enregistrer le référentiel ?',
-    text: `${r.modifications} produit(s) modifié(s) dans le catalogue. Les packs suivent ces prix et ces quantités ; chaque changement est inscrit au journal.`,
+    text: `${r.modifications} produit(s) modifié(s) dans le catalogue. Les packs suivent ces prix et ces quantités ; chaque changement est inscrit au journal.`
+      + (conversions ? ` ${conversions} changement(s) d'unité : le stock, les mouvements et les bons de ces produits seront convertis.` : ''),
     icon: 'question',
     showCancelButton: true,
     confirmButtonText: 'Oui, enregistrer',
@@ -197,7 +229,8 @@ const boutonOnglet = (actif: boolean) => [
   'cursor-pointer min-h-11 px-4 rounded-full text-xs font-bold whitespace-nowrap border',
   actif ? 'bg-foret text-white border-foret' : 'bg-white text-gris border-creme2',
 ]
-const champCellule = 'w-20 min-h-10 scroll-mt-24 scroll-mb-44 px-2 rounded-lg border bg-white text-right text-noir focus:outline-none focus-visible:ring-2 focus-visible:ring-foret disabled:bg-creme disabled:text-gris disabled:cursor-not-allowed'
+const champBase = 'scroll-mt-24 scroll-mb-44 px-2 rounded-lg border bg-white text-noir focus:outline-none focus-visible:ring-2 focus-visible:ring-foret disabled:bg-creme disabled:text-gris disabled:cursor-not-allowed'
+const champCellule = `${champBase} w-20 min-h-10 text-right`
 </script>
 
 <template>
@@ -233,10 +266,11 @@ const champCellule = 'w-20 min-h-10 scroll-mt-24 scroll-mb-44 px-2 rounded-lg bo
           <h2 id="grille-titre" class="font-display font-bold text-lg text-noir">Produits</h2>
           <p class="text-xs">
             Prix en FCFA par unité ; quantité par pack dans l'unité du produit. Cellule vide : absent du pack.
-            Un produit variable (extra) ne se vend qu'à la demande : seul son prix se modifie.
+            Un produit variable entre dans un pack dès qu'il y a une quantité, et reste vendu à part.
+            Unité changée : indiquez combien de nouvelles unités font une ancienne ; le prix et les quantités suivent.
           </p>
 
-          <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div class="flex flex-wrap items-end gap-3">
             <div class="flex gap-2" role="group" aria-label="Type de produit">
               <button
                 v-for="f in FILTRES" :key="f.id" type="button" :aria-pressed="filtre === f.id" @click="filtre = f.id"
@@ -245,7 +279,22 @@ const champCellule = 'w-20 min-h-10 scroll-mt-24 scroll-mb-44 px-2 rounded-lg bo
                 {{ f.libelle }}
               </button>
             </div>
-            <label class="block sm:ml-auto text-xs font-bold text-noir">
+            <label class="block text-xs font-bold text-noir">
+              Pack
+              <select v-model="packChoisi" class="mt-1 block min-h-10 px-3 rounded-xl border border-creme2 bg-creme text-sm font-normal text-noir focus:outline-none focus-visible:ring-2 focus-visible:ring-foret">
+                <option value="">Choisir…</option>
+                <option v-for="pk in packs" :key="pk.type" :value="pk.type">{{ libelleCourt(pk.nom) }}</option>
+              </select>
+            </label>
+            <div v-if="packActif" class="flex gap-2" role="group" aria-label="Présence dans le pack">
+              <button
+                v-for="f in PRESENCES" :key="f.id" type="button" :aria-pressed="presence === f.id" @click="presence = f.id"
+                :class="['cursor-pointer min-h-10 px-3 rounded-full text-xs font-bold border whitespace-nowrap', presence === f.id ? 'bg-foret text-white border-foret' : 'bg-white text-gris border-creme2']"
+              >
+                {{ f.libelle }}
+              </button>
+            </div>
+            <label class="block w-full sm:w-auto sm:ml-auto text-xs font-bold text-noir">
               Rechercher
               <span class="relative mt-1 block">
                 <Search class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gris" aria-hidden="true" />
@@ -255,7 +304,7 @@ const champCellule = 'w-20 min-h-10 scroll-mt-24 scroll-mb-44 px-2 rounded-lg bo
           </div>
 
           <p v-if="!visibles.length" class="text-center py-6">Aucun produit ne correspond.</p>
-          <div v-else v-defilable="'Grille du référentiel'" class="overflow-x-auto border border-creme2 rounded-xl">
+          <div v-else ref="zoneGrille" v-defilable="'Grille du référentiel'" class="overflow-x-auto border border-creme2 rounded-xl">
             <table class="min-w-full text-left text-xs border-separate border-spacing-0">
               <thead>
                 <tr class="text-[10px] font-bold uppercase tracking-wider text-gris">
@@ -263,8 +312,11 @@ const champCellule = 'w-20 min-h-10 scroll-mt-24 scroll-mb-44 px-2 rounded-lg bo
                   <th scope="col" class="sticky left-0 z-10 bg-creme py-2 px-3 border-b border-r border-creme2 min-w-[8.5rem]">Produit</th>
                   <th scope="col" class="bg-creme py-2 px-3 border-b border-creme2">Unité</th>
                   <th scope="col" class="bg-creme py-2 px-3 border-b border-creme2 whitespace-nowrap">Prix unitaire</th>
-                  <th v-for="pk in packs" :key="pk.type" scope="col" class="bg-creme py-2 px-3 border-b border-creme2 whitespace-nowrap">
-                    {{ libelleCourt(pk.nom) }}
+                  <th
+                    v-for="pk in packs" :key="pk.type" :id="`colonne-${pk.type}`" scope="col"
+                    :class="['relative py-2 px-3 border-b border-creme2 whitespace-nowrap', pk.type === packActif ? 'bg-foret text-white' : 'bg-creme']"
+                  >
+                    {{ libelleCourt(pk.nom) }}<span v-if="pk.type === packActif" class="sr-only"> (pack choisi)</span>
                     <span v-if="pk.bientotDisponible || pk.statut === 'inactif'" class="block normal-case font-semibold tracking-normal">{{ pk.statut === 'inactif' ? 'inactif' : 'bientôt' }}</span>
                   </th>
                 </tr>
@@ -275,27 +327,52 @@ const champCellule = 'w-20 min-h-10 scroll-mt-24 scroll-mb-44 px-2 rounded-lg bo
                     <span class="block font-bold break-words">{{ p.nom }}</span>
                     <span class="block text-[10px] text-gris"><span class="font-mono">{{ p.reference ?? 'sans réf.' }}</span> · {{ p.type === 'extra' ? 'variable' : 'fixe' }}</span>
                   </th>
-                  <td class="py-2 px-3 border-b border-creme2 whitespace-nowrap">{{ p.unite }}</td>
+                  <!-- Unité : un vrai changement (pas seulement l'écriture) demande la conversion, juste dessous -->
+                  <td class="py-2 px-3 border-b border-creme2" :class="classeCellule(cleUnite(p.id))">
+                    <input
+                      type="text" autocomplete="off" maxlength="40" :value="saisies[p.id]?.unite ?? p.unite" :disabled="!modifiable(p)"
+                      :aria-label="`Unité de ${p.nom}`"
+                      :aria-invalid="!!etat.erreurs[cleUnite(p.id)]" :aria-describedby="decritPar(cleUnite(p.id))"
+                      :class="[champBase, 'w-24 min-h-10', classeChamp(cleUnite(p.id))]"
+                      @input="saisir(p, 'unite', $event)"
+                    />
+                    <p v-if="etat.erreurs[cleUnite(p.id)]" :id="`erreur-${cleUnite(p.id)}`" class="mt-0.5 max-w-[6rem] text-[10px] font-semibold text-red-700">{{ etat.erreurs[cleUnite(p.id)] }}</p>
+                    <div v-if="etat.unitesChangees.has(p.id)" class="mt-1 w-36 text-[10px] text-noir">
+                      <span class="font-bold">Conversion :</span>
+                      <span class="mt-0.5 flex flex-wrap items-center gap-1">
+                        <span class="whitespace-nowrap">1 {{ p.unite }} =</span>
+                        <input
+                          type="text" inputmode="decimal" autocomplete="off" :value="saisies[p.id]?.conversion ?? ''"
+                          :aria-label="`Conversion de ${p.nom} : nombre de ${effectif(p).unite} dans 1 ${p.unite} (obligatoire, 1 000 au plus)`"
+                          :aria-invalid="!!etat.erreurs[cleConversion(p.id)]" :aria-describedby="decritPar(cleConversion(p.id))"
+                          :class="[champBase, 'w-14 min-h-9 text-right', etat.erreurs[cleConversion(p.id)] ? 'border-red-500' : 'border-or-deep font-bold']"
+                          @input="saisir(p, 'conversion', $event)"
+                        />
+                        <span class="break-words">{{ effectif(p).unite }}</span>
+                      </span>
+                      <p v-if="etat.erreurs[cleConversion(p.id)]" :id="`erreur-${cleConversion(p.id)}`" class="mt-0.5 font-semibold text-red-700">{{ etat.erreurs[cleConversion(p.id)] }}</p>
+                    </div>
+                  </td>
                   <td class="py-2 px-3 border-b border-creme2" :class="classeCellule(cleCellule(p.id))">
                     <input
                       type="text" inputmode="decimal" autocomplete="off" :value="texteCellule(p)" :disabled="!modifiable(p)"
-                      :aria-label="`Prix unitaire de ${p.nom} (FCFA par ${p.unite})`"
-                      :aria-invalid="!!etat.erreurs[cleCellule(p.id)]" :aria-describedby="etat.erreurs[cleCellule(p.id)] ? `erreur-${cleCellule(p.id)}` : undefined"
+                      :aria-label="`Prix unitaire de ${p.nom} (FCFA par ${effectif(p).unite})`"
+                      :aria-invalid="!!etat.erreurs[cleCellule(p.id)]" :aria-describedby="decritPar(cleCellule(p.id))"
                       :class="[champCellule, classeChamp(cleCellule(p.id))]"
-                      @input="saisir(p, undefined, $event)"
+                      @input="saisir(p, 'prix', $event)"
                     />
                     <p v-if="etat.erreurs[cleCellule(p.id)]" :id="`erreur-${cleCellule(p.id)}`" class="mt-0.5 max-w-[5rem] text-[10px] font-semibold text-red-700">{{ etat.erreurs[cleCellule(p.id)] }}</p>
                   </td>
-                  <td v-for="pk in packs" :key="pk.type" class="py-2 px-3 border-b border-creme2" :class="classeCellule(cleCellule(p.id, pk.type))">
+                  <td v-for="pk in packs" :key="pk.type" class="py-2 px-3 border-b border-creme2" :class="classeCellule(cleCellule(p.id, pk.type), pk.type === packActif)">
                     <input
-                      type="text" inputmode="decimal" autocomplete="off"
-                      :value="p.type === 'extra' ? '' : texteCellule(p, pk.type)" :disabled="p.type === 'extra' || !modifiable(p)"
-                      :aria-label="p.type === 'extra' ? `${p.nom} : produit variable, hors ${pk.nom}` : `Quantité de ${p.nom} dans ${pk.nom} (${p.unite})`"
-                      :aria-invalid="!!etat.erreurs[cleCellule(p.id, pk.type)]" :aria-describedby="etat.erreurs[cleCellule(p.id, pk.type)] ? `erreur-${cleCellule(p.id, pk.type)}` : undefined"
+                      type="text" inputmode="decimal" autocomplete="off" :value="texteCellule(p, pk.type)" :disabled="!modifiable(p)"
+                      :aria-label="`Quantité de ${p.nom} dans ${pk.nom} (${effectif(p).unite})`"
+                      :aria-invalid="!!etat.erreurs[cleCellule(p.id, pk.type)]" :aria-describedby="decritPar(cleCellule(p.id, pk.type))"
                       :class="[champCellule, classeChamp(cleCellule(p.id, pk.type))]"
-                      @input="saisir(p, pk.type, $event)"
+                      @input="saisirQuantite(p, pk.type, $event)"
                     />
                     <p v-if="etat.erreurs[cleCellule(p.id, pk.type)]" :id="`erreur-${cleCellule(p.id, pk.type)}`" class="mt-0.5 max-w-[5rem] text-[10px] font-semibold text-red-700">{{ etat.erreurs[cleCellule(p.id, pk.type)] }}</p>
+                    <p v-else-if="etat.converties.has(cleCellule(p.id, pk.type))" :id="`convertie-${cleCellule(p.id, pk.type)}`" class="mt-0.5 text-[10px] font-semibold text-savane">convertie</p>
                   </td>
                 </tr>
               </tbody>

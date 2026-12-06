@@ -4,10 +4,11 @@ import { useQuery, useMutation, useQueryClient, type QueryFunctionContext } from
 import api from '@/stores/api'
 import { useAuthStore } from '@/stores/auth'
 import { peutEcrire } from '@/config/roles'
-import { Layers, ShoppingBag, CheckCircle, ShieldAlert, Save, Loader2, Plus } from 'lucide-vue-next'
+import { Layers, ShoppingBag, CheckCircle, ShieldAlert, Save, Loader2, Plus, AlertCircle, Info, X } from 'lucide-vue-next'
 import type { Formule, ProductItem } from '@/type'
 import { usePacks } from '@/composables/usePacks'
-import { libelleCourt, type Pack } from '@/services/packs'
+import { libelleCourt, type CopieQuantites, type Pack } from '@/services/packs'
+import { messageErreur } from '@/services/erreurs'
 import CreerPack from './CreerPack.vue'
 
 interface PackDetailsResponse {
@@ -24,14 +25,14 @@ const queryClient = useQueryClient()
 const { packs } = usePacks()
 const activePack = ref('essentiel')
 
-// Créer un pack : admin seulement (le serveur refuse aussi les autres rôles)
+// Créer un pack : admin seulement (le serveur refuse aussi les autres rôles). Le message reste jusqu'à sa fermeture :
+// il mène au Référentiel, filtré sur le nouveau pack, pour ajuster les quantités copiées ou composer le pack vide.
 const formCreation = ref(false)
-const messageCreation = ref('')
-function packCree(pack: Pack, message: string) {
+const creation = ref<{ type: string; message: string; copie: CopieQuantites | null } | null>(null)
+function packCree(pack: Pack, message: string, copie: CopieQuantites | null) {
   formCreation.value = false
   activePack.value = pack.type
-  messageCreation.value = message
-  setTimeout(() => (messageCreation.value = ''), 5000)
+  creation.value = { type: pack.type, message, copie }
 }
 
 // Champ pour le prix général fixé par l'admin
@@ -62,6 +63,7 @@ watch(data, (newData) => {
 watch(activePack, () => {
   saveSuccess.value = false
   cycleEnregistre.value = false
+  disponibiliteMutation.reset() // Un refus d'ouverture concerne le pack qu'on quitte
 })
 
 // --- CYCLE DE RELANCE (admin seulement, comme côté serveur) ---
@@ -114,10 +116,21 @@ const disponibiliteMutation = useMutation({
     queryClient.invalidateQueries({ queryKey: ['packs'] })
   }
 })
-const erreurDisponibilite = computed(() => {
-  const erreur = disponibiliteMutation.error.value as { response?: { data?: { message?: string } } } | null
-  return erreur ? (erreur.response?.data?.message || 'Erreur lors du changement de disponibilité.') : ''
+// 409 si le prix de vente ou les produits manquent : le message du serveur liste ce qui manque
+const erreurDisponibilite = computed(() => (disponibiliteMutation.error.value ? messageErreur(disponibiliteMutation.error.value, 'Erreur lors du changement de disponibilité.') : ''))
+
+// « Prêt à ouvrir » d'un pack bientôt disponible : prix de vente et produits exigés, carte du site pour information.
+// Clé sous ['packDetails', pack] : rafraîchie avec le prix enregistré ici et avec le Référentiel.
+interface Preparation { prixVente: number | null; nbProduits: number; carteSiteVisible: boolean | null; ouvert: boolean }
+const voirPreparation = computed(() => peutModifierCycle.value && !!data.value?.formule?.bientotDisponible)
+const { data: preparation, isError: erreurPreparation } = useQuery({
+  queryKey: ['packDetails', activePack, 'preparation'],
+  queryFn: async () => (await api.get<Preparation>(`/api/admin/formulas/${activePack.value}/preparation`)).data,
+  enabled: voirPreparation,
 })
+const pretAOuvrir = computed(() => !!preparation.value && preparation.value.prixVente !== null && preparation.value.nbProduits > 0)
+// Liste illisible (erreur) : le bouton reste possible, le serveur refuse lui-même un pack incomplet
+const ouvertureBloquee = computed(() => !!data.value?.formule?.bientotDisponible && !erreurPreparation.value && !pretAOuvrir.value)
 
 const libelleCycle = (jours?: number | null) => {
   if (!jours) return 'à renseigner'
@@ -210,7 +223,17 @@ const getPeriodText = computed(() => {
     </div>
 
     <CreerPack v-if="estAdmin && formCreation" @fermer="formCreation = false" @cree="packCree" />
-    <p v-if="messageCreation" role="status" class="p-3 rounded-xl border bg-foret/10 text-foret border-foret/20 text-xs font-semibold">{{ messageCreation }}</p>
+    <div v-if="creation" role="status" class="p-3 rounded-xl border bg-foret/10 text-foret border-foret/20 text-xs font-semibold flex items-start gap-2">
+      <p class="flex-1">
+        {{ creation.message }}
+        <span class="block mt-1 text-noir font-normal">
+          <template v-if="creation.copie">{{ creation.copie.nombre }} produit{{ creation.copie.nombre > 1 ? 's' : '' }} copié{{ creation.copie.nombre > 1 ? 's' : '' }} depuis {{ creation.copie.depuis }} : </template>
+          <template v-else>Pack vide : </template>
+          <RouterLink :to="`/dashboard/admin/referentiel?pack=${creation.type}`" class="font-bold text-foret underline hover:text-savane">{{ creation.copie ? 'ajustez-les dans le Référentiel' : 'composez-le dans le Référentiel' }}</RouterLink>.
+        </span>
+      </p>
+      <button type="button" @click="creation = null" aria-label="Fermer le message" class="cursor-pointer p-1 rounded-lg hover:bg-foret/10 text-foret"><X class="w-3.5 h-3.5" aria-hidden="true" /></button>
+    </div>
 
     <div v-if="isLoading" class="text-sm font-medium text-gris p-12 text-center bg-white rounded-2xl border">
       Génération de la formule {{ activePack }} en cours...
@@ -244,6 +267,8 @@ const getPeriodText = computed(() => {
               <tr v-for="item in data?.items" :key="item.productId" class="hover:bg-gray-50/30 transition-colors">
                 <td class="py-3 px-4 font-bold">
                   <span v-if="item.reference" class="font-mono text-gris mr-1">{{ item.reference }}</span>{{ item.name }}
+                  <!-- Produit variable (V) entré dans ce pack : il reste aussi vendu à part -->
+                  <span v-if="item.type === 'extra'" class="text-[9px] font-semibold text-savane px-1.5 bg-savane/10 rounded border border-savane/20 ml-1">variable</span>
                   <span v-if="item.indisponible" class="text-[9px] font-semibold text-red-700 px-1.5 bg-red-50 rounded border border-red-100 ml-1">Indisponible</span>
                   <span v-if="item.commentaire" class="block text-[10px] font-normal text-gris">{{ item.commentaire }}</span>
                 </td>
@@ -294,6 +319,7 @@ const getPeriodText = computed(() => {
                 <input 
                   v-model.number="customPrice"
                   type="number"
+                  aria-label="Prix de vente fixé (FCFA)"
                   placeholder="Ex: 22500"
                   class="w-full bg-white border border-gray-300 focus:border-noir text-noir font-mono font-bold text-sm rounded-xl px-3 py-2 pr-12 outline-none transition-all shadow-2xs"
                 />
@@ -393,16 +419,48 @@ const getPeriodText = computed(() => {
                 ? 'Bientôt disponible : visible des clients, pas encore commandable, sans carte sur l’accueil.'
                 : 'Ouvert à la commande.' }}
             </p>
+            <!-- Prêt à ouvrir : prix et produits exigés (comme le serveur), carte du site pour information -->
+            <div v-if="data.formule.bientotDisponible" class="p-3 rounded-xl bg-white text-noir space-y-1.5">
+              <p id="pret-a-ouvrir" class="text-[10px] font-bold uppercase text-gris">Prêt à ouvrir</p>
+              <p v-if="erreurPreparation" class="text-[11px] text-gris">Liste indisponible : le serveur vérifie le pack à l'ouverture.</p>
+              <p v-else-if="!preparation" class="text-[11px] text-gris">Vérification…</p>
+              <ul v-else id="pret-liste" aria-labelledby="pret-a-ouvrir" class="space-y-1.5 text-[11px]">
+                <li class="flex items-start gap-1.5">
+                  <CheckCircle v-if="preparation.prixVente !== null" class="w-3.5 h-3.5 shrink-0 mt-px text-foret" aria-hidden="true" />
+                  <AlertCircle v-else class="w-3.5 h-3.5 shrink-0 mt-px text-red-700" aria-hidden="true" />
+                  <span v-if="preparation.prixVente !== null">Prix de vente : {{ preparation.prixVente.toLocaleString('fr-FR') }} FCFA</span>
+                  <span v-else class="font-bold text-red-700">Prix de vente : à fixer (champ ci-dessus)</span>
+                </li>
+                <li class="flex items-start gap-1.5">
+                  <CheckCircle v-if="preparation.nbProduits > 0" class="w-3.5 h-3.5 shrink-0 mt-px text-foret" aria-hidden="true" />
+                  <AlertCircle v-else class="w-3.5 h-3.5 shrink-0 mt-px text-red-700" aria-hidden="true" />
+                  <span v-if="preparation.nbProduits > 0">{{ preparation.nbProduits }} produit{{ preparation.nbProduits > 1 ? 's' : '' }} dans le pack</span>
+                  <span v-else class="font-bold text-red-700">
+                    Aucun produit : <RouterLink :to="`/dashboard/admin/referentiel?pack=${activePack}`" class="underline hover:text-noir">à composer dans le Référentiel</RouterLink>
+                  </span>
+                </li>
+                <li v-if="preparation.carteSiteVisible !== null" class="flex items-start gap-1.5">
+                  <CheckCircle v-if="preparation.carteSiteVisible" class="w-3.5 h-3.5 shrink-0 mt-px text-foret" aria-hidden="true" />
+                  <Info v-else class="w-3.5 h-3.5 shrink-0 mt-px text-gris" aria-hidden="true" />
+                  <span v-if="preparation.carteSiteVisible">Carte du site visible</span>
+                  <span v-else>
+                    Carte du site masquée : <RouterLink to="/dashboard/admin/site" class="font-bold underline hover:text-foret">à afficher dans Site public</RouterLink>
+                    <span class="text-gris"> (pour information, sans blocage)</span>
+                  </span>
+                </li>
+              </ul>
+            </div>
             <button
               type="button"
               @click="disponibiliteMutation.mutate(!data.formule.bientotDisponible)"
-              :disabled="disponibiliteMutation.isPending.value"
-              class="bg-noir hover:bg-noir/85 text-white font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+              :disabled="disponibiliteMutation.isPending.value || ouvertureBloquee"
+              :aria-describedby="data.formule.bientotDisponible ? 'pret-liste' : undefined"
+              class="bg-noir hover:bg-noir/85 text-white font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Loader2 v-if="disponibiliteMutation.isPending.value" class="w-3.5 h-3.5 animate-spin" />
               <span>{{ data.formule.bientotDisponible ? 'Ouvrir à la commande' : 'Repasser en « bientôt disponible »' }}</span>
             </button>
-            <p v-if="erreurDisponibilite" class="text-[10px] font-bold text-red-600">{{ erreurDisponibilite }}</p>
+            <p v-if="erreurDisponibilite" role="alert" class="text-[10px] font-bold text-red-700">{{ erreurDisponibilite }}</p>
           </div>
 
           <div class="border-t border-black/10 pt-3 space-y-2 text-[11px]">

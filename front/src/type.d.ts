@@ -107,6 +107,7 @@ export interface ProductItem {
   productId: string;
   reference: string | null;
   name: string;
+  type?: TypeProduit; // 'extra' : produit variable entré dans le pack
   category: string;
   regle: string;
   unit: string;

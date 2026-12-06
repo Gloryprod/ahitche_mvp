@@ -314,11 +314,15 @@ function showNotification(text: string, type: string) {
               </select>
             </label>
             <label class="block text-[10px] font-bold uppercase text-gris">Unité
-              <input id="produit-unite" v-model="form.unit" type="text" required placeholder="kg, L, lot, boîte…" class="mt-1 w-full px-3 py-2 bg-creme border border-creme2 rounded-lg text-noir font-normal normal-case" />
+              <input id="produit-unite" v-model="form.unit" type="text" required placeholder="kg, L, lot, boîte…" :aria-describedby="isEditing ? 'produit-aide-unite' : undefined" class="mt-1 w-full px-3 py-2 bg-creme border border-creme2 rounded-lg text-noir font-normal normal-case" />
             </label>
             <label class="block text-[10px] font-bold uppercase text-gris">Prix unitaire (FCFA)
               <input id="produit-prix" v-model="form.priceUnit" type="number" min="0" step="any" :placeholder="formVendu ? 'à renseigner' : 'facultatif'" class="mt-1 w-full px-3 py-2 bg-creme border border-creme2 rounded-lg text-noir font-normal normal-case" />
             </label>
+            <!-- Le serveur refuse (409) un vrai changement d'unité sur un produit qui a un historique : le message s'affiche -->
+            <p v-if="isEditing" id="produit-aide-unite" class="col-span-2 -mt-1 text-[11px] text-gris normal-case">
+              Pour un produit déjà en stock ou commandé, changez l'unité depuis l'écran Référentiel (conversion du stock).
+            </p>
             <label class="block text-[10px] font-bold uppercase text-gris">Seuil d'alerte
               <input id="produit-seuil" v-model="form.seuilAlerte" type="number" min="0" step="any" placeholder="à renseigner" class="mt-1 w-full px-3 py-2 bg-creme border border-creme2 rounded-lg text-noir font-normal normal-case" />
             </label>
