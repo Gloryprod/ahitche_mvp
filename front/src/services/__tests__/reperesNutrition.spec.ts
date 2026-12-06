@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   apercuTexteRegle, controleEnergie, corpsActivation, corpsFiche, corpsModificationAnalyse, corpsReperes, corpsSimulation, detailsMois,
-  etatAlimentation, exemplesRegle, ficheEnFormulaire, formaterGrammes, formaterNombre, formaterPeriode, largeurBarre, nomMois, nouvelleRegle,
-  reglagesIdentiques, valeursEnFormulaire, valeursVides, type Regle,
+  etatAlimentation, exemplesRegle, ficheEnFormulaire, formaterGrammes, formaterNombre, formaterPeriode, largeurBarre, modeleFichesMarkdown,
+  nomModeleFiches, nomMois, nouvelleRegle, reglagesIdentiques, valeursEnFormulaire, valeursVides, type FicheNutrition, type ProduitFiche, type Regle,
 } from '../reperesNutrition'
 
 // Intl met une espace fine insécable entre les milliers : comparée comme une espace simple
@@ -162,5 +162,52 @@ describe('période et historique', () => {
     expect(detailsMois({ mois: '2026-10', livraisons: 1, famillesPresentes: 1, fruitsLegumesGParPersonneJour: null, joursRepas: null }))
       .toBe('1 livraison · 1 famille sur 12')
     expect(detailsMois({ mois: '2026-09', livraisons: 0, famillesPresentes: null, fruitsLegumesGParPersonneJour: null, joursRepas: null })).toBe('Aucune livraison')
+  })
+})
+
+describe('modèle Markdown des fiches nutritionnelles', () => {
+  const fiche = (modif: Partial<FicheNutrition> = {}): FicheNutrition => ({
+    famille: 'cereales', poidsUniteG: 1000, partComestiblePct: 100,
+    pour100g: { energieKcal: 350, proteinesG: 7.5, lipidesG: 0.5, glucidesG: 78 },
+    source: { base: 'USDA FoodData Central', code: 'FDC 000000', note: '' }, horsCalcul: false, etat: 'Validée', ...modif,
+  })
+  const produit = (modif: Partial<ProduitFiche> = {}): ProduitFiche => ({
+    produitId: 'p1', reference: 'P01', nom: 'Riz test', type: 'P', unite: 'kg', statut: 'disponible', fiche: fiche(), ...modif,
+  })
+  const date = new Date('2026-12-04T23:30:00.000Z') // 5 décembre à Cotonou
+  const tableau = (produits: ProduitFiche[]) => modeleFichesMarkdown(produits, date).split('\n').filter(l => l.startsWith('|'))
+
+  it('nomme le fichier du jour à Cotonou', () => {
+    expect(nomModeleFiches(date)).toBe('fiches-nutritionnelles-2026-12-05.md')
+  })
+
+  it('donne le titre, l’explication, les familles et les sources, puis l’en-tête attendu par le serveur', () => {
+    const md = modeleFichesMarkdown([produit()], date)
+    expect(md.startsWith('# Fiches nutritionnelles Ahitché\n')).toBe(true)
+    expect(md).toContain('Modèle du 05/12/2026')
+    expect(md).toContain('- Légumineuses, noix et graines')
+    expect(md).toContain('- Ciqual (ANSES)')
+    expect(md).toContain("- **Poids d'une unité (g)** : le poids en grammes d'une unité du produit (colonne Unité).")
+    expect(md).not.toContain('Unités :')
+    expect(tableau([produit()]).slice(0, 2)).toEqual([
+      "| Référence | Produit | Unité | Famille | Poids d'une unité (g) | Part comestible (%) | Énergie (kcal) | Protéines (g) | Lipides (g) | Glucides (g) | Source | Code | Note | Hors calcul |",
+      '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ])
+  })
+
+  it('pré-remplit une fiche existante, avec l’unité, la virgule décimale et le nom de la famille', () => {
+    expect(tableau([produit()])[2]).toBe('| P01 | Riz test | kg | Céréales | 1000 | 100 | 350 | 7,5 | 0,5 | 78 | USDA FoodData Central | FDC 000000 |  | non |')
+  })
+
+  it('laisse vide la ligne d’un produit sans fiche (unité comprise), et la référence d’un produit qui n’en a pas', () => {
+    expect(tableau([produit({ reference: null, nom: 'Gari test', unite: 'sachet', fiche: null })])[2]).toBe(`|  | Gari test | sachet |${'  |'.repeat(11)}`)
+  })
+
+  it('échappe les barres verticales et remplace les retours à la ligne d’une note', () => {
+    const f = fiche({ source: { base: 'Autre', code: 'A|B', note: 'Étiquette | fournisseur\nlue le 01/12' }, horsCalcul: true, pour100g: { energieKcal: null, proteinesG: null, lipidesG: null, glucidesG: null } })
+    const ligne = tableau([produit({ nom: 'Lait | test', fiche: f })])[2]
+    expect(ligne).toBe(String.raw`| P01 | Lait \| test | kg | Céréales | 1000 | 100 |  |  |  |  | Autre | A\|B | Étiquette \| fournisseur lue le 01/12 | oui |`)
+    // Chaque ligne garde 14 cellules : 15 barres non échappées
+    expect(ligne?.match(/(?<!\\)\|/g)).toHaveLength(15)
   })
 })

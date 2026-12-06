@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Aperçu ligne par ligne d'un référentiel vérifié (simulation du serveur) : import collé dans Produits
-// (bases/produits/ImportReferentiel.vue) et grille de l'écran Référentiel (ReferentielView.vue).
+// (bases/produits/ImportReferentiel.vue), grille de l'écran Référentiel (ReferentielView.vue) et import Markdown des
+// fiches nutritionnelles (nutrition/ImportFichesMarkdown.vue).
 import { ref, computed } from 'vue'
 import { lignesAffichees, type ReponseReferentiel } from '@/services/importReferentiel'
 
-const props = withDefaults(defineProps<{ apercu: ReponseReferentiel; numeros?: boolean }>(), { numeros: true }) // numeros : ligne du tableau collé
+// numeros : ligne du tableau collé ; nom : nom de la zone qui défile, lu par les lecteurs d'écran
+const props = withDefaults(defineProps<{ apercu: ReponseReferentiel; numeros?: boolean; nom?: string }>(), { numeros: true, nom: 'Aperçu du référentiel' })
 const masquerInchangees = ref(true)
 const lignes = computed(() => lignesAffichees(props.apercu.lignes, masquerInchangees.value))
 
@@ -28,7 +30,7 @@ const classeStatut = { creation: 'bg-savane/10 text-savane', modification: 'bg-f
     </label>
 
     <p v-if="!lignes.length" class="text-center py-4 text-gris">Toutes les lignes sont inchangées.</p>
-    <div v-else v-defilable="'Aperçu du référentiel'" class="overflow-x-auto border border-creme2 rounded-xl">
+    <div v-else v-defilable="nom" class="overflow-x-auto border border-creme2 rounded-xl">
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="bg-creme border-b border-creme2 text-[10px] font-bold uppercase tracking-wider text-gris">

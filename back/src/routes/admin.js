@@ -287,11 +287,16 @@ router.route('/parametres')
 // Nutrition : clients suivis (avec leur accord), journal de suivi, menus types
 router.get('/nutrition/clients', nutritionC.listerClientsSuivis);
 router.get('/nutrition/clients/:userId', nutritionC.ficheClient);
+router.get('/nutrition/clients/:userId/reperes', nutritionC.reperesClient); // Lot 3 : seulement si l'analyse du client est active
 router.post('/nutrition/clients/:userId/suivi', nutritionC.ajouterSuivi);
 // Repères alimentaires (lot 1) : fiches nutritionnelles, repères et règles, simulation d'un foyer fictif
 router.get('/nutrition/fiches', reperesC.listerFiches);
 router.put('/nutrition/fiches/:produitId', reperesC.enregistrerFiche);
 router.post('/nutrition/fiches/:produitId/validation', reperesC.validerFiche);
+// Import Markdown des fiches (200 lignes au plus) : vérifier puis enregistrer, 60 appels par compte en 10 minutes
+router.post('/nutrition/fiches/import', limiteTentatives({
+  nom: 'importFichesNutrition', minutes: 10, maxParCompte: 60, maxParIp: 120, compteDe: (req) => String(req.user?.id ?? ''), message: "Trop d'imports à la suite."
+}), reperesC.importerFiches);
 router.route('/nutrition/reperes')
   .get(reperesC.lireReperes)
   .put(reperesC.enregistrerBrouillon);

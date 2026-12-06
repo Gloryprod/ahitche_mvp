@@ -6,9 +6,12 @@ import SuiviAlimentaire from '@/components/client/SuiviAlimentaire.vue?raw'
 import NutritionView from '@/components/admin/nutrition/NutritionView.vue?raw'
 import MentionsLegales from '@/views/MentionsLegalesView.vue?raw'
 import ValeursNutritionnelles from '@/components/admin/nutrition/ValeursNutritionnelles.vue?raw'
+import ImportFichesMarkdown from '@/components/admin/nutrition/ImportFichesMarkdown.vue?raw'
 import ReperesRegles from '@/components/admin/nutrition/ReperesRegles.vue?raw'
 import SimulationReperes from '@/components/admin/nutrition/SimulationReperes.vue?raw'
 import NavigationNutrition from '@/components/admin/nutrition/NavigationNutrition.vue?raw'
+import ObjectifDuMois from '@/components/client/ObjectifDuMois.vue?raw'
+import HistoriqueReperes from '@/components/nutrition/HistoriqueReperes.vue?raw'
 import servicesReperes from '@/services/reperesNutrition.ts?raw'
 
 describe('constantes des repères alimentaires (miroir de back/src/config/nutrition.js)', () => {
@@ -53,11 +56,14 @@ describe('vocabulaire des écrans des repères', () => {
   it.each([
     ['ReperesLivraisons.vue', ReperesLivraisons],
     ['ValeursNutritionnelles.vue', ValeursNutritionnelles],
+    ['ImportFichesMarkdown.vue', ImportFichesMarkdown],
     ['ReperesRegles.vue', ReperesRegles],
     ['SimulationReperes.vue', SimulationReperes],
     ['NavigationNutrition.vue', NavigationNutrition],
     ['services/reperesNutrition.ts', servicesReperes],
     ['OngletAlimentation.vue', OngletAlimentation],
+    ['ObjectifDuMois.vue', ObjectifDuMois],
+    ['HistoriqueReperes.vue', HistoriqueReperes],
     ['SuiviAlimentaire.vue', SuiviAlimentaire],
     ['NutritionView.vue', NutritionView],
     ['MentionsLegalesView.vue', MentionsLegales],

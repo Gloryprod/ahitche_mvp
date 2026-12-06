@@ -6,11 +6,13 @@ const FicheNutrition = require('../../models/ficheNutrition');
 const ReperesNutrition = require('../../models/reperesNutrition');
 const { NB_VERSIONS } = require('../../models/reperesNutrition');
 const { TRANCHES_AGE } = require('../../models/nutrition');
-const { CODES_FAMILLES, SOURCES, TRANCHES_COMPTEES, INDICATEURS, motInterdit } = require('../../config/nutrition');
+const { FAMILLES, CODES_FAMILLES, SOURCES, TRANCHES_COMPTEES, INDICATEURS, motInterdit } = require('../../config/nutrition');
 const { calculerReperes, champsManquants } = require('../../services/reperesLivraisonsService');
 const { TYPE_PACK } = require('../../services/packService');
 const { journaliser } = require('../../services/journalService');
-const { lireNombre } = require('../../utils/texte');
+const { annulerTransaction } = require('../../services/transactionService');
+const { lireNombre, normaliser } = require('../../utils/texte');
+const { lireTableauxMarkdown } = require('../../utils/markdown');
 
 // Repères alimentaires, lot 1 (contrat : scratchpad CONTRAT-reperes-lot1.md ; concept :
 // docs-internes/nutrition/CONCEPT-suivi-nutritionnel.md). Section « nutrition » : lecture et écriture admin et
@@ -168,6 +170,214 @@ async function validerFiche(req, res) {
   } catch (error) {
     console.error("Erreur validerFiche (nutrition):", error);
     return res.status(500).json({ message: "Erreur lors de la validation de la fiche." });
+  }
+}
+
+// ------------------------------------------------------------------
+// Import des fiches en Markdown (contrat : scratchpad CONTRAT-fiches-md.md) : aperçu, puis application, tout ou rien,
+// sur le modèle de l'import du référentiel (services/referentielService.js). Chaque ligne passe par lireFiche, comme
+// le PUT d'une fiche.
+// ------------------------------------------------------------------
+
+const MAX_LIGNES_MD = 200;
+const MAX_OCTETS_MD = 100 * 1024;
+// Casse, accents, espaces et ponctuation ignorés (« Poids d’une unite » = « Poids d'une unité »)
+const cleTexte = (t) => normaliser(t).replace(/œ/g, 'oe').replace(/[^a-z0-9]/g, '');
+const sansParentheses = (t) => t.replace(/\([^)]*\)/g, '');
+// Colonnes du tableau (libellé du modèle, champ de la fiche) ; le texte entre parenthèses de l'en-tête ne compte pas.
+// « Unité » : information pour la nutritionniste, jamais enregistrée (rappel si elle diffère du catalogue).
+const COLONNES_MD = [['Référence', 'reference'], ['Produit', 'produit'], ['Unité', 'unite'], ['Famille', 'famille'], ["Poids d'une unité (g)", 'poidsUniteG'],
+  ['Part comestible (%)', 'partComestiblePct'], ['Énergie (kcal)', 'pour100g.energieKcal'], ['Protéines (g)', 'pour100g.proteinesG'],
+  ['Lipides (g)', 'pour100g.lipidesG'], ['Glucides (g)', 'pour100g.glucidesG'], ['Source', 'source.base'], ['Code', 'source.code'],
+  ['Note', 'source.note'], ['Hors calcul', 'horsCalcul']];
+const COLONNE_PAR_CLE = new Map(COLONNES_MD.map(([libelle, champ]) => [cleTexte(sansParentheses(libelle)), champ]));
+const LIBELLE_MD = Object.fromEntries(COLONNES_MD.map(([libelle, champ]) => [champ, libelle]));
+const FAMILLE_PAR_CLE = new Map(FAMILLES.flatMap(f => [[cleTexte(f.code), f.code], [cleTexte(f.nom), f.code]]));
+const SOURCE_PAR_CLE = new Map(SOURCES.flatMap(s => [[cleTexte(s), s], [cleTexte(sansParentheses(s)), s]]));
+const OUI_NON = { oui: true, vrai: true, x: true, non: false, faux: false, '': false };
+// Cellule -> valeur passée à lireFiche ; une valeur non reconnue passe telle quelle et lireFiche la refuse
+const LECTURES_MD = {
+  famille: (v) => FAMILLE_PAR_CLE.get(cleTexte(v)),
+  'source.base': (v) => SOURCE_PAR_CLE.get(cleTexte(v)),
+  horsCalcul: (v) => OUI_NON[cleTexte(v)],
+};
+const FICHE_VIDE = JSON.stringify(champsDe(lireFiche({})));
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+const montrer = (champ, v) => (v === null || v === '' ? 'vide' : typeof v === 'boolean' ? (v ? 'oui' : 'non')
+  : typeof v === 'number' ? String(v).replace('.', ',') : champ === 'famille' ? FAMILLES.find(f => f.code === v).nom : String(v).slice(0, 60));
+
+// Premier tableau dont l'en-tête contient Référence ou Produit, et Famille ; erreur de fichier (sans aperçu) sinon
+function lireTableauFiches(texte) {
+  const tableau = lireTableauxMarkdown(texte).find(t => {
+    const champs = t.entete.map(nom => COLONNE_PAR_CLE.get(cleTexte(sansParentheses(nom))));
+    return champs.includes('famille') && (champs.includes('reference') || champs.includes('produit'));
+  });
+  if (!tableau) return { erreur: "Aucun tableau reconnu : il faut un tableau Markdown (en-tête, puis ligne |---|---|) dont l'en-tête contient « Référence » ou « Produit », et « Famille »." };
+  const colonnes = [];
+  for (const nom of tableau.entete) {
+    const champ = nom ? COLONNE_PAR_CLE.get(cleTexte(sansParentheses(nom))) : null;
+    if (nom && !champ) return { erreur: `En-tête : colonne inconnue « ${nom.slice(0, 40)} ». Colonnes possibles : ${COLONNES_MD.map(([l]) => l).join(', ')}.` };
+    if (champ && colonnes.includes(champ)) return { erreur: `En-tête : colonne « ${nom.slice(0, 40)} » en double.` };
+    colonnes.push(champ);
+  }
+  const lignes = tableau.lignes.filter(l => l.cellules.some(Boolean)); // Lignes entièrement vides ignorées
+  if (!lignes.length) return { erreur: "Aucune ligne sous l'en-tête du tableau." };
+  if (lignes.length > MAX_LIGNES_MD) return { erreur: `${MAX_LIGNES_MD} lignes au plus par import (${lignes.length} reçues).` };
+  return { colonnes, lignes };
+}
+
+// Produit, fiche lue (lireFiche), statut et changements de chaque ligne ; motifs d'erreur dans messages
+async function preparerFiches({ colonnes, lignes: lues }, validerCompletes, s) {
+  const produits = await Product.find({ deletedAt: null }).select('reference name type unit').session(s).lean();
+  const parRef = new Map(produits.filter(p => p.reference).map(p => [p.reference.toUpperCase(), p]));
+  const parNom = new Map();
+  for (const p of produits) parNom.set(normaliser(p.name), parNom.has(normaliser(p.name)) ? 'double' : p);
+
+  const lignes = lues.map(({ numero, cellules }) => {
+    const v = Object.fromEntries(colonnes.map((c, j) => [c, cellules[j] ?? '']).filter(([c]) => c));
+    const l = { ligne: numero, reference: (v.reference ?? '').slice(0, 20), produit: (v.produit ?? '').slice(0, 120), statut: null, changements: [], messages: [], v };
+    const erreur = (m) => { l.messages.push(m); return l; };
+    if (cellules.slice(colonnes.length).some(Boolean)) return erreur(`${cellules.length} cellules pour ${colonnes.length} colonnes : dans un texte, écrivez \\| pour une barre verticale`);
+    // Ligne coupée (note sur plusieurs lignes…) : ses cellules manquantes effaceraient des valeurs sans le dire
+    if (cellules.length < colonnes.length) return erreur(`${cellules.length} cellules pour ${colonnes.length} colonnes : ligne incomplète (un texte doit tenir sur une seule ligne)`);
+    let p;
+    if (l.reference) {
+      p = parRef.get(l.reference.toUpperCase());
+      if (!p) return erreur(`Référence ${l.reference} inconnue`);
+      if (l.produit && normaliser(l.produit) !== normaliser(p.name)) return erreur(`La référence ${p.reference} est « ${p.name} » en base, pas « ${l.produit} » : corrigez la référence ou le nom`);
+    } else if (l.produit) {
+      p = parNom.get(normaliser(l.produit));
+      if (p === 'double') return erreur('Plusieurs produits portent ce nom : indiquez la référence');
+      if (!p) return erreur(`Produit « ${l.produit} » inconnu (nom exact ou référence)`);
+    } else return erreur('Référence ou nom du produit manquant');
+    if (!TYPES_VENDUS.includes(p.type)) return erreur(`${nomProduit(p)} : ${p.type}, sans fiche nutritionnelle (produits vendus P et V seulement)`);
+    Object.assign(l, { p, reference: p.reference ?? '', produit: p.name });
+    return l;
+  });
+  const vus = new Map();
+  for (const l of lignes.filter(x => x.p)) {
+    const k = String(l.p._id);
+    const premiere = vus.get(k);
+    if (!premiere) { vus.set(k, l); continue; }
+    const message = `Produit en double (lignes ${premiere.ligne} et ${l.ligne})`;
+    if (!premiere.messages.length) premiere.messages.push(message); // Un seul motif sur la première, même répétée
+    l.messages.push(message);
+  }
+
+  const fiches = await FicheNutrition.find({ produitId: { $in: [...vus.keys()] } }).select('-__v').session(s).lean();
+  const parProduit = new Map(fiches.map(f => [String(f.produitId), f]));
+  for (const l of lignes.filter(x => x.p && !x.messages.length)) {
+    const avant = parProduit.get(String(l.p._id)) ?? null;
+    // Colonne absente : valeur de la fiche existante gardée ; cellule vide : champ vide (comme le PUT)
+    const corps = avant
+      ? { famille: avant.famille, poidsUniteG: avant.poidsUniteG, partComestiblePct: avant.partComestiblePct, pour100g: { ...avant.pour100g }, source: { ...avant.source }, horsCalcul: avant.horsCalcul }
+      : { pour100g: {}, source: {} };
+    for (const [champ, cellule] of Object.entries(l.v)) {
+      if (['reference', 'produit', 'unite'].includes(champ)) continue;
+      const [a, b] = champ.split('.');
+      const valeur = LECTURES_MD[champ]?.(cellule) ?? cellule;
+      if (b) corps[a][b] = valeur; else corps[a] = valeur;
+    }
+    let donnees;
+    try {
+      donnees = lireFiche(corps);
+    } catch (error) {
+      if (!(error instanceof Refus)) throw error;
+      l.messages.push(error.message);
+      continue;
+    }
+    const modifies = CHAMPS_FICHE.filter(c => lireChamp(avant, c) !== lireChamp(donnees, c));
+    const manquants = champsManquants(donnees);
+    // Brouillon complet identique et « valider » coché (fichier réimporté après vérification) : seulement validé
+    if (avant && !modifies.length && validerCompletes && avant.etat !== 'Validée' && !manquants.length) {
+      Object.assign(l, { statut: 'modification', avant, donnees, modifies, valider: true, changements: ['validée'] });
+      continue;
+    }
+    // Identique à l'existant : rien ne change, validée comprise ; ligne sans aucune valeur : pas de fiche vide créée
+    if (avant ? !modifies.length : JSON.stringify(champsDe(donnees)) === FICHE_VIDE) {
+      l.statut = 'inchange';
+      if (!avant) l.changements.push('aucune valeur : pas de fiche créée');
+      continue;
+    }
+    Object.assign(l, { statut: avant ? 'modification' : 'creation', avant, donnees, modifies, valider: validerCompletes && !manquants.length });
+    l.changements.push(...(avant
+      ? modifies.map(c => (c === 'source.note' ? 'note modifiée' : `${LIBELLE_MD[c]} : ${montrer(c, lireChamp(avant, c))} → ${montrer(c, lireChamp(donnees, c))}`))
+      : [`créée : ${CHAMPS_FICHE.filter(c => !['', null, false].includes(lireChamp(donnees, c))).map(c => `${LIBELLE_MD[c]} ${montrer(c, lireChamp(donnees, c))}`).join(' · ')}`]));
+    l.changements.push(l.valider ? 'validée'
+      : validerCompletes ? `reste en brouillon, manquants : ${manquants.map(m => m.libelle).join(', ')}`
+        : avant?.etat === 'Validée' ? 'repasse en brouillon' : 'en brouillon');
+  }
+  for (const l of lignes) {
+    if (l.messages.length) Object.assign(l, { statut: 'erreur', changements: [], valider: false });
+    else if (l.v.unite && cleTexte(l.v.unite) !== cleTexte(l.p.unit)) l.changements.push(`unité du catalogue : ${l.p.unit}`);
+  }
+  return lignes;
+}
+
+// Fiches créées ou modifiées : « Brouillon », ou « Validée » par l'auteur de l'import ; journal par fiche
+async function ecrireFiches(lignes, req, s) {
+  const maintenant = new Date();
+  for (const l of lignes.filter(x => x.statut === 'creation' || x.statut === 'modification')) {
+    const etat = l.valider ? { etat: 'Validée', validePar: req.user.id, valideLe: maintenant } : { etat: 'Brouillon', validePar: null, valideLe: null };
+    const fiche = await FicheNutrition.findOneAndUpdate({ produitId: l.p._id }, { $set: { ...l.donnees, ...etat } },
+      { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true, session: s, projection: { _id: 1 } }).lean();
+    // Brouillon identique seulement validé : aucune modification à journaliser, la validation seule
+    if (!l.avant || l.modifies.length) await journaliser(req, {
+      action: l.avant ? 'Modification' : 'Création', entite: 'Fiche nutrition', entiteId: fiche._id,
+      resume: `Fiche nutrition ${nomProduit(l.p)} ${l.avant ? `modifiée (${l.modifies.join(', ')})` : 'créée'} par import Markdown${l.valider ? '' : ' : brouillon'}`,
+      avant: champsDe(l.avant), apres: champsDe(l.donnees),
+    }, s);
+    if (l.valider) await journaliser(req, { action: 'Validation', entite: 'Fiche nutrition', entiteId: fiche._id, resume: `Fiche nutrition ${nomProduit(l.p)} validée par import Markdown` }, s);
+  }
+}
+
+// POST /api/admin/nutrition/fiches/import  { texte, appliquer, validerCompletes? } -> { message, resume: { lignes, creations,
+//   modifications, inchanges, erreurs, validees }, lignes: [{ ligne (du texte), reference, produit, statut, changements, messages }] } :
+//   200 simulation, 201 application, 400 avec les lignes (ligne en erreur à l'application), 400 { message } (texte illisible)
+async function importerFiches(req, res) {
+  const { texte, appliquer, validerCompletes = false } = objet(req.body) ? req.body : {};
+  if (typeof texte !== 'string' || !texte.trim()) return res.status(400).json({ message: 'Collez le tableau Markdown des fiches ou choisissez un fichier.' });
+  if (typeof appliquer !== 'boolean') return res.status(400).json({ message: '« appliquer » doit valoir true ou false.' });
+  if (typeof validerCompletes !== 'boolean') return res.status(400).json({ message: '« Valider les fiches complètes » : oui ou non.' });
+  if (Buffer.byteLength(texte, 'utf8') > MAX_OCTETS_MD) return res.status(400).json({ message: 'Texte trop long : 100 Ko au plus par import.' });
+  const lu = lireTableauFiches(texte);
+  if (lu.erreur) return res.status(400).json({ message: lu.erreur });
+  const session = await mongoose.startSession();
+  try {
+    session.startTransaction();
+    const lignes = await preparerFiches(lu, validerCompletes, session);
+    const compte = (statut) => lignes.filter(l => l.statut === statut).length;
+    const resume = { lignes: lignes.length, creations: compte('creation'), modifications: compte('modification'), inchanges: compte('inchange'), erreurs: compte('erreur'), validees: lignes.filter(l => l.valider).length };
+    const corps = (message) => ({
+      message, resume,
+      lignes: lignes.map(({ ligne, reference, produit, statut, changements, messages }) => ({ ligne, reference, produit, statut, changements, messages })),
+    });
+    if (resume.erreurs) {
+      await annulerTransaction(session);
+      return res.status(appliquer ? 400 : 200).json(corps(`${pluriel(resume.erreurs, 'ligne')} à corriger : rien ${appliquer ? "n'a été" : 'ne sera'} enregistré.`));
+    }
+    if (!resume.creations && !resume.modifications) {
+      await annulerTransaction(session);
+      return res.status(200).json(corps('Aucun changement : les fiches suivent déjà le fichier.'));
+    }
+    await ecrireFiches(lignes, req, session);
+    const bilan = [resume.creations && pluriel(resume.creations, 'création'), resume.modifications && pluriel(resume.modifications, 'modification')]
+      .filter(Boolean).join(', ') + (resume.validees ? `, dont ${pluriel(resume.validees, 'validée')}` : '');
+    if (!appliquer) {
+      await annulerTransaction(session);
+      return res.status(200).json(corps(`Prêt : ${bilan}.`));
+    }
+    await journaliser(req, { action: 'Import', entite: 'Fiche nutrition', resume: `Import Markdown des fiches : ${bilan}` }, session);
+    await session.commitTransaction();
+    return res.status(201).json(corps(`Fiches importées : ${bilan}.`));
+  } catch (error) {
+    await annulerTransaction(session);
+    // Fiche créée ou modifiée en même temps par un autre écran (index unique, conflit d'écriture)
+    if (error.code === 11000 || error.code === 112) return res.status(409).json({ message: "Une fiche vient d'être modifiée : relancez la vérification." });
+    console.error("Erreur importerFiches (nutrition):", error);
+    return res.status(500).json({ message: "Erreur lors de l'import des fiches." });
+  } finally {
+    session.endSession();
   }
 }
 
@@ -399,4 +609,4 @@ async function simuler(req, res) {
   }
 }
 
-module.exports = { listerFiches, enregistrerFiche, validerFiche, lireReperes, enregistrerBrouillon, publierReperes, ouvrirClients, simuler };
+module.exports = { listerFiches, enregistrerFiche, validerFiche, importerFiches, lireReperes, enregistrerBrouillon, publierReperes, ouvrirClients, simuler };

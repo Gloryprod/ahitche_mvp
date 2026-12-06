@@ -71,6 +71,10 @@ router.route('/nutrition/analyse')
   .delete(verifyToken, checkRole(['user']), nutritionC.desactiverAnalyse);
 router.get('/nutrition/reperes', verifyToken, checkRole(['user']), nutritionC.mesReperes); // 90 derniers jours
 router.get('/nutrition/historique', verifyToken, checkRole(['user']), nutritionC.monHistorique); // 6 mois civils
+// Objectif du mois (lot 3) : un des objectifs publiés (liste fermée), analyse active
+router.route('/nutrition/objectif')
+  .put(verifyToken, checkRole(['user']), nutritionC.choisirObjectif)
+  .delete(verifyToken, checkRole(['user']), nutritionC.retirerObjectif);
 
 // Mon avis (publié sur l'accueil après validation de l'admin ; un avis par client)
 router.route('/avis')
