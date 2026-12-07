@@ -129,7 +129,7 @@ test('enregistrement : simulation sans écriture, puis application par le compta
   assert.strictEqual(sim.statut, 200, JSON.stringify(sim));
   assert.strictEqual(sim.json.message, 'Prêt : 2 modifications.');
   assert.deepStrictEqual(sim.json.resume, { lignes: 3, creations: 0, modifications: 2, inchanges: 1, erreurs: 0 });
-  assert.deepStrictEqual(sim.json.lignes[0].changements, ['prix 100 → 120', 'quantités Ess 2 · Équ 3 · Conf — · Rés — · Fra — → Ess 2.5 · Équ 3 · Conf — · Rés — · Fra —']);
+  assert.deepStrictEqual(sim.json.lignes[0].changements, ['prix 100 → 120', 'quantités Ess 2 · Équ 3 · Conf — · Rés — · Fra — → Ess 2,5 · Équ 3 · Conf — · Rés — · Fra —']);
   assert.strictEqual(await etat(), avant);
 
   const journalAvant = await col('auditlogs').countDocuments();

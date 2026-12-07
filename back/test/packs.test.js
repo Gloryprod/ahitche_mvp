@@ -57,7 +57,7 @@ test('un pack créé est reconnu partout : quantités, import du référentiel, 
   // Colonne du nouveau pack dans l'import du référentiel (« Etudiant » d'Excel accepté)
   const imp = await ctx.appel(admin, 'POST', '/api/admin/products/referentiel/import', { texte: 'reference;produit;quantite_etudiant\nP01;Riz test;3', appliquer: true });
   assert.strictEqual(imp.statut, 201, JSON.stringify(imp));
-  assert.deepStrictEqual(imp.json.lignes[0].changements, ['quantités Ess 2 · Équ — · Conf — · Rés — · Fra — · Etud 1.5 → Ess 2 · Équ — · Conf — · Rés — · Fra — · Etud 3']);
+  assert.deepStrictEqual(imp.json.lignes[0].changements, ['quantités Ess 2 · Équ — · Conf — · Rés — · Fra — · Etud 1,5 → Ess 2 · Équ — · Conf — · Rés — · Fra — · Etud 3']);
   const excel = await ctx.appel(admin, 'POST', '/api/admin/products/referentiel/import', { texte: 'Référence\tNom du produit\tEtudiant\nP01\tRiz test\t3', appliquer: false });
   assert.strictEqual(excel.json.lignes?.[0]?.statut, 'inchange', JSON.stringify(excel.json));
 

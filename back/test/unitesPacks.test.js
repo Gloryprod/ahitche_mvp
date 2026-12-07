@@ -149,7 +149,7 @@ test('écran : conversion, aperçu complet sans écriture, puis application par 
 test('écran : quantités envoyées prises telles quelles, les autres converties', async () => {
   const r = await enregistrer(c.admin, [{ reference: 'P02', produit: 'Riz test', unite: 'sac de 5 kg', conversion: 0.2, prix: 2500, quantites: { essentiel: 0.5 } }], true);
   assert.strictEqual(r.statut, 201, JSON.stringify(r));
-  assert.ok(r.json.lignes[0].changements.includes('quantités Ess 2 · Équ 4 · Conf — · Rés — · Fra — → Ess 0.5 · Équ 0.8 · Conf — · Rés — · Fra —'), JSON.stringify(r.json.lignes[0]));
+  assert.ok(r.json.lignes[0].changements.includes('quantités Ess 2 · Équ 4 · Conf — · Rés — · Fra — → Ess 0,5 · Équ 0,8 · Conf — · Rés — · Fra —'), JSON.stringify(r.json.lignes[0]));
   const riz = await produit('riz');
   assert.deepStrictEqual([riz.unit, riz.priceUnit, riz.quantites.essentiel, riz.quantites.equilibre], ['sac de 5 kg', 2500, 0.5, 0.8]);
   assert.deepStrictEqual(riz.historiqueUnites.map((h) => [h.ancienne, h.nouvelle, h.facteur]), [['KG', 'sac de 5 kg', 0.2]]);

@@ -29,6 +29,7 @@ const OrderProductSnapshot = require('../models/orderProductSnapshot');
 const { lireTableau } = require('./entreeStockService');
 const { normaliser, lireNombre } = require('../utils/texte');
 const { journaliser } = require('./journalService');
+const { nombreCsv: nb } = require('../utils/csv'); // Nombres de l'aperçu et du journal avec la virgule (« 1,5 »)
 const { typesPacks } = require('./packService');
 const { annulerTransaction } = require('./transactionService');
 
@@ -40,7 +41,7 @@ const ABREGES = { essentiel: 'Ess', equilibre: 'Équ', confort: 'Conf', reserve:
 const abrege = (p) => ABREGES[p] ?? p.charAt(0).toUpperCase() + p.slice(1, 4);
 const vide = (v) => v === '' || v === '—' || v === '-';
 const arrondi = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
-const quantitesTexte = (q, packs) => packs.map(p => `${abrege(p)} ${q[p] ?? '—'}`).join(' · ');
+const quantitesTexte = (q, packs) => packs.map(p => `${abrege(p)} ${nb(q[p]) || '—'}`).join(' · ');
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const memeUnite = (a, b) => normaliser(a) === normaliser(b);
 
@@ -196,9 +197,9 @@ async function preparer(lignes, packs, s, ecran) {
     if (l.unite !== undefined && !memeUnite(p.unit, l.unite)) {
       if (!l.conversion) { l.messages.push(`Unité « ${p.unit} » en base, « ${l.unite} » dans le tableau, sans conversion`); continue; }
       l.facteur = l.conversion;
-      noter(`unité ${p.unit} → ${l.unite} (×${l.conversion})`, 'unit', l.unite);
+      noter(`unité ${p.unit} → ${l.unite} (×${nb(l.conversion)})`, 'unit', l.unite);
     } else if (l.unite !== undefined && p.unit !== l.unite) noter(`libellé de l'unité « ${p.unit} » → « ${l.unite} »`, 'unit', l.unite);
-    if (l.prix !== null && p.priceUnit !== l.prix) noter(`prix ${p.priceUnit ?? 'vide'} → ${l.prix}`, 'priceUnit', l.prix);
+    if (l.prix !== null && p.priceUnit !== l.prix) noter(`prix ${nb(p.priceUnit) || 'vide'} → ${nb(l.prix)}`, 'priceUnit', l.prix);
     const avant = Object.fromEntries(packs.map(k => [k, p.quantites?.[k] ?? null]));
     // Mode écran, unité convertie : une quantité non envoyée suit la nouvelle unité ; sinon elle est gardée telle quelle
     const gardee = (k) => (ecran && l.facteur && avant[k] !== null ? arrondi(avant[k] * l.facteur, 3) : avant[k]);
@@ -207,7 +208,7 @@ async function preparer(lignes, packs, s, ecran) {
     if (l.type === 'base fixe' && p.cetteSemaine) noter('retiré de « Disponible cette semaine »', 'cetteSemaine', false);
     if (l.facteur) {
       const f = l.facteur;
-      if (p.seuilAlerte != null) noter(`seuil d'alerte ${p.seuilAlerte} → ${arrondi(p.seuilAlerte * f, 3)}`, 'seuilAlerte', arrondi(p.seuilAlerte * f, 3));
+      if (p.seuilAlerte != null) noter(`seuil d'alerte ${nb(p.seuilAlerte)} → ${nb(arrondi(p.seuilAlerte * f, 3))}`, 'seuilAlerte', arrondi(p.seuilAlerte * f, 3));
       if (p.prixVip != null) noter(`prix VIP : ${p.prixVip} → ${Math.round(p.prixVip / f)}`, 'prixVip', Math.round(p.prixVip / f));
       if (p.baseQuantity != null) maj.baseQuantity = arrondi(p.baseQuantity * f, 3);
     }
@@ -222,8 +223,8 @@ async function preparer(lignes, packs, s, ecran) {
     const f = fiches.find(x => String(x.produitId) === String(l.p._id));
     if (!f) continue;
     const poids = arrondi(f.poidsUniteG / l.facteur, 1);
-    if (!(poids > 0 && poids <= 100000)) { l.messages.push(`Fiche nutritionnelle : poids d'une unité de ${f.poidsUniteG} g, impossible à convertir (×${l.facteur})`); continue; }
-    l.changements.push(`fiche nutritionnelle : poids d'une unité ${f.poidsUniteG} → ${poids} g`);
+    if (!(poids > 0 && poids <= 100000)) { l.messages.push(`Fiche nutritionnelle : poids d'une unité de ${nb(f.poidsUniteG)} g, impossible à convertir (×${nb(l.facteur)})`); continue; }
+    l.changements.push(`fiche nutritionnelle : poids d'une unité ${nb(f.poidsUniteG)} → ${nb(poids)} g`);
     l.fiche = { id: f._id, poidsUniteG: poids };
   }
   for (const l of lignes) {
