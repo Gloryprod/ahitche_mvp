@@ -144,7 +144,9 @@ async function updateProduct(req, res) {
     const avant = await Product.findOne({ _id: req.params.id, deletedAt: null }).lean();
     if (!avant) return res.status(404).json({ message: "Produit introuvable." });
     const packs = await typesPacks();
-    const { produit, erreur } = lireProduit(req.body || {}, avant.type, packs);
+    // Champ absent de la requête = valeur gardée (un envoi partiel n'efface rien) ; null ou vide efface le champ
+    const corps = { ...avant, ...req.body, quantites: { ...avant.quantites, ...req.body?.quantites } };
+    const { produit, erreur } = lireProduit(corps, avant.type, packs);
     if (erreur) return res.status(400).json({ message: erreur });
     // Unité vraiment changée (pas une simple écriture) sur un produit qui a un historique : stock et quantités resteraient dans l'ancienne
     if (!memeUnite(avant.unit, produit.unit) && await aUnHistorique(avant)) return res.status(409).json({ message: UNITE_BLOQUEE });

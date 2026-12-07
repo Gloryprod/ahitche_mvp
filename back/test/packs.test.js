@@ -86,3 +86,20 @@ test('ouvrir un pack à la commande : admin seulement, journalisé', async () =>
   const packs = await ctx.appel(gest, 'GET', '/api/admin/packs');
   assert.strictEqual(packs.json.find((p) => p.type === 'etudiant').bientotDisponible, false);
 });
+
+test('modification partielle d’un produit : un champ absent est gardé, null l’efface', async () => {
+  await Product.updateOne({ _id: riz._id }, { $set: { statut: 'indisponible', commentaire: 'note test', seuilAlerte: 4 } });
+  const avant = await Product.findById(riz._id).lean();
+  const r = await ctx.appel(admin, 'PUT', `/api/admin/products/${riz._id}`, { priceUnit: 130 });
+  assert.strictEqual(r.statut, 200, JSON.stringify(r));
+  const apres = await Product.findById(riz._id).lean();
+  assert.deepStrictEqual(
+    [apres.priceUnit, apres.name, apres.unit, apres.reference, apres.type, apres.statut, apres.commentaire, apres.seuilAlerte, apres.quantites],
+    [130, avant.name, avant.unit, avant.reference, avant.type, 'indisponible', 'note test', 4, avant.quantites]
+  );
+  // Une seule quantité envoyée à vide : seul ce pack est retiré
+  const q = await ctx.appel(admin, 'PUT', `/api/admin/products/${riz._id}`, { quantites: { etudiant: null } });
+  assert.strictEqual(q.statut, 200, JSON.stringify(q));
+  const fin = await Product.findById(riz._id).lean();
+  assert.deepStrictEqual([fin.quantites.etudiant, fin.quantites.essentiel, fin.priceUnit], [null, avant.quantites.essentiel, 130]);
+});
