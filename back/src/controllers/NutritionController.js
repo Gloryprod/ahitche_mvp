@@ -9,6 +9,7 @@ const ReperesNutrition = require('../models/reperesNutrition');
 const { ProfilNutrition, SuiviNutrition, MenuType, TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, MENTION_SANTE } = require('../models/nutrition');
 const { CODES_FAMILLES } = require('../config/nutrition');
 const { calculerReperes } = require('../services/reperesLivraisonsService');
+const { facteurUnite } = require('../services/referentielService');
 const { journaliser } = require('../services/journalService');
 const { listerPacks } = require('../services/packService');
 const { echapperRegex } = require('../utils/texte');
@@ -64,10 +65,10 @@ async function livraisonsDesClients(userIds, du, au) {
   ]);
   const ids = [...new Set(lignes.map(l => String(l.productId)))];
   const [produits, fiches] = await Promise.all([
-    Product.find({ _id: { $in: ids } }).select('unit').lean(),
+    Product.find({ _id: { $in: ids } }).select('unit historiqueUnites').lean(),
     FicheNutrition.find({ produitId: { $in: ids } }).lean()
   ]);
-  const unites = new Map(produits.map(p => [String(p._id), p.unit]));
+  const produitsParId = new Map(produits.map(p => [String(p._id), p]));
   const cycles = new Map(formules.map(f => [f.slug, f.cycleJours]));
   const parCommande = new Map(commandes.map(c => [String(c._id), {
     userId: String(c.userId),
@@ -77,9 +78,13 @@ async function livraisonsDesClients(userIds, du, au) {
   }]));
   for (const l of lignes) {
     const id = String(l.productId);
-    // Unité du produit changée depuis la commande (référentiel) : sa fiche ne s'applique plus, ligne non comptée
-    const cle = unites.has(id) && unites.get(id) !== l.unit ? `${id}:${l.unit}` : id;
-    parCommande.get(String(l.orderId)).lignes.push({ produitId: cle, nom: l.name, quantite: l.quantity });
+    // Unité du produit changée depuis la commande (référentiel) : quantité convertie en suivant l'historique des unités
+    // du produit ; sans chemin, la fiche ne s'applique pas et la ligne n'est pas comptée
+    const p = produitsParId.get(id);
+    const facteur = p ? facteurUnite(p.historiqueUnites, l.unit, p.unit) : 1;
+    parCommande.get(String(l.orderId)).lignes.push(facteur === null
+      ? { produitId: `${id}:${l.unit}`, nom: l.name, quantite: l.quantity }
+      : { produitId: id, nom: l.name, quantite: l.quantity * facteur });
   }
   return { commandes: [...parCommande.values()], fiches: new Map(fiches.map(f => [String(f.produitId), f])) };
 }

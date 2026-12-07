@@ -30,8 +30,10 @@ before(async () => {
   ctx = await demarrer();
   admin = await ctx.connexion('admin');
   coord = await ctx.connexion('coordinateur');
+  // Un pack créé déjà ouvert exige un prix et des produits : il part des quantités de l'Essentiel (un produit fictif)
+  await col('products').insertOne({ reference: 'P01', name: 'Riz test', type: 'base fixe', unit: 'kg', priceUnit: 100, quantites: { essentiel: 1 }, deletedAt: null });
   for (const [type, nom] of [['etudiant', 'AHI Étudiant test'], ['masque', 'AHI Masqué test'], ['inactif', 'AHI Inactif test']]) {
-    const r = await ctx.appel(admin, 'POST', '/api/admin/formulas', { type, nom, cible: 'test', prix: 5100, cycleJours: 30, bientotDisponible: false });
+    const r = await ctx.appel(admin, 'POST', '/api/admin/formulas', { type, nom, cible: 'test', prix: 5100, cycleJours: 30, bientotDisponible: false, depuis: 'essentiel' });
     assert.strictEqual(r.statut, 201, JSON.stringify(r));
   }
   await col('formules').updateOne({ slug: 'ahi-inactif' }, { $set: { statut: 'inactif' } });

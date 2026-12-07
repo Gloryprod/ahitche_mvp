@@ -129,7 +129,7 @@ test('enregistrement : simulation sans écriture, puis application par le compta
   assert.strictEqual(sim.statut, 200, JSON.stringify(sim));
   assert.strictEqual(sim.json.message, 'Prêt : 2 modifications.');
   assert.deepStrictEqual(sim.json.resume, { lignes: 3, creations: 0, modifications: 2, inchanges: 1, erreurs: 0 });
-  assert.deepStrictEqual(sim.json.lignes[0].changements, ['prix 100 → 120', 'quantités Ess 2 · Équ 3 · Conf — · Rés — · Fra — → Ess 2.5 · Équ 3 · Conf — · Rés — · Fra —']);
+  assert.deepStrictEqual(sim.json.lignes[0].changements, ['prix 100 → 120', 'quantités Ess 2 · Équ 3 · Conf — · Rés — · Fra — → Ess 2,5 · Équ 3 · Conf — · Rés — · Fra —']);
   assert.strictEqual(await etat(), avant);
 
   const journalAvant = await col('auditlogs').countDocuments();
@@ -204,7 +204,8 @@ test('synthèse coût et marge : règle de la composition, coût incomplet, para
     { type: 'base fixe', prix: 100, quantites: { a: 2, b: 0 } },
     { type: 'base fixe', prix: 10, quantites: { a: 0.5 } },
     { type: 'base fixe', prix: null, quantites: { b: 1 } },
-    { type: 'extra', prix: 500, quantites: { a: 1 } }, // Extra : hors pack
+    { type: 'extra', prix: 500, quantites: { b: 0 } }, // Variable sans quantité : hors pack (avec une quantité : voir unitesPacks.test.js)
+    { type: 'matière première', prix: 500, quantites: { a: 1 } }, // Jamais dans un pack
     { type: 'base fixe', prix: 1000, quantites: { a: 1 }, deletedAt: new Date() }, // Supprimé
   ];
   const packs = [{ type: 'a', nom: 'A', prixVente: 400 }, { type: 'b', nom: 'B', prixVente: 300 }, { type: 'c', nom: 'C', prixVente: null }];

@@ -9,6 +9,12 @@ export interface Pack {
   ordre: number | null
 }
 
+// « Créer un pack » à partir des quantités d'un autre pack : nombre de produits copiés et nom du pack de départ
+export interface CopieQuantites {
+  nombre: number
+  depuis: string
+}
+
 // Même règle que le serveur (back/src/services/packService.js) : minuscules et chiffres, 2 à 20 caractères
 export const TYPE_PACK = /^[a-z][a-z0-9]{1,19}$/
 

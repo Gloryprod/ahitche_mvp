@@ -1,4 +1,5 @@
 const Product = require('../models/product');
+const { TYPES_VENDUS } = require('../models/product');
 const Formule = require('../models/formules');
 
 // Calcul de la composition d'un pack à partir du catalogue (référentiel packs v4).
@@ -7,7 +8,8 @@ const Formule = require('../models/formules');
 //
 // Règle (décision D-14) : la quantité de chaque produit dans chaque pack est une donnée du catalogue
 // (Product.quantites) et fait foi ; une quantité vide signifie que le produit est absent du pack.
-// Seuls les produits « base fixe » entrent automatiquement dans un pack ; les extras s'ajoutent à la demande.
+// Les produits vendus (fixes P et variables V) qui ont une quantité > 0 pour ce pack en font partie ; un produit
+// variable sans quantité reste un extra, ajouté à la demande. MP et EMB n'entrent jamais dans un pack.
 
 // Types des packs : collection Formules (services/packService.js) ; un pack inconnu ou inactif n'a pas de composition
 // 'ahi-equilibre' -> 'equilibre'
@@ -21,7 +23,7 @@ async function calculerCompositionPack(type) {
   const formuleData = await Formule.findOne({ slug: `ahi-${type}`, statut: 'actif' });
   if (!formuleData) return null;
 
-  const products = await Product.find({ deletedAt: null, type: 'base fixe' })
+  const products = await Product.find({ deletedAt: null, type: { $in: TYPES_VENDUS } })
     .populate('category', 'name')
     .populate('compositionRule', 'name')
     .sort({ reference: 1, name: 1 });
@@ -36,6 +38,7 @@ async function calculerCompositionPack(type) {
       productId: product._id,
       reference: product.reference,
       name: product.name,
+      type: product.type, // « extra » : produit variable du pack
       category: product.category?.name || 'Non classé',
       regle: product.compositionRule?.name || '',
       unit: product.unit,
@@ -59,7 +62,7 @@ async function calculerCompositionPack(type) {
 
 /**
  * Synthèse coût et marge par pack (écran Référentiel et son export), même règle que calculerCompositionPack : produits
- * « base fixe » actifs, quantité positive, quantité × prix ; un prix manquant rend le coût incomplet. Méthode du
+ * vendus (P et V) actifs, quantité positive, quantité × prix ; un prix manquant rend le coût incomplet. Méthode du
  * référentiel : coût réel = matières × coefficient ; prix calculé = coût réel ÷ (1 − marge cible) ; marge réelle =
  * 1 − coût réel ÷ prix de vente. Arrondi au franc à la fin seulement (comme le simulateur). Coût incomplet, pack sans
  * produit ou coefficient inconnu : coût réel, prix calculé et marge réelle vides (aucune valeur inventée).
@@ -70,7 +73,7 @@ async function calculerCompositionPack(type) {
  */
 function syntheseCouts(produits, packs, { coefficient, margeCiblePct }) {
   return packs.map(({ type, nom, prixVente }) => {
-    const lignes = produits.filter(p => p.type === 'base fixe' && !p.deletedAt && p.quantites?.[type] > 0);
+    const lignes = produits.filter(p => TYPES_VENDUS.includes(p.type) && !p.deletedAt && p.quantites?.[type] > 0);
     const connues = lignes.filter(p => p.prix !== null && p.prix !== undefined);
     const matieres = connues.reduce((s, p) => s + p.quantites[type] * p.prix, 0);
     const complet = lignes.length > 0 && connues.length === lignes.length;
@@ -87,4 +90,7 @@ function syntheseCouts(produits, packs, { coefficient, margeCiblePct }) {
   });
 }
 
-module.exports = { typeDepuisSlug, calculerCompositionPack, syntheseCouts };
+// Nombre de produits d'un pack, même règle que calculerCompositionPack (ouverture d'un pack, route « preparation »)
+const nbProduitsDuPack = (type) => Product.countDocuments({ deletedAt: null, type: { $in: TYPES_VENDUS }, [`quantites.${type}`]: { $gt: 0 } });
+
+module.exports = { typeDepuisSlug, calculerCompositionPack, syntheseCouts, nbProduitsDuPack };

@@ -15,7 +15,8 @@ const { changerPrixFormule } = require('./FormulaController');
 // Écran Référentiel (section « referentiel » : lecture admin, comptable, coordinateur ; écriture admin, comptable) :
 // prix unitaires et quantités par pack des produits vendus, synthèse coût et marge par pack, historique, export.
 // L'enregistrement passe par l'import du référentiel en mode écran (services/referentielService.js) : aperçu ligne
-// par ligne, tout ou rien, journal ; seuls le prix et les quantités changent. Le prix de vente d'un pack : admin seul.
+// par ligne, tout ou rien, journal ; seuls le prix, l'unité (avec conversion du stock, des quantités non envoyées et de
+// la fiche nutritionnelle) et les quantités changent. Le prix de vente d'un pack : admin seul.
 
 const MAX_LIGNES = 200;
 const ENTITES_HISTORIQUE = ['Produit', 'Prix formule', 'Formule'];
@@ -54,27 +55,35 @@ async function obtenirReferentiel(req, res) {
 }
 
 // Corps de l'enregistrement -> tableau du référentiel (texte « ; ») lu par importerReferentiel ; rien n'est passé tel
-// quel à Mongo. Prix absent ou vide : prix actuel gardé ; quantité absente : « = » (gardée) ; null : « — » (hors pack).
+// quel à Mongo. Prix absent ou vide : prix actuel gardé ; quantité absente : « = » (gardée, ou convertie si l'unité
+// change), pour un produit fixe comme pour un variable ; null : « — » (hors pack). Unité absente ou null : unité
+// actuelle gardée ; conversion : nouvelles unités dans une ancienne (règles du service : exigée si l'unité change
+// vraiment, avec le prix de la nouvelle unité).
 function lireCorps(corps, types) {
   const { lignes, appliquer } = corps ?? {};
   if (!Array.isArray(lignes) || !lignes.length || lignes.length > MAX_LIGNES) return { erreur: `Envoyez de 1 à ${MAX_LIGNES} lignes.` };
   if (typeof appliquer !== 'boolean') return { erreur: '« appliquer » doit valoir true ou false.' };
-  const tableau = [['reference', 'produit', 'prix_unitaire_fcfa', ...types.map(t => `quantite_${t}`)]];
+  const tableau = [['reference', 'produit', 'prix_unitaire_fcfa', 'unite', 'conversion', ...types.map(t => `quantite_${t}`)]];
   for (const [i, l] of lignes.entries()) {
     const n = `Ligne ${i + 1}`;
     if (!objetSimple(l)) return { erreur: `${n} : objet attendu.` };
     if (typeof l.reference !== 'string' || !l.reference.trim() || l.reference.length > 20) return { erreur: `${n} : référence attendue (20 caractères au plus).` };
     if (typeof l.produit !== 'string' || !l.produit.trim() || l.produit.length > 120) return { erreur: `${n} : nom du produit attendu (120 caractères au plus).` };
     if (l.prix !== undefined && !nombreOuVide(l.prix)) return { erreur: `${n} : prix invalide (nombre positif ou vide).` };
+    // Espaces, tabulations et caractères de contrôle ramenés à une espace
+    const unite = typeof l.unite === 'string' ? l.unite.replace(/[\p{Cc}\s]+/gu, ' ').trim() : l.unite;
+    if (unite !== undefined && unite !== null && (typeof unite !== 'string' || !unite || unite.length > 40)) return { erreur: `${n} : unité invalide (1 à 40 caractères).` };
+    const conversion = l.conversion ?? null;
+    if (conversion !== null && !(typeof conversion === 'number' && Number.isFinite(conversion) && conversion > 0 && conversion <= 1000)) {
+      return { erreur: `${n} : conversion invalide (nombre de nouvelles unités dans une ancienne, plus de 0 et 1 000 au plus).` };
+    }
     if (l.quantites !== undefined && !objetSimple(l.quantites)) return { erreur: `${n} : quantités invalides.` };
     const quantites = l.quantites ?? {};
     const inconnu = Object.keys(quantites).find(k => !types.includes(k));
     if (inconnu !== undefined) return { erreur: `${n} : pack inconnu « ${inconnu.slice(0, 20)} ».` };
     if (!Object.values(quantites).every(nombreOuVide)) return { erreur: `${n} : quantité invalide (nombre positif ou vide).` };
-    // Un produit variable n'a aucune quantité : « = » y serait refusé par l'import, la cellule reste vide
-    const extra = l.reference.trim().startsWith('V');
-    tableau.push([l.reference, l.produit, l.prix ?? '', ...types.map(t => (
-      !Object.hasOwn(quantites, t) ? (extra ? '' : '=') : quantites[t] === null ? '—' : quantites[t]
+    tableau.push([l.reference, l.produit, l.prix ?? '', unite ?? '', conversion ?? '', ...types.map(t => (
+      !Object.hasOwn(quantites, t) ? '=' : quantites[t] === null ? '—' : quantites[t]
     ))]);
   }
   return { texte: ecrireCsv(tableau) };
@@ -88,7 +97,10 @@ async function enregistrerReferentiel(req, res) {
     if (lu.erreur) return res.status(400).json({ message: lu.erreur });
     session = await mongoose.startSession();
     const { statut, corps } = await importerReferentiel(req, lu.texte, req.body.appliquer, session, { ecran: true });
-    return res.status(statut).json(corps);
+    // Une conversion d'unité cite le prix VIP : masqué pour les rôles hors section « vip » (comptable)
+    if (!corps.lignes || ACCES.vip.lecture.includes(req.user.role)) return res.status(statut).json(corps);
+    const lignes = corps.lignes.map(l => ({ ...l, changements: l.changements.map(texte => masquerPrixVip({ resume: texte }).resume) }));
+    return res.status(statut).json({ ...corps, lignes });
   } catch (error) {
     await annulerTransaction(session);
     // Sans le message de l'erreur, qui peut citer une valeur saisie (prix)

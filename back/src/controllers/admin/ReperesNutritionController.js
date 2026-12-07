@@ -567,7 +567,7 @@ async function simuler(req, res) {
 
     const [formules, base, ajoutes, doc] = await Promise.all([
       Formule.find({ slug: { $in: packsLus.map(p => `ahi-${p.type}`) } }).select('slug cycleJours').lean(),
-      packsLus.length ? Product.find({ deletedAt: null, type: 'base fixe' }).select('name quantites').lean() : [],
+      packsLus.length ? Product.find({ deletedAt: null, type: { $in: TYPES_VENDUS } }).select('name quantites').lean() : [],
       Product.find({ _id: { $in: produitsLus.map(p => p.produitId) }, deletedAt: null, type: { $in: TYPES_VENDUS } }).select('name').lean(),
       ReperesNutrition.findOne({ cle: 'general' }).select('brouillon publie').lean(),
     ]);
@@ -578,7 +578,7 @@ async function simuler(req, res) {
     const valeurs = version === 'publie' ? doc?.publie : (doc?.brouillon ?? lireValeurs({}));
     if (!valeurs) refuser("Aucun repère publié : simulez avec le brouillon.");
 
-    // Une ligne par produit : quantités du catalogue par pack (base fixe) × nombre, plus les produits ajoutés
+    // Une ligne par produit : quantités du catalogue par pack (produits vendus P et V) × nombre, plus les produits ajoutés
     const lignes = new Map();
     const ajouter = (p, quantite) => {
       const ligne = lignes.get(String(p._id)) ?? { produitId: String(p._id), nom: p.name, quantite: 0 };

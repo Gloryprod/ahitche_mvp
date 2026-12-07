@@ -2,10 +2,12 @@ const mongoose = require('mongoose');
 
 // Catalogue (référentiel packs v4), quatre familles :
 //  - P   (« base fixe »)        : produits fixes P01 à P17, base des packs ;
-//  - V   (« extra »)            : produits variables, vendus à la demande (compléments de la semaine) ;
+//  - V   (« extra »)            : produits variables, vendus à la demande (compléments de la semaine) ; un produit V entre
+//                                 dans un pack dès qu'il a une quantité pour ce pack ;
 //  - MP  (« matière première ») : matières premières stockées puis transformées (ex. maïs → farine), jamais vendues ;
 //  - EMB (« fourniture »)       : fournitures et emballages, stockés mais non vendus, hors packs, invisibles sur le site.
-// Seuls P et V se vendent (TYPES_VENDUS) : MP et EMB n'ont ni quantité par pack ni affichage « cette semaine ».
+// Seuls P et V se vendent (TYPES_VENDUS) et entrent dans les packs : MP et EMB n'ont ni quantité par pack ni affichage
+// « cette semaine ».
 // Les quantités par pack font foi (décision D-14) ; la règle de composition n'est plus qu'un libellé, qui sert à
 // proposer les quantités d'un nouveau produit.
 // Une valeur absente reste vide (null) et s'affiche « à renseigner » : aucune valeur n'est inventée.
@@ -35,6 +37,12 @@ const ProductSchema = new mongoose.Schema({
   },
   baseQuantity: { type: Number, default: null }, // Ancien champ (quantité Essentiel) : remplacé par quantites.essentiel
   unit: { type: String, required: true, trim: true }, // ex: "kg", "boîte", "unités"
+  // Changements d'unité avec conversion (référentiel) : facteur = nouvelles unités dans une ancienne. Sert à compter une
+  // commande livrée dans une ancienne unité (repères alimentaires, NutritionController.livraisonsDesClients).
+  historiqueUnites: {
+    type: [{ _id: false, ancienne: String, nouvelle: String, facteur: Number, date: Date }],
+    default: []
+  },
   priceUnit: { type: Number, min: 0, default: null }, // P.U. FCFA du référentiel ; vide = à renseigner
   // Prix des achats libres VIP (FCFA), fixé par l'admin ; vide = produit non proposé aux comptes VIP.
   // Lu seulement par les rôles de la section « vip » (admin, coordinateur) et par les comptes VIP.

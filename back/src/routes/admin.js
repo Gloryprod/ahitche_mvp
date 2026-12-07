@@ -187,6 +187,7 @@ router.patch('/bonus/:id/statut', bonusC.changerStatut); // { statut, motif? }
 router.get('/packs', formulaC.listerPacksEquipe);
 router.post('/formulas', formulaC.creerPack);
 router.get('/formulas/:packType', formulaC.getPackDetails);
+router.get('/formulas/:packType/preparation', formulaC.getPackPreparation); // prix, produits et carte : prêt à ouvrir ?
 router.patch('/formulas/:packType/price', formulaC.updateFormulaPrice);
 router.patch('/formulas/:packType/cycle', formulaC.updateFormulaCycle); // cycle de relance, réglé par l'admin
 router.patch('/formulas/:packType/disponibilite', formulaC.updateFormulaDisponibilite); // ouvrir à la commande (admin)

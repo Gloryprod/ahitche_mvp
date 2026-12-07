@@ -1,15 +1,25 @@
 <script setup lang="ts">
 // « Créer un pack » (admin seulement, contrôlé aussi par le serveur) : POST /api/admin/formulas. Le pack créé est
-// aussitôt reconnu partout (quantités du catalogue, import du référentiel, simulateurs, prévision d'achats).
+// aussitôt reconnu partout (quantités du catalogue, import du référentiel, simulateurs, prévision d'achats). Il part
+// des quantités d'un pack existant (AHI Essentiel par défaut, copiées par le serveur) ou vide, à ajuster dans le Référentiel.
 import { ref, computed, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { X, Plus, Loader2 } from 'lucide-vue-next'
 import api from '@/stores/api'
 import { messageErreur } from '@/services/erreurs'
-import { TYPE_PACK, identifiantDepuisNom, type Pack } from '@/services/packs'
+import { usePacks } from '@/composables/usePacks'
+import { TYPE_PACK, identifiantDepuisNom, type CopieQuantites, type Pack } from '@/services/packs'
 
-const emit = defineEmits<{ fermer: []; cree: [pack: Pack, message: string] }>()
+const emit = defineEmits<{ fermer: []; cree: [pack: Pack, message: string, copie: CopieQuantites | null] }>()
 const queryClient = useQueryClient()
+const { packs } = usePacks()
+
+// Pack de départ : '' = aucun (pack vide) ; AHI Essentiel tant que l'admin n'a rien choisi
+const choixDepuis = ref<string | null>(null)
+const depuis = computed({
+  get: () => choixDepuis.value ?? (packs.value.some(p => p.type === 'essentiel') ? 'essentiel' : ''),
+  set: (type: string) => { choixDepuis.value = type },
+})
 
 const nom = ref('')
 const identifiant = ref('')
@@ -28,23 +38,28 @@ watch(nom, (n) => {
 const identifiantValide = computed(() => TYPE_PACK.test(identifiant.value))
 const cycleValide = computed(() => Number.isInteger(cycleJours.value) && (cycleJours.value as number) >= 1 && (cycleJours.value as number) <= 365)
 const prixValide = computed(() => prix.value === '' || (Number.isFinite(prix.value) && prix.value >= 0))
-const valide = computed(() => nom.value.trim().length >= 2 && identifiantValide.value && cible.value.trim() !== '' && prixValide.value && cycleValide.value)
+// Ouvert dès la création : prix et produits exigés, comme « Ouvrir à la commande » (le serveur refuse sinon, 409)
+const ouvertIncomplet = computed(() => !bientotDisponible.value && (prix.value === '' || !depuis.value))
+const valide = computed(() => nom.value.trim().length >= 2 && identifiantValide.value && cible.value.trim() !== '' && prixValide.value && cycleValide.value && !ouvertIncomplet.value)
 
 async function creer() {
   if (!valide.value) return
   enCours.value = true
   erreur.value = ''
   try {
-    const { data } = await api.post<{ message: string; pack: Pack }>('/api/admin/formulas', {
+    const { data } = await api.post<{ message: string; pack: Pack; copies?: number }>('/api/admin/formulas', {
       type: identifiant.value,
       nom: nom.value.trim(),
       cible: cible.value.trim(),
       prix: prix.value === '' ? null : prix.value,
       cycleJours: cycleJours.value,
       bientotDisponible: bientotDisponible.value,
+      depuis: depuis.value || null,
     })
     await queryClient.invalidateQueries({ queryKey: ['packs'] })
-    emit('cree', data.pack, data.message)
+    queryClient.invalidateQueries({ queryKey: ['referentiel'] }) // Nouvelle colonne et quantités copiées
+    const source = packs.value.find(p => p.type === depuis.value)
+    emit('cree', data.pack, data.message, source ? { nombre: data.copies ?? 0, depuis: source.nom } : null)
   } catch (err) {
     // 400 (champ refusé), 403 ou 409 (pack existant) : message du serveur
     erreur.value = messageErreur(err, 'Création du pack impossible. Réessayez dans un instant.')
@@ -88,6 +103,17 @@ const champ = 'mt-1 w-full px-3 py-2 bg-creme border border-creme2 rounded-lg te
       <label :class="[etiquette, 'sm:col-span-2']">Cible
         <input id="pack-cible" v-model="cible" type="text" required maxlength="80" placeholder="1 étudiant · par mois" autocomplete="off" :class="champ" />
       </label>
+      <div class="sm:col-span-2">
+        <label for="pack-depuis" :class="etiquette">Partir des quantités de</label>
+        <select id="pack-depuis" v-model="depuis" aria-describedby="pack-depuis-aide" :class="champ">
+          <option v-for="p in packs" :key="p.type" :value="p.type">{{ p.nom }}</option>
+          <option value="">Aucun (pack vide)</option>
+        </select>
+        <p id="pack-depuis-aide" class="mt-1 text-[11px] text-gris">
+          {{ depuis ? 'Chaque produit de ce pack reçoit la même quantité dans le nouveau pack.' : 'Aucun produit au départ.' }}
+          Ajoutez, retirez ou ajustez ensuite les produits dans le Référentiel, produits variables compris.
+        </p>
+      </div>
       <label :class="etiquette">Prix (FCFA)
         <input id="pack-prix" v-model.number="prix" type="number" min="0" step="1" inputmode="numeric" placeholder="à définir" :class="[champ, 'font-mono']" />
       </label>
@@ -103,6 +129,9 @@ const champ = 'mt-1 w-full px-3 py-2 bg-creme border border-creme2 rounded-lg te
         <input id="pack-bientot" v-model="bientotDisponible" type="checkbox" class="mt-0.5 w-4 h-4 accent-foret" />
         <span><strong>Bientôt disponible</strong> <span class="text-gris">: visible, mais pas commandable tant que la case est cochée.</span></span>
       </label>
+      <p v-if="ouvertIncomplet" role="status" class="sm:col-span-2 -mt-1 text-[11px] font-semibold text-red-700">
+        Pour l'ouvrir dès la création, indiquez un prix et un pack de départ ; sinon, gardez la case cochée.
+      </p>
 
       <p v-if="erreur" role="alert" class="sm:col-span-2 p-3 rounded-xl border bg-red-50 text-red-700 border-red-200 text-xs font-semibold">{{ erreur }}</p>
 

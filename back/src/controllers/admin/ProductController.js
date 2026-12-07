@@ -6,7 +6,7 @@ const { echapperRegex, lireNombre } = require('../../utils/texte');
 const { journaliser } = require('../../services/journalService');
 const { ACCES } = require('../../config/roles');
 const { typesPacks } = require('../../services/packService');
-const { importerReferentiel, MAX_OCTETS: MAX_OCTETS_REFERENTIEL } = require('../../services/referentielService');
+const { importerReferentiel, MAX_OCTETS: MAX_OCTETS_REFERENTIEL, memeUnite, aUnHistorique, UNITE_BLOQUEE } = require('../../services/referentielService');
 const { annulerTransaction } = require('../../services/transactionService');
 
 // Champs suivis au journal : prix, prix VIP, quantités par pack, statut, seuil d'alerte, type
@@ -144,8 +144,12 @@ async function updateProduct(req, res) {
     const avant = await Product.findOne({ _id: req.params.id, deletedAt: null }).lean();
     if (!avant) return res.status(404).json({ message: "Produit introuvable." });
     const packs = await typesPacks();
-    const { produit, erreur } = lireProduit(req.body || {}, avant.type, packs);
+    // Champ absent de la requête = valeur gardée (un envoi partiel n'efface rien) ; null ou vide efface le champ
+    const corps = { ...avant, ...req.body, quantites: { ...avant.quantites, ...req.body?.quantites } };
+    const { produit, erreur } = lireProduit(corps, avant.type, packs);
     if (erreur) return res.status(400).json({ message: erreur });
+    // Unité vraiment changée (pas une simple écriture) sur un produit qui a un historique : stock et quantités resteraient dans l'ancienne
+    if (!memeUnite(avant.unit, produit.unit) && await aUnHistorique(avant)) return res.status(409).json({ message: UNITE_BLOQUEE });
     if (produit.reference && await Product.exists({ reference: produit.reference, deletedAt: null, _id: { $ne: req.params.id } })) {
       return res.status(400).json({ message: `La référence ${produit.reference} existe déjà.` });
     }

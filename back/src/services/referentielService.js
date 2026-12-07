@@ -7,22 +7,29 @@
 //  - Le produit est reconnu par son nom, sinon par sa référence (nom identique exigé) ; il est créé s'il n'existe pas
 //    (unité exigée, catégorie du même nom). Reconnaître par le nom permet d'échanger deux références (ex. P09 et V19) :
 //    chaque produit garde ses lots et son historique.
-//  - Type déduit de la référence : P.. = base fixe (« Fixe »), V.. = extra (« Variable »), sans quantité par pack.
+//  - Type déduit de la référence : P.. = base fixe (« Fixe »), V.. = extra (« Variable ») ; les deux ont des quantités
+//    par pack (un produit variable entre dans un pack dès qu'il y a une quantité).
 //  - Quantité vide ou « — » : absent du pack ; « = » : quantité actuelle gardée. Prix vide : prix actuel gardé.
 //  - Unité changée seulement avec « conversion » (nouvelles unités dans une ancienne, ex. 5 pour kg -> sachet de
 //    200 g) et un prix : lots, mouvements, manques et lignes de bons convertis (quantités × N, prix ÷ N), seuil
-//    d'alerte et prix VIP aussi ; jamais deux fois (unité déjà la bonne : rien à convertir).
+//    d'alerte et prix VIP aussi, poids d'une unité de la fiche nutritionnelle ÷ N, changement inscrit dans
+//    Product.historiqueUnites ; jamais deux fois (unité déjà la bonne : rien à convertir). Unités comparées une fois
+//    normalisées (memeUnite) : « Kg » et « kg » sont la même unité, simple changement d'écriture.
 // Tout ou rien, dans une transaction : une ligne en erreur et rien n'est enregistré ; simulation : transaction
 // annulée. Chaque produit modifié ou créé est journalisé, plus une ligne de résumé.
 // Mode « écran » (écran Référentiel de l'admin, controllers/admin/ReferentielController.js) : produits existants
-// seulement, référence et type inchangés ; un produit introuvable est une erreur de sa ligne, jamais créé.
+// seulement, référence et type inchangés ; un produit introuvable est une erreur de sa ligne, jamais créé. Unité
+// changée avec conversion : les quantités par pack non envoyées (« = ») suivent la nouvelle unité (× N).
 const Product = require('../models/product');
 const Category = require('../models/category');
 const PurchaseOrder = require('../models/purchaseOrder');
 const { LotStockFifo, MouvementStock, ManqueStock } = require('../models/stock');
+const FicheNutrition = require('../models/ficheNutrition');
+const OrderProductSnapshot = require('../models/orderProductSnapshot');
 const { lireTableau } = require('./entreeStockService');
 const { normaliser, lireNombre } = require('../utils/texte');
 const { journaliser } = require('./journalService');
+const { nombreCsv: nb } = require('../utils/csv'); // Nombres de l'aperçu et du journal avec la virgule (« 1,5 »)
 const { typesPacks } = require('./packService');
 const { annulerTransaction } = require('./transactionService');
 
@@ -34,8 +41,40 @@ const ABREGES = { essentiel: 'Ess', equilibre: 'Équ', confort: 'Conf', reserve:
 const abrege = (p) => ABREGES[p] ?? p.charAt(0).toUpperCase() + p.slice(1, 4);
 const vide = (v) => v === '' || v === '—' || v === '-';
 const arrondi = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
-const quantitesTexte = (q, packs) => packs.map(p => `${abrege(p)} ${q[p] ?? '—'}`).join(' · ');
+const quantitesTexte = (q, packs) => packs.map(p => `${abrege(p)} ${nb(q[p]) || '—'}`).join(' · ');
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+const memeUnite = (a, b) => normaliser(a) === normaliser(b);
+
+/**
+ * Facteur qui passe une quantité de l'unité `depuis` à l'unité `vers` d'après l'historique des unités du produit
+ * (produit des facteurs, à partir du dernier changement qui part de `depuis`) ; 1 si c'est la même unité, null sans chemin.
+ * @param {{ ancienne, nouvelle, facteur }[]} historique - Product.historiqueUnites, du plus ancien au plus récent
+ */
+function facteurUnite(historique, depuis, vers) {
+  if (memeUnite(depuis, vers)) return 1;
+  const liste = historique ?? [];
+  const debut = liste.findLastIndex(h => memeUnite(h.ancienne, depuis));
+  if (debut < 0) return null;
+  let unite = depuis, facteur = 1;
+  for (const h of liste.slice(debut)) {
+    if (!memeUnite(h.ancienne, unite)) continue;
+    unite = h.nouvelle;
+    facteur *= h.facteur;
+  }
+  return memeUnite(unite, vers) ? facteur : null;
+}
+
+// Produit déjà dans un pack, en stock (un lot, même vide, un mouvement, un manque), sur un bon de commande ou dans une
+// commande : son unité ne change que par l'écran Référentiel, qui convertit tout (écrans Produits et Compléments : 409)
+const UNITE_BLOQUEE = "Ce produit a déjà du stock ou des commandes : changez son unité depuis l'écran Référentiel, qui convertit le stock et les quantités.";
+async function aUnHistorique(p) {
+  if (Object.values(p.quantites ?? {}).some(q => q > 0)) return true;
+  const trouves = await Promise.all([
+    LotStockFifo.exists({ product: p._id }), MouvementStock.exists({ product: p._id }), ManqueStock.exists({ product: p._id }),
+    PurchaseOrder.exists({ $or: [{ 'lignes.productId': p._id }, { 'items.productId': p._id }] }), OrderProductSnapshot.exists({ productId: p._id })
+  ]);
+  return trouves.some(Boolean);
+}
 
 // Colonnes reconnues pour les packs existants (packService) : quantite_<type> pour chacun ; libellés d'Excel acceptés
 // aussi (« Nom du produit », « Prix unitaire (FCFA) », « Essentiel », « Etudiant »…)
@@ -82,13 +121,9 @@ function lireLignes(texte, packs) {
     }
     l.unite = presente('unite') && v.unite ? v.unite.slice(0, 40) : undefined; // undefined : unité actuelle gardée
     l.prix = presente('prix_unitaire_fcfa') ? nombre(v.prix_unitaire_fcfa, 'Prix') : null; // null : prix actuel gardé
-    // undefined : « = » ou colonne absente, quantité actuelle gardée ; un produit variable n'est dans aucun pack
+    // undefined : « = » ou colonne absente, quantité actuelle gardée (produit fixe ou variable)
     l.quantites = Object.fromEntries(packs.map(p => {
       const c = `quantite_${p}`;
-      if (l.type === 'extra') {
-        if (presente(c) && !vide(v[c])) erreur("Un produit variable n'a pas de quantité par pack");
-        return [p, null];
-      }
       return [p, !presente(c) || v[c] === '=' ? undefined : nombre(v[c], `Quantité ${p}`)];
     }));
     l.categorie = (v.categorie ?? '').slice(0, 60);
@@ -159,23 +194,38 @@ async function preparer(lignes, packs, s, ecran) {
     const noter = (texte, champ, valeur) => { l.changements.push(texte); if (champ) maj[champ] = valeur; };
     if (p.reference !== l.reference) noter(`référence ${p.reference ?? 'vide'} → ${l.reference}`, 'reference', l.reference);
     if (p.type !== l.type) noter(`type ${p.type} → ${l.type}`, 'type', l.type);
-    if (l.unite !== undefined && normaliser(p.unit) !== normaliser(l.unite)) {
+    if (l.unite !== undefined && !memeUnite(p.unit, l.unite)) {
       if (!l.conversion) { l.messages.push(`Unité « ${p.unit} » en base, « ${l.unite} » dans le tableau, sans conversion`); continue; }
       l.facteur = l.conversion;
-      noter(`unité ${p.unit} → ${l.unite} (×${l.conversion})`, 'unit', l.unite);
+      noter(`unité ${p.unit} → ${l.unite} (×${nb(l.conversion)})`, 'unit', l.unite);
     } else if (l.unite !== undefined && p.unit !== l.unite) noter(`libellé de l'unité « ${p.unit} » → « ${l.unite} »`, 'unit', l.unite);
-    if (l.prix !== null && p.priceUnit !== l.prix) noter(`prix ${p.priceUnit ?? 'vide'} → ${l.prix}`, 'priceUnit', l.prix);
+    if (l.prix !== null && p.priceUnit !== l.prix) noter(`prix ${nb(p.priceUnit) || 'vide'} → ${nb(l.prix)}`, 'priceUnit', l.prix);
     const avant = Object.fromEntries(packs.map(k => [k, p.quantites?.[k] ?? null]));
-    const quantites = Object.fromEntries(packs.map(k => [k, l.quantites[k] === undefined ? avant[k] : l.quantites[k]]));
+    // Mode écran, unité convertie : une quantité non envoyée suit la nouvelle unité ; sinon elle est gardée telle quelle
+    const gardee = (k) => (ecran && l.facteur && avant[k] !== null ? arrondi(avant[k] * l.facteur, 3) : avant[k]);
+    const quantites = Object.fromEntries(packs.map(k => [k, l.quantites[k] === undefined ? gardee(k) : l.quantites[k]]));
     if (packs.some(k => avant[k] !== quantites[k])) noter(`quantités ${quantitesTexte(avant, packs)} → ${quantitesTexte(quantites, packs)}`, 'quantites', quantites);
     if (l.type === 'base fixe' && p.cetteSemaine) noter('retiré de « Disponible cette semaine »', 'cetteSemaine', false);
     if (l.facteur) {
       const f = l.facteur;
-      if (p.seuilAlerte != null) noter(`seuil d'alerte ${p.seuilAlerte} → ${arrondi(p.seuilAlerte * f, 3)}`, 'seuilAlerte', arrondi(p.seuilAlerte * f, 3));
+      if (p.seuilAlerte != null) noter(`seuil d'alerte ${nb(p.seuilAlerte)} → ${nb(arrondi(p.seuilAlerte * f, 3))}`, 'seuilAlerte', arrondi(p.seuilAlerte * f, 3));
       if (p.prixVip != null) noter(`prix VIP : ${p.prixVip} → ${Math.round(p.prixVip / f)}`, 'prixVip', Math.round(p.prixVip / f));
       if (p.baseQuantity != null) maj.baseQuantity = arrondi(p.baseQuantity * f, 3);
     }
     l.maj = maj;
+  }
+  // Fiche nutritionnelle d'un produit converti : poids d'une unité ÷ N (valeurs pour 100 g et état inchangés)
+  const convertis = lisibles.filter(l => l.facteur && !l.messages.length);
+  const fiches = convertis.length
+    ? await FicheNutrition.find({ produitId: { $in: convertis.map(l => l.p._id) }, poidsUniteG: { $ne: null } }).select('produitId poidsUniteG').session(s).lean()
+    : [];
+  for (const l of convertis) {
+    const f = fiches.find(x => String(x.produitId) === String(l.p._id));
+    if (!f) continue;
+    const poids = arrondi(f.poidsUniteG / l.facteur, 1);
+    if (!(poids > 0 && poids <= 100000)) { l.messages.push(`Fiche nutritionnelle : poids d'une unité de ${nb(f.poidsUniteG)} g, impossible à convertir (×${nb(l.facteur)})`); continue; }
+    l.changements.push(`fiche nutritionnelle : poids d'une unité ${nb(f.poidsUniteG)} → ${nb(poids)} g`);
+    l.fiche = { id: f._id, poidsUniteG: poids };
   }
   for (const l of lignes) {
     if (l.messages.length) { l.statut = 'erreur'; l.changements = []; }
@@ -231,7 +281,9 @@ async function ecrire(lignes, packs, req, s, origine) {
   for (const l of aEcrire) {
     if (l.p) {
       if (l.facteur) l.changements.push(await convertir(l.p._id, l.facteur, s));
-      await Product.updateOne({ _id: l.p._id }, { $set: l.maj }, { session: s, runValidators: true });
+      const historique = l.facteur ? { $push: { historiqueUnites: { ancienne: l.p.unit, nouvelle: l.unite, facteur: l.facteur, date: new Date() } } } : {};
+      await Product.updateOne({ _id: l.p._id }, { $set: l.maj, ...historique }, { session: s, runValidators: true });
+      if (l.fiche) await FicheNutrition.updateOne({ _id: l.fiche.id }, { $set: { poidsUniteG: l.fiche.poidsUniteG } }, { session: s, runValidators: true });
       await journaliser(req, {
         action: 'Modification', entite: 'Produit', entiteId: l.p._id,
         resume: `Produit ${l.reference} · ${l.p.name} (${origine}) : ${l.changements.join(' ; ')}`,
@@ -286,4 +338,4 @@ async function importerReferentiel(req, texte, appliquer, session, { ecran = fal
   return { statut: 201, corps: corps(`Référentiel ${ecran ? 'enregistré' : 'importé'} : ${bilan}.`) };
 }
 
-module.exports = { importerReferentiel, MAX_OCTETS };
+module.exports = { importerReferentiel, MAX_OCTETS, memeUnite, facteurUnite, aUnHistorique, UNITE_BLOQUEE };
