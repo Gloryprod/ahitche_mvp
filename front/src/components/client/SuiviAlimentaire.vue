@@ -138,7 +138,7 @@ const dateFr = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'nu
         <textarea v-model="form.alimentsNonAimes" rows="2" maxlength="500" placeholder="Ex : gombo, poisson fumé…" class="mt-1 w-full px-4 py-2.5 border border-creme2 rounded-xl text-sm font-normal normal-case text-noir resize-none"></textarea>
       </label>
       <p class="text-xs text-gris bg-creme rounded-xl p-3">
-        N'écrivez ici aucune information sur la santé ou la religion (maladie, allergie, traitement, grossesse, interdit religieux…). Ahitché ne recueille pas ces informations, ni ici, ni sur WhatsApp. Pour une question de santé, adressez-vous à un professionnel de santé.
+        Parlez-nous simplement de vos goûts et de vos habitudes à table : nous nous en servons pour vous proposer des repas qui vous plaisent.
       </p>
       <label class="flex items-start gap-2 text-xs cursor-pointer">
         <input v-model="form.consentement" type="checkbox" required class="accent-foret w-4 h-4 mt-0.5 shrink-0" />
