@@ -1,6 +1,15 @@
+const mongoose = require("mongoose")
+const bcrypt = require("bcryptjs")
+const crypto = require("crypto")
 const User = require("../../models/user")
 const Order = require("../../models/order")
 const { STATUTS } = require("../../models/order")
+const { ProfilNutrition, SuiviNutrition } = require("../../models/nutrition")
+const { Avis } = require("../../models/avis")
+const { Bonus } = require("../../models/bonus")
+const { TRANSITIONS } = require("../../services/commandeService")
+const { annulerTransaction } = require("../../services/transactionService")
+const { journaliser } = require("../../services/journalService")
 const { echapperRegex } = require("../../utils/texte")
 const { livreurDuCompte, filtreCommandesLivreur, clientsDuLivreur } = require("../../services/perimetreService")
 const { demandesAChiffrer } = require("../../services/achatLibreService")
@@ -17,7 +26,8 @@ async function index(req, res) {
 
         // 2. Construction dynamique du filtre MongoDB
         // On cible uniquement les clients normaux (role: 'user')
-        const query = { role: 'user' };
+        // Comptes supprimés (gardés sans donnée personnelle pour leurs commandes) : jamais listés
+        const query = { role: 'user', supprimeLe: null };
 
         // Gestionnaire livreur : seulement les clients de ses livraisons
         const livreurId = await livreurDuCompte(req);
@@ -169,4 +179,113 @@ async function getOrders(req, res) {
   }
 }
 
-module.exports = { index, getOrders };  
+// Statuts qui ont encore une suite : le compte n'est supprimé qu'une fois ses commandes livrées ou annulées
+const STATUTS_EN_COURS = Object.keys(TRANSITIONS).filter(s => TRANSITIONS[s].length);
+
+// Client encore présent et ce que sa suppression effacerait ; null si l'identifiant n'est pas celui d'un client.
+// Lectures l'une après l'autre : une transaction n'accepte pas d'opérations en parallèle.
+async function etatSuppression(id, session = null) {
+  if (!mongoose.isValidObjectId(id)) return null;
+  const client = await User.findOne({ _id: id, role: 'user', supprimeLe: null }).select('username vip').session(session).lean();
+  if (!client) return null;
+  const userId = client._id;
+  const commandes = await Order.countDocuments({ userId }).session(session); // Supprimées comprises
+  const enCours = await Order.find({ userId, deletedAt: null, statut: { $in: STATUTS_EN_COURS } })
+    .select('reference').sort({ createdAt: 1 }).session(session).lean();
+  const suivi = !!(await ProfilNutrition.exists({ userId }).session(session) || await SuiviNutrition.exists({ userId }).session(session));
+  const avis = !!(await Avis.exists({ userId }).session(session));
+  const bonus = await Bonus.countDocuments({ userId }).session(session);
+  return {
+    userId,
+    apercu: {
+      nom: client.username, complete: commandes === 0,
+      commandes, commandesEnCours: enCours.map(c => c.reference),
+      suivi, avis, bonus, vip: client.vip?.actif === true
+    }
+  };
+}
+
+// GET /api/admin/users/:id/suppression -> { nom, complete, commandes, commandesEnCours, suivi, avis, bonus, vip }
+async function apercuSuppression(req, res) {
+  try {
+    const etat = await etatSuppression(req.params.id);
+    // Gestionnaire livreur : seulement les clients de ses livraisons
+    const livreurId = etat && await livreurDuCompte(req);
+    const horsPerimetre = livreurId && !(await clientsDuLivreur(livreurId)).some(c => String(c) === String(etat.userId));
+    if (!etat || horsPerimetre) return res.status(404).json({ message: "Client introuvable." });
+    res.set('Cache-Control', 'no-store');
+    return res.status(200).json(etat.apercu);
+  } catch (error) {
+    console.error("Erreur apercuSuppression:", error);
+    return res.status(500).json({ message: "Erreur lors de la préparation de la suppression." });
+  }
+}
+
+// POST /api/admin/users/:id/suppression { motif } (admin) : sans commande, le compte est supprimé ; avec des commandes,
+// il est vidé de ses données personnelles et gardé pour les commandes, le stock et les finances. Dans tous les cas,
+// suivi alimentaire, avis et bonus sont effacés. Une seule transaction : rien n'est écrit en cas de refus ou d'erreur.
+async function supprimerCompte(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Client introuvable." });
+  const motif = typeof req.body?.motif === 'string' ? req.body.motif.trim() : '';
+  if (motif.length < 3 || motif.length > 200) {
+    return res.status(400).json({ message: "Indiquez le motif de la suppression (3 à 200 caractères)." });
+  }
+  const session = await mongoose.startSession();
+  try {
+    // Mot de passe que personne ne connaît, haché avant la transaction pour la garder courte
+    const password = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+    session.startTransaction();
+    const etat = await etatSuppression(req.params.id, session);
+    if (!etat) {
+      await annulerTransaction(session);
+      return res.status(404).json({ message: "Client introuvable." });
+    }
+    const { userId, apercu: { commandes, commandesEnCours } } = etat;
+    if (commandesEnCours.length) {
+      await annulerTransaction(session);
+      return res.status(409).json({ message: `Commande en cours : ${commandesEnCours.join(', ')}. Livrez-la ou annulez-la d'abord.` });
+    }
+
+    for (const Modele of [ProfilNutrition, SuiviNutrition, Avis, Bonus]) await Modele.deleteMany({ userId }, { session });
+    if (commandes === 0) {
+      await User.deleteOne({ _id: userId }, { session });
+    } else {
+      const id = String(userId);
+      // Notes : texte libre du client ; montants, produits, paiement et dates ne changent pas
+      await Order.updateMany({ userId }, { $set: { notes: '' } }, { session, timestamps: false });
+      await User.updateOne({ _id: userId }, {
+        $set: {
+          username: `Client supprimé · ${id.slice(-6)}`,
+          email: `supprime-${id}@ahitche.invalid`,
+          password,
+          telephone: null, quartier: null, adresse: null, formuleHabituelle: null, zone: null, lienLocalisation: '',
+          vip: { actif: false, depuis: null, codeId: null, retireLe: null, retirePar: null },
+          resetPasswordToken: null, resetPasswordExpires: null,
+          actif: false, supprimeLe: new Date()
+        },
+        $inc: { versionSession: 1 } // Sessions ouvertes coupées
+      }, { session });
+    }
+    // Jamais le nom, l'e-mail ni le téléphone dans le journal
+    await journaliser(req, {
+      action: 'Suppression', entite: 'Client', entiteId: userId,
+      resume: commandes === 0
+        ? `Compte client supprimé entièrement (aucune commande). Motif : ${motif}`
+        : `Compte client supprimé (données personnelles effacées, ${commandes} commande(s) gardée(s) sans nom). Motif : ${motif}`
+    }, session);
+    await session.commitTransaction();
+    return res.status(200).json({ message: "Compte supprimé.", complete: commandes === 0, commandesGardees: commandes });
+  } catch (error) {
+    await annulerTransaction(session);
+    // Compte modifié en même temps (conflit d'écriture) ou nom anonyme déjà pris (index unique)
+    if (error.code === 11000 || error.code === 112) {
+      return res.status(409).json({ message: "Le compte vient d'être modifié : réessayez." });
+    }
+    console.error("Erreur supprimerCompte:", error);
+    return res.status(500).json({ message: "Erreur lors de la suppression du compte." });
+  } finally {
+    session.endSession();
+  }
+}
+
+module.exports = { index, getOrders, apercuSuppression, supprimerCompte };  

@@ -33,6 +33,9 @@ const userSchema = new mongoose.Schema({
         retireLe: { type: Date, default: null },
         retirePar: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
     },
+    // Client supprimé depuis l'admin alors qu'il a des commandes : compte gardé sans donnée personnelle (les commandes
+    // le référencent), absent des listes de clients. Voir UserController.supprimerCompte.
+    supprimeLe: { type: Date, default: null },
     resetPasswordToken: {
         type: String,
         default: null

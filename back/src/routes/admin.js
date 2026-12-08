@@ -68,6 +68,9 @@ router.get('/compteurs', acces({ lecture: EQUIPE, ecriture: [] }), compteurC.com
 
 // Users
 router.get('/users', userC.index);
+// Suppression d'un compte client (aperçu : lecture des Clients ; suppression : écriture, admin). Anonymisé s'il a des commandes.
+router.get('/users/:id/suppression', userC.apercuSuppression);
+router.post('/users/:id/suppression', userC.supprimerCompte);
 
 // Commandes
 router.get('/commandes', userC.getOrders)
