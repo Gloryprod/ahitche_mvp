@@ -33,6 +33,10 @@ async function createAdminOrder(req, res) {
     if (!MODES_PAIEMENT_ACCEPTES.includes(modePaiement)) {
       return res.status(400).json({ message: "Mode de paiement invalide (Mobile Money ou Espèces)." });
     }
+    // Un client actif seulement : jamais un compte de l'équipe, désactivé ou supprimé (anciens comptes sans « actif »)
+    if (!await User.exists({ _id: client, role: 'user', actif: { $ne: false }, supprimeLe: null })) {
+      return res.status(404).json({ message: "Client introuvable." });
+    }
 
     const formuleInfo = await Formule.findOne({ slug: formuleSlug, statut: 'actif' });
     if (!formuleInfo) {

@@ -209,3 +209,13 @@ test('G. Listes après suppression : comptes supprimés absents', async () => {
   verif(aucun(ids((await ctx.appel(C.admin, 'GET', '/api/admin/commandes/achat-libre/clients')).json.clients)), 'clients des achats libres');
   verif(aucun(ids((await ctx.appel(C.admin, 'GET', '/api/admin/nutrition/clients')).json, 'userId')), 'nutrition');
 });
+
+test('H. Commande saisie par l’équipe : refusée pour un compte supprimé ou de l’équipe', async () => {
+  const corps = (client) => ({ client, formuleSlug: 'ahi-essentiel', modePaiement: 'Espèces', productsSnapshot: [{ productId: INCONNU, quantity: 1, isExtra: false }] });
+  const avant = await Order.countDocuments();
+  for (const [id, libelle] of [[clientA._id, 'compte anonymisé'], [clientC._id, 'compte supprimé'], [ctx.comptes.admin._id, 'compte de l’équipe']]) {
+    const r = await ctx.appel(C.admin, 'POST', '/api/admin/orders', corps(String(id)));
+    verif(r.statut === 404 && r.json.message === 'Client introuvable.', libelle, r);
+  }
+  verif(await Order.countDocuments() === avant, 'aucune commande créée');
+});
