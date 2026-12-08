@@ -46,7 +46,7 @@ async function sendWelcomeEmail(to, username) {
       `,
     });
 
-    console.log(`📧 E-mail de bienvenue envoyé avec succès à ${to} (ID: ${data.id})`);
+    console.log(`📧 E-mail de bienvenue envoyé (ID : ${data.id})`);
   } catch (error) {
     console.error("❌ Erreur lors de l'envoi de l'e-mail de bienvenue :", error);
   }
@@ -76,7 +76,7 @@ async function sendForgotPasswordMail(user, resetUrl) {
       `,
     });
 
-    console.log(`📧 E-mail de réinitialisation envoyé avec succès à ${user.email} (ID: ${data.id})`);
+    console.log(`📧 E-mail de réinitialisation envoyé (ID : ${data.id})`);
   } catch (error) {
     console.error("❌ Erreur lors de l'envoi de l'e-mail de réinitialisation :", error);
   }
