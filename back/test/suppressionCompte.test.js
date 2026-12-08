@@ -104,7 +104,7 @@ test('B. Refus : droits, motif, introuvables, commande en cours ; rien écrit', 
     verif(r.statut === 404 && r.json.message === 'Client introuvable.', `${id} : 404`, r);
   }
   const r = await supprimer(clientB._id, { motif });
-  verif(r.statut === 409 && r.json.message === "Commande en cours : CMD-201, CMD-202. Livrez-la ou annulez-la d'abord.", 'commande en cours : 409', r);
+  verif(r.statut === 409 && r.json.message === "Commandes en cours : CMD-201, CMD-202. Livrez-les ou annulez-les d'abord.", 'commande en cours : 409', r);
 
   const b = await User.findById(clientB._id).lean();
   verif(b.username === 'Client en cours' && b.telephone === '97000001' && b.supprimeLe === null && b.actif !== false, 'B inchangé', b);

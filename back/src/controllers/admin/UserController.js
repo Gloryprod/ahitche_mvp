@@ -243,7 +243,8 @@ async function supprimerCompte(req, res) {
     const { userId, apercu: { commandes, commandesEnCours } } = etat;
     if (commandesEnCours.length) {
       await annulerTransaction(session);
-      return res.status(409).json({ message: `Commande en cours : ${commandesEnCours.join(', ')}. Livrez-la ou annulez-la d'abord.` });
+      const plusieurs = commandesEnCours.length > 1;
+      return res.status(409).json({ message: `${plusieurs ? "Commandes" : "Commande"} en cours : ${commandesEnCours.join(", ")}. ${plusieurs ? "Livrez-les ou annulez-les" : "Livrez-la ou annulez-la"} d'abord.` });
     }
 
     for (const Modele of [ProfilNutrition, SuiviNutrition, Avis, Bonus]) await Modele.deleteMany({ userId }, { session });
