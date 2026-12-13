@@ -215,13 +215,14 @@ async function creerEtEnvoyer(req, res, { type, canaux, o, t, ordre }) {
   }
 
   const c = compteurs(envoi.destinataires);
+  const nb = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`; // 0 et 1 au singulier
   const bilans = [
-    ...(parEmail ? [`e-mail : ${c.emailEnvoyes} envoyés, ${c.emailEchecs} échecs`] : []),
+    ...(parEmail ? [`e-mail : ${nb(c.emailEnvoyes, 'envoyé')}, ${nb(c.emailEchecs, 'échec')}`] : []),
     ...(canaux.includes('whatsapp') ? [`WhatsApp : ${c.whatsappAFaire} à envoyer`] : [])
   ];
   await journaliser(req, {
     action: 'Création', entite: 'Message groupé', entiteId: envoi._id,
-    resume: `Message groupé (${type})${o ? ` « ${o} »` : ''} : ${c.destinataires} destinataires (${bilans.join(' ; ')})`
+    resume: `Message groupé (${type})${o ? ` « ${o} »` : ''} : ${nb(c.destinataires, 'destinataire')} (${bilans.join(' ; ')})`
   });
   return res.status(201).json(await detail(envoi._id));
 }

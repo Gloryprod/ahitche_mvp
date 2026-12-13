@@ -182,7 +182,7 @@ test('D. Envoi e-mail et WhatsApp : personnalisé, échappé, lien de désinscri
   verif(doc.destinataires[0].idResend === 'factice-0' && doc.destinataires[1].idResend === 'factice-1', 'identifiants Resend enregistrés', doc.destinataires);
   verif(!JSON.stringify(doc).includes('@') && !JSON.stringify(doc).includes('22997'), 'ni adresse ni téléphone dans l’envoi enregistré');
   const journal = await AuditLog.findOne({ entite: 'Message groupé', entiteId: envoiMixte }).lean();
-  verif(journal?.action === 'Création' && journal.resume === 'Message groupé (information) « Nouveautés <décembre> pour {prenom} » : 2 destinataires (e-mail : 2 envoyés, 0 échecs ; WhatsApp : 1 à envoyer)', 'journal', journal);
+  verif(journal?.action === 'Création' && journal.resume === 'Message groupé (information) « Nouveautés <décembre> pour {prenom} » : 2 destinataires (e-mail : 2 envoyés, 0 échec ; WhatsApp : 1 à envoyer)', 'journal', journal);
 
   // Double envoi : même auteur, même objet, même texte dans les 2 minutes, refusé avant tout appel à Resend
   const nombre = await EnvoiGroupe.countDocuments();
@@ -195,7 +195,7 @@ test('E. Erreur de Resend : tous en échec avec la cause', async () => {
   const r = await ctx.appel(cAdmin, 'POST', '/api/admin/messages', { type: 'information', canaux: ['email'], objet: '[échec] Essai', texte: 'Bonjour', destinataires: [id('koffi'), id('awa')] });
   verif(r.statut === 201 && r.json.destinataires.every(d => d.email === 'echec' && d.erreur === 'Clé API refusée (factice).' && d.whatsapp === null), 'échec pour tous', r.json);
   const journal = await AuditLog.findOne({ entite: 'Message groupé', entiteId: r.json._id }).lean();
-  verif(journal.resume === 'Message groupé (information) « [échec] Essai » : 2 destinataires (e-mail : 0 envoyés, 2 échecs)', 'journal', journal.resume);
+  verif(journal.resume === 'Message groupé (information) « [échec] Essai » : 2 destinataires (e-mail : 0 envoyé, 2 échecs)', 'journal', journal.resume);
 });
 
 let envoiWhatsapp;
@@ -370,7 +370,7 @@ test('L. Offres : accord ou commande livrée, contrôlé par le serveur ; accord
   r = await ctx.appel(cCoord, 'POST', '/api/admin/messages', { type: 'offre', canaux: ['email', 'whatsapp'], objet: 'Promo de Noël', texte: 'Promo de Noël, {prenom}', destinataires: [id('mariam'), id('livre')] });
   verif(r.statut === 201 && r.json.type === 'offre' && r.json.destinataires.map(d => d.whatsapp).join() === ',a_faire', 'offre acceptée : accord et commande livrée', r);
   const journal = await AuditLog.findOne({ entite: 'Message groupé', entiteId: r.json._id }).lean();
-  verif(journal.resume === 'Message groupé (offre) « Promo de Noël » : 2 destinataires (e-mail : 2 envoyés, 0 échecs ; WhatsApp : 1 à envoyer)', 'type dans le journal', journal.resume);
+  verif(journal.resume === 'Message groupé (offre) « Promo de Noël » : 2 destinataires (e-mail : 2 envoyés, 0 échec ; WhatsApp : 1 à envoyer)', 'type dans le journal', journal.resume);
   verif((await ctx.appel(cAdmin, 'GET', '/api/admin/messages')).json[0].type === 'offre', 'type dans l’historique');
 
   r = await ctx.appel(cCoord, 'POST', '/api/admin/messages', { type: 'information', canaux: ['whatsapp'], texte: 'Information : fermeture le 25', destinataires: ['paul', 'attente', 'koffi', 'sena'].map(id) });

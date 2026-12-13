@@ -240,8 +240,7 @@ const badge = 'px-2 py-0.5 rounded-full text-[11px] font-bold'
       </ul>
       <div class="flex flex-wrap items-center justify-between gap-2" aria-live="polite">
         <p class="font-bold text-noir">
-          {{ coches.size }} client{{ coches.size > 1 ? 's' : '' }} coché{{ coches.size > 1 ? 's' : '' }}
-          <span v-if="horsListe" class="font-normal text-gris">, dont {{ horsListe }} hors de cette liste</span>
+          {{ coches.size }} client{{ coches.size > 1 ? 's' : '' }} coché{{ coches.size > 1 ? 's' : '' }}<span v-if="horsListe" class="font-normal text-gris">, dont {{ horsListe }} hors de cette liste</span>
           <span v-if="decoches" class="block text-xs font-normal text-gris">
             {{ decoches }} client{{ decoches > 1 ? 's' : '' }} décoché{{ decoches > 1 ? 's' : '' }} : {{ decoches > 1 ? 'ils ne peuvent' : 'il ne peut' }} pas recevoir ce message.
           </span>

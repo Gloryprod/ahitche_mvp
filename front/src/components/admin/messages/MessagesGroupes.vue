@@ -78,6 +78,7 @@ async function envoyer() {
     cancelButtonText: 'Annuler',
     confirmButtonColor: 'var(--color-foret)',
     cancelButtonColor: 'var(--color-gris)',
+    allowOutsideClick: false, // Un double clic sur « Envoyer à N clients » ne referme pas la confirmation
     customClass: { popup: 'rounded-2xl font-body' },
   })
   if (!choix.isConfirmed) return
