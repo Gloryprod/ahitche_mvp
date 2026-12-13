@@ -1,28 +1,13 @@
 const mongoose = require('mongoose');
 const Product = require('../../models/product');
 const { ReponseEnquete, FORMULES_ENQUETE, PRODUITS_ENQUETE } = require('../../models/reponseEnquete');
-const { lireDate } = require('../../utils/dates');
+const { filtrePeriode } = require('../../utils/dates');
 const { journaliser } = require('../../services/journalService');
 
 // Enquête de satisfaction, back-office (section « enquete » : lecture admin et coordinateur, suppression admin).
 // Contrat : docs-internes/enquete/CONTRAT.md.
 
 const PAR_PAGE = 20;
-const JOUR = /^\d{4}-\d{2}-\d{2}$/;
-const UN_JOUR = 24 * 3600 * 1000;
-
-// Période ?du=&au= (jours compris, heure de Cotonou, UTC+1 toute l'année) ; null si une date est invalide
-function filtrePeriode(query) {
-  const createdAt = {};
-  for (const [cle, operateur, decalage] of [['du', '$gte', 0], ['au', '$lt', UN_JOUR]]) {
-    const v = query[cle];
-    if (v === undefined || v === '') continue;
-    const debut = typeof v === 'string' && JOUR.test(v) ? lireDate(`${v}T00:00:00+01:00`) : null;
-    if (!debut) return null;
-    createdAt[operateur] = new Date(debut.getTime() + decalage);
-  }
-  return Object.keys(createdAt).length ? { createdAt } : {};
-}
 
 function moyenne(reponses, champ) {
   const notes = reponses.map(r => r[champ]).filter(Number.isInteger);

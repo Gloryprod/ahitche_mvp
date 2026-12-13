@@ -15,4 +15,21 @@ function lireDate(valeur) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-module.exports = { lireDate };
+const JOUR = /^\d{4}-\d{2}-\d{2}$/;
+const UN_JOUR = 24 * 3600 * 1000;
+
+// Période ?du=&au= sur createdAt (jours compris, heure de Cotonou, UTC+1 toute l'année) ; null si une date est
+// invalide. Enquête de satisfaction, messages groupés.
+function filtrePeriode(query) {
+  const createdAt = {};
+  for (const [cle, operateur, decalage] of [['du', '$gte', 0], ['au', '$lt', UN_JOUR]]) {
+    const v = query[cle];
+    if (v === undefined || v === '') continue;
+    const debut = typeof v === 'string' && JOUR.test(v) ? lireDate(`${v}T00:00:00+01:00`) : null;
+    if (!debut) return null;
+    createdAt[operateur] = new Date(debut.getTime() + decalage);
+  }
+  return Object.keys(createdAt).length ? { createdAt } : {};
+}
+
+module.exports = { lireDate, filtrePeriode };

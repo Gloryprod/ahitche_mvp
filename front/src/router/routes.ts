@@ -55,6 +55,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { hideNavigation: true }
   },
   {
+    path: '/desabonnement',
+    name: 'desabonnement',
+    component: () => import('@/views/DesabonnementView.vue'),
+    meta: { hideNavigation: true }
+  },
+  {
     path: '/reset-password',
     name: 'ResetPassword',
     component: () => import('../views/ResetPassword.vue'),
@@ -113,6 +119,12 @@ export const routes: RouteRecordRaw[] = [
         name: 'bonus-page',
         meta: { roles: ACCES.bonus.lecture },
         component: () => import('@/components/admin/bonus/BonusClients.vue')
+      },
+      {
+        path: 'messages',
+        name: 'messages-page',
+        meta: { roles: ACCES.messages.lecture },
+        component: () => import('@/components/admin/messages/MessagesGroupes.vue')
       },
       {
         path: 'equipe',

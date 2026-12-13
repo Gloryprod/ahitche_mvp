@@ -24,6 +24,9 @@ interface User {
   // Statut VIP (achats libres au prix VIP), renvoyé par /api/auth/session ; absent juste après la connexion
   vip?: { actif: boolean; depuis: string | null; retireLe: string | null };
   createdAt?: string; // Création du compte (/api/auth/session) : « client depuis » de l'espace client
+  // Accord aux offres et désinscription des messages groupés (/api/auth/session) ; absents juste après la connexion
+  accepteOffresLe?: string | null;
+  desinscritMessagesLe?: string | null;
 }
 
 // Les variables restent en mémoire globale (très sécurisé)
