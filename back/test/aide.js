@@ -23,7 +23,8 @@ function portLibre() {
 }
 
 // Démarre la base et l'API, crée un compte par rôle (« admin@essai.local »…). À arrêter avec arreter().
-async function demarrer() {
+// prechargement : modules chargés dans l'API avant index.js (node --require), pour remplacer un service extérieur.
+async function demarrer({ prechargement = [] } = {}) {
   const base = await MongoMemoryReplSet.create({
     replSet: { count: 1, storageEngine: 'wiredTiger' },
     binary: { version: process.env.MONGOMS_VERSION || '8.2.6' },
@@ -63,7 +64,7 @@ async function demarrer() {
     TRUST_PROXY: 'loopback',
     SENTRY_DSN: '', ADMIN_PASSWORD: '', CLOUDINARY_CLOUD_NAME: '', CLOUDINARY_API_KEY: '', CLOUDINARY_API_SECRET: '',
   };
-  const processus = spawn(process.execPath, [path.join(BACK, 'index.js')], { cwd: __dirname, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const processus = spawn(process.execPath, [...prechargement.flatMap((m) => ['--require', m]), path.join(BACK, 'index.js')], { cwd: __dirname, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let journal = '';
   processus.stdout.on('data', (d) => { journal += d; });
   processus.stderr.on('data', (d) => { journal += d; });

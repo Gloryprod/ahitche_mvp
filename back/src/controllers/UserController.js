@@ -105,4 +105,20 @@ async function updateFormulePreference(req, res){
     }
 }
 
-module.exports = { saveUserDetails, updateFormulePreference };
+// PATCH /api/auth/offres { accepte } (comptes clients) : accord aux offres de l'onglet Compte. Cocher enregistre la date
+// de l'accord et annule une désinscription des messages groupés ; décocher retire l'accord.
+async function changerOffres(req, res) {
+    try {
+        if (typeof req.body?.accepte !== 'boolean') return res.status(400).json({ message: "Indiquez si vous acceptez les offres." });
+        const maj = req.body.accepte ? { accepteOffresLe: new Date(), desinscritMessagesLe: null } : { accepteOffresLe: null };
+        const user = await User.findOneAndUpdate({ _id: req.user.id, role: 'user' }, { $set: maj }, { returnDocument: 'after' })
+            .select('accepteOffresLe desinscritMessagesLe').lean();
+        if (!user) return res.status(404).json({ message: "Utilisateur non trouvé." });
+        return res.status(200).json({ accepteOffresLe: user.accepteOffresLe, desinscritMessagesLe: user.desinscritMessagesLe ?? null });
+    } catch (error) {
+        console.error("Erreur changerOffres:", error);
+        return res.status(500).json({ message: "Erreur lors de l'enregistrement de votre choix." });
+    }
+}
+
+module.exports = { saveUserDetails, updateFormulePreference, changerOffres };

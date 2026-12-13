@@ -82,4 +82,63 @@ async function sendForgotPasswordMail(user, resetUrl) {
   }
 }
 
-module.exports = { sendWelcomeEmail, sendForgotPasswordMail };
+// Adresses e-mail masquées dans un message d'erreur de Resend avant de le journaliser ou de l'enregistrer
+const sansAdresse = (texte) => String(texte ?? '').replace(/[^\s<>"'`(),;:]+@[^\s<>"'`(),;:]+/g, '[adresse]');
+
+const PIED_TEXTE = 'Ahitché, livraison alimentaire à domicile à Cotonou et Abomey-Calavi. Vous recevez cet e-mail parce que vous avez un compte sur ahitchebj.com.';
+
+/**
+ * Message groupé prêt pour Resend (texte déjà personnalisé) : HTML échappé, version texte, lien de désinscription en
+ * pied de page et dans l'en-tête List-Unsubscribe.
+ * @param {object} o
+ * @param {string} o.to - Adresse du client
+ * @param {string} o.objet
+ * @param {string} o.texte
+ * @param {string} o.lien - Lien de désinscription (services/desabonnementService.js)
+ */
+function messageGroupe({ to, objet, texte, lien }) {
+  return {
+    from: FROM_EMAIL,
+    to: [to],
+    subject: objet,
+    html: `
+        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <h1 style="color: #1A5C38; font-size: 20px;">${echapperHtml(objet)}</h1>
+            <p style="font-size: 16px; color: #111111; line-height: 1.5;">${echapperHtml(texte).replace(/\r?\n/g, '<br>')}</p>
+            <p style="margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #4A5568;">
+                ${PIED_TEXTE}<br>
+                <a href="${echapperHtml(lien)}" style="color: #1A5C38;">Ne plus recevoir ces messages</a>
+            </p>
+        </div>
+      `,
+    text: `${texte}\n\n--\n${PIED_TEXTE}\nNe plus recevoir ces messages : ${lien}`,
+    headers: { 'List-Unsubscribe': `<${lien}>` },
+  };
+}
+
+/**
+ * Envoie des messages groupés (messageGroupe) en un seul appel à Resend, 100 au plus. Ne lève jamais d'exception.
+ * Appelée par l'objet du module (emailService.envoyerMessagesGroupes) : les tests la remplacent.
+ * @param {object[]} messages
+ * @returns {Promise<{ ids: string[] } | { erreur: string }>} ids dans l'ordre des messages
+ */
+async function envoyerMessagesGroupes(messages) {
+  if (!messages.length || messages.length > 100) return { erreur: 'De 1 à 100 messages par envoi groupé.' };
+  try {
+    // Resend 6 renvoie { data, error } sans lever d'exception
+    const { data, error } = await resend.batch.send(messages);
+    if (error) {
+      const erreur = sansAdresse(error.message || error.name || 'Erreur inconnue').slice(0, 200);
+      console.error(`❌ Envoi groupé refusé par Resend (${messages.length} messages) : ${error.name || ''} ${erreur}`);
+      return { erreur };
+    }
+    const ids = (data?.data || []).map(d => d.id);
+    console.log(`📧 Envoi groupé accepté par Resend : ${ids.length} messages.`);
+    return { ids };
+  } catch (error) {
+    console.error(`❌ Erreur lors de l'envoi groupé (${messages.length} messages) : ${sansAdresse(error?.message)}`);
+    return { erreur: "Le service d'e-mails ne répond pas." };
+  }
+}
+
+module.exports = { sendWelcomeEmail, sendForgotPasswordMail, messageGroupe, envoyerMessagesGroupes };

@@ -40,9 +40,10 @@ function sontDesChaines(...valeurs) {
 
 async function register(req, res) {
     try {
-        const { password, telephone } = req.body;
+        const { password, telephone, accepteOffres } = req.body;
 
-        if (!sontDesChaines(req.body.username, req.body.email, password) || (telephone !== undefined && typeof telephone !== 'string')) {
+        if (!sontDesChaines(req.body.username, req.body.email, password) || (telephone !== undefined && typeof telephone !== 'string')
+            || (accepteOffres !== undefined && typeof accepteOffres !== 'boolean')) {
             return res.status(400).json({ message: "Données d'inscription invalides." });
         }
         const username = req.body.username.trim();
@@ -62,7 +63,8 @@ async function register(req, res) {
         const hashedPassword = await bcrypt.hash(password, salt);
 
         // Créer et sauvegarder l'utilisateur
-        const newUser = new User({ username, email, password: hashedPassword, telephone });
+        // Accord aux offres : case facultative, jamais cochée d'avance ; la date sert de preuve
+        const newUser = new User({ username, email, password: hashedPassword, telephone, accepteOffresLe: accepteOffres === true ? new Date() : null });
         await newUser.save();
 
         // Appel de la fonction

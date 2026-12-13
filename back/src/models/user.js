@@ -33,6 +33,11 @@ const userSchema = new mongoose.Schema({
         retireLe: { type: Date, default: null },
         retirePar: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
     },
+    // Désinscription des messages groupés (e-mail et WhatsApp) : lien de l'e-mail ou réponse « STOP » enregistrée par
+    // l'équipe. Les messages liés aux commandes continuent.
+    desinscritMessagesLe: { type: Date, default: null },
+    // Accord aux offres (case de l'inscription ou de l'onglet Compte) : date de l'accord, gardée comme preuve ; null sans accord
+    accepteOffresLe: { type: Date, default: null },
     resetPasswordToken: {
         type: String,
         default: null

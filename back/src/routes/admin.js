@@ -28,6 +28,7 @@ const siteC = require('../controllers/admin/SiteController');
 const referentielC = require('../controllers/admin/ReferentielController');
 const bonusC = require('../controllers/admin/BonusController');
 const enqueteC = require('../controllers/admin/EnqueteController');
+const messageC = require('../controllers/admin/MessageController');
 const { verifyToken, checkRole, acces } = require('../middlewares/auth');
 const { EQUIPE, ACCES } = require('../config/roles');
 const { limiteTentatives } = require('../middlewares/limiteTentatives');
@@ -61,6 +62,7 @@ router.use('/site', acces(ACCES.site));
 router.use('/referentiel', acces(ACCES.referentiel));
 router.use('/bonus', acces(ACCES.bonus));
 router.use('/enquete', acces(ACCES.enquete));
+router.use('/messages', acces(ACCES.messages));
 
 // Compteurs du menu admin (pastilles) : lecture pour toute l'équipe, aucune écriture. Ce n'est pas une section :
 // chaque clé de la réponse n'est donnée qu'aux rôles qui lisent sa section (commandes, avis), voir le contrôleur.
@@ -322,6 +324,14 @@ router.delete('/avis/:id', avisC.supprimerAvis);
 router.get('/enquete/synthese', enqueteC.synthese);
 router.get('/enquete/reponses', enqueteC.listerReponses);
 router.delete('/enquete/:id', enqueteC.supprimerReponse);
+
+// Messages groupés aux clients (e-mail et file WhatsApp) ; chemins fixes avant /messages/:id
+router.get('/messages/clients', messageC.listerClients); // ?zone=&commandes=avec|sans&formule=&vip=1&du=&au=&recherche=
+router.get('/messages', messageC.listerEnvois);
+router.post('/messages', messageC.envoyer);
+router.post('/messages/desinscription/:userId', messageC.desinscrireClient); // Réponse « STOP » (pas de réinscription par l'équipe)
+router.get('/messages/:id', messageC.detailEnvoi);
+router.patch('/messages/:id/whatsapp/:userId', messageC.marquerWhatsapp); // { fait }
 
 module.exports = router;
         
