@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { useQuery, keepPreviousData, type QueryFunctionContext } from '@tanstack/vue-query'
+import { ref, watch, computed } from 'vue'
+import { useQuery, useQueryClient, keepPreviousData, type QueryFunctionContext } from '@tanstack/vue-query'
+import { useToast } from 'vue-toastification'
+import Swal from 'sweetalert2'
 import type { Client } from '@/type'
 import api from '@/stores/api'
-import { Search } from 'lucide-vue-next'
+import { useAuthStore } from '@/stores/auth'
+import { peutEcrire } from '@/config/roles'
+import { messageErreur } from '@/services/erreurs'
+import { Search, Trash2 } from 'lucide-vue-next'
 
 // Interface pour la réponse paginée de ton API backend
 interface PaginatedClientsResponse {
@@ -50,6 +55,101 @@ const { data, isLoading, isError, error, isPlaceholderData } = useQuery({
   queryFn: fetchUsers,
   placeholderData: keepPreviousData,
 })
+
+// 4. Suppression d'un compte client (admin, section « clients » en écriture ; le serveur fait foi et journalise).
+// Avec des commandes : données personnelles effacées, commandes gardées sans nom ; sans commande : compte supprimé.
+interface ApercuSuppression {
+  nom: string
+  complete: boolean
+  commandes: number
+  commandesEnCours: string[]
+  suivi: boolean
+  avis: boolean
+  bonus: number
+  vip: boolean
+}
+const MOTIF_SUPPRESSION = { min: 3, max: 200 } // Mêmes limites que le serveur
+
+const auth = useAuthStore()
+const toast = useToast()
+const queryClient = useQueryClient()
+const peutSupprimer = computed(() => peutEcrire(auth.role.value, 'clients'))
+const suppressionEnCours = ref<string | null>(null)
+
+// Contenu de la fenêtre : textes du code et nombres seulement (le nom du client passe par titleText, jamais en HTML)
+function detailSuppression(a: ApercuSuppression): string {
+  const effaces = [
+    'Nom, e-mail, téléphone, adresse et quartier',
+    ...(a.commandes ? ['Notes écrites par le client dans ses commandes'] : []),
+    ...(a.suivi ? ['Suivi alimentaire'] : []),
+    ...(a.avis ? ['Avis (retiré du site)'] : []),
+    ...(a.bonus ? [`${a.bonus} bonus`] : []),
+    ...(a.vip ? ['Statut VIP'] : []),
+  ]
+  const s = a.commandes > 1 ? 's' : ''
+  const garde = a.complete
+    ? 'Aucune commande : le compte sera supprimé entièrement.'
+    : `${a.commandes} commande${s} gardée${s} sans nom pour la comptabilité et le stock.`
+  return `<div class="text-left text-sm text-gris space-y-2">
+    <p class="font-bold text-noir">Effacé</p>
+    <ul class="list-disc pl-5 space-y-0.5">${effaces.map(e => `<li>${e}</li>`).join('')}</ul>
+    <p class="font-bold text-noir">Gardé</p>
+    <p>${garde}</p>
+    <p class="font-bold text-noir">Action définitive.</p>
+  </div>`
+}
+
+async function supprimerCompte(client: Client) {
+  if (suppressionEnCours.value) return
+  suppressionEnCours.value = client._id
+  try {
+    const apercu: ApercuSuppression = (await api.get(`/api/admin/users/${client._id}/suppression`)).data
+    const enCours = apercu.commandesEnCours ?? []
+    if (enCours.length) {
+      // Refus : aucune suppression possible tant qu'une commande a une suite
+      await Swal.fire({
+        titleText: `Impossible de supprimer le compte de ${apercu.nom}`,
+        text: enCours.length > 1
+          ? `Commandes en cours : ${enCours.join(', ')}. Livrez-les ou annulez-les d'abord.`
+          : `Commande en cours : ${enCours[0]}. Livrez-la ou annulez-la d'abord.`,
+        confirmButtonText: 'Compris',
+        confirmButtonColor: 'var(--color-foret)',
+        customClass: { popup: 'rounded-2xl font-body', title: 'text-xl!' }, // Titre réduit : le nom tient à 375 px
+      })
+      return
+    }
+    const jour = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Africa/Porto-Novo' })
+    const choix = await Swal.fire({
+      titleText: `Supprimer le compte de ${apercu.nom} ?`,
+      html: detailSuppression(apercu),
+      input: 'textarea',
+      inputLabel: 'Motif (obligatoire, sans nom)',
+      inputPlaceholder: `Sans nom, par exemple : demande du client du ${jour}`,
+      inputAttributes: { maxlength: String(MOTIF_SUPPRESSION.max), 'aria-label': 'Motif de la suppression' },
+      inputValidator: (valeur: string) => {
+        const n = (valeur ?? '').trim().length
+        return n < MOTIF_SUPPRESSION.min || n > MOTIF_SUPPRESSION.max
+          ? `Indiquez le motif de la suppression (${MOTIF_SUPPRESSION.min} à ${MOTIF_SUPPRESSION.max} caractères).`
+          : null
+      },
+      showCancelButton: true,
+      confirmButtonText: 'Supprimer le compte',
+      cancelButtonText: 'Annuler',
+      confirmButtonColor: '#B91C1C', // Rouge des suppressions définitives (Compléments), absent de la charte
+      cancelButtonColor: 'var(--color-gris)',
+      customClass: { popup: 'rounded-2xl font-body', title: 'text-xl!' }, // Titre réduit : le nom tient à 375 px
+    })
+    if (!choix.isConfirmed) return
+    await api.post(`/api/admin/users/${client._id}/suppression`, { motif: String(choix.value).trim() })
+    toast.success('Compte supprimé.')
+    if (data.value?.users.length === 1 && page.value > 1) page.value-- // La page vidée renvoie à la précédente
+    await queryClient.invalidateQueries({ queryKey: ['users'] })
+  } catch (err) {
+    toast.error(messageErreur(err, 'Suppression impossible.')) // 404, 409 (commande créée entre-temps)…
+  } finally {
+    suppressionEnCours.value = null
+  }
+}
 </script>
 
 <template>
@@ -120,7 +220,18 @@ const { data, isLoading, isError, error, isPlaceholderData } = useQuery({
             </div>
             <div class="text-left sm:text-right border-t sm:border-t-0 border-gray-50 pt-3 sm:pt-0">
                 <span class="text-xs text-gris font-medium block">Formule active</span>
-                <span class="text-sm font-bold text-foret">{{ client.formuleHabituelle || 'Aucune' }}</span>
+                <span class="block text-sm font-bold text-foret">{{ client.formuleHabituelle || 'Aucune' }}</span>
+                <button
+                v-if="peutSupprimer"
+                type="button"
+                :disabled="suppressionEnCours !== null"
+                :aria-label="`Supprimer le compte de ${client.username}`"
+                class="cursor-pointer mt-2 min-h-11 px-3 inline-flex items-center gap-1.5 rounded-xl border border-creme2 bg-white text-xs font-bold text-gris hover:text-red-700 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                @click="supprimerCompte(client)"
+                >
+                    <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
+                    Supprimer le compte
+                </button>
             </div>
             </div>
 
