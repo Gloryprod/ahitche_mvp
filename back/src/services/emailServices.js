@@ -24,7 +24,7 @@ function echapperHtml(texte) {
  */
 async function sendWelcomeEmail(to, username) {
   try {
-    const data = await resend.emails.send({
+    const { data, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to: [to],
       subject: 'Bienvenue sur Ahitche ! ✨',
@@ -46,7 +46,9 @@ async function sendWelcomeEmail(to, username) {
       `,
     });
 
-    console.log(`📧 E-mail de bienvenue envoyé avec succès à ${to} (ID: ${data.id})`);
+    // Resend renvoie { data, error } sans lever d'exception : un échec doit aller au journal des erreurs
+    if (error) throw new Error(`Resend : ${error.name} ${error.message}`);
+    console.log(`📧 E-mail de bienvenue envoyé (ID : ${data.id})`);
   } catch (error) {
     console.error("❌ Erreur lors de l'envoi de l'e-mail de bienvenue :", error);
   }
@@ -59,7 +61,7 @@ async function sendWelcomeEmail(to, username) {
  */
 async function sendForgotPasswordMail(user, resetUrl) {
   try {
-    const data = await resend.emails.send({
+    const { data, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to: [user.email],
       subject: 'Ahitché - Réinitialisation de votre mot de passe',
@@ -76,7 +78,8 @@ async function sendForgotPasswordMail(user, resetUrl) {
       `,
     });
 
-    console.log(`📧 E-mail de réinitialisation envoyé avec succès à ${user.email} (ID: ${data.id})`);
+    if (error) throw new Error(`Resend : ${error.name} ${error.message}`);
+    console.log(`📧 E-mail de réinitialisation envoyé (ID : ${data.id})`);
   } catch (error) {
     console.error("❌ Erreur lors de l'envoi de l'e-mail de réinitialisation :", error);
   }

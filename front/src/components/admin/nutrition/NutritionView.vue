@@ -237,7 +237,8 @@ const lienWhatsApp = (telephone: string, nom: string, texte: string) =>
             <label class="flex items-center gap-1.5 text-xs"><input v-model="suivi.visibleClient" :disabled="suivi.type === 'Note interne'" type="checkbox" class="accent-foret w-4 h-4" /> Visible dans l'espace client</label>
           </div>
           <label class="sr-only" for="contenu-suivi">Contenu</label>
-          <textarea id="contenu-suivi" v-model="suivi.contenu" required rows="3" maxlength="2000" placeholder="Ex : privilégier le riz local deux fois par semaine, ajouter des légumes au dîner…" class="w-full px-3 py-2 rounded-lg border border-creme2 bg-creme text-sm resize-none"></textarea>
+          <textarea id="contenu-suivi" v-model="suivi.contenu" required aria-describedby="consigne-suivi" rows="3" maxlength="2000" placeholder="Ex : privilégier le riz local deux fois par semaine, ajouter des légumes au dîner…" class="w-full px-3 py-2 rounded-lg border border-creme2 bg-creme text-sm resize-none"></textarea>
+          <p id="consigne-suivi" class="text-[11px] text-gris"><template v-if="suivi.type === 'Note interne'">Note interne, jamais visible du client. </template>Notez seulement les goûts et les habitudes du client : plats aimés, quantités, rythme des repas.</p>
           <button type="submit" :disabled="envoi" class="cursor-pointer w-full px-3 py-2 rounded-xl bg-foret text-white text-xs font-bold disabled:opacity-50">Ajouter au journal</button>
         </form>
 
