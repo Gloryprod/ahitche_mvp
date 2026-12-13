@@ -9,6 +9,7 @@ import { formaterFcfa } from '@/config/vip'
 import { prixDeVente, type FormuleClient } from '@/services/espaceClient'
 import AchatsLibresVip from '@/components/client/AchatsLibresVip.vue'
 import MonAvis from '@/components/client/MonAvis.vue'
+import AccordOffres from '@/components/client/AccordOffres.vue'
 
 // Onglet « Mon compte » : infos de livraison, formule préférée (« Commander rapidement »), code VIP et achats libres,
 // avis. Blocs repris tels quels de l'ancienne page de l'espace client ; le suivi alimentaire est dans l'onglet « Alimentation ».
@@ -261,6 +262,9 @@ const etiquette = 'block text-xs font-bold uppercase tracking-wider text-gris mb
         </button>
       </section>
     </div>
+
+    <!-- ACCORD AUX OFFRES (case facultative, comme à l'inscription) -->
+    <AccordOffres />
 
     <!-- CODE VIP, PUIS ACHATS LIBRES AU PRIX VIP -->
     <AchatsLibresVip :livraison="infosLivraison" @commandee="charger" />

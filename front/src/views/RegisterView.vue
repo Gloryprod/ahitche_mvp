@@ -70,6 +70,12 @@
             <p id="aide-mot-de-passe" class="text-xs text-gris mt-1">5 caractères minimum.</p>
             </div>
 
+            <!-- Accord aux offres : facultatif, jamais coché d'avance, séparé de toute autre case -->
+            <label class="flex items-start gap-3 text-sm text-noir cursor-pointer">
+                <input v-model="formRegister.accepteOffres" type="checkbox" class="accent-foret w-5 h-5 mt-0.5 shrink-0" />
+                <span>{{ CASE_OFFRES }}</span>
+            </label>
+
             <button 
             type="submit" 
             :disabled="isLoading"
@@ -98,6 +104,7 @@ import axios from 'axios';
 import { useRouter } from 'vue-router';
 import { useToast } from 'vue-toastification';
 import LienAccueil from '@/components/ui/LienAccueil.vue';
+import { CASE_OFFRES } from '@/config/messagesGroupes';
 // Champ téléphone chargé après l'affichage de la page : il embarque la numérotation de tous les pays (~150 Ko),
 // ce qui retardait l'affichage sur mobile. Pendant le chargement, un champ de même taille évite le décalage.
 const VueTelInput = defineAsyncComponent({
@@ -109,7 +116,7 @@ const VueTelInput = defineAsyncComponent({
   delay: 0,
 })
 
-const formRegister = ref({ username: '', email: '', password: '', telephone:'' })
+const formRegister = ref({ username: '', email: '', password: '', telephone:'', accepteOffres: false })
 const isLoading = ref(false)
 const router = useRouter()
 const toast = useToast()
@@ -119,7 +126,7 @@ const handleRegister = async () => {
   try {
     const response = await axios.post('api/auth/register', formRegister.value)
     toast.success(response.data.message || "Inscription réussie !")
-    formRegister.value = { username: '', email: '', password: '', telephone:'' } // Reset
+    formRegister.value = { username: '', email: '', password: '', telephone:'', accepteOffres: false } // Reset
     router.push('/login') // Redirige vers la page de connexion
   } catch (error) {
     toast.error(messageErreur(error, "Une erreur est survenue lors de l'inscription."))
