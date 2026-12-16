@@ -142,10 +142,18 @@ function validerInfos(v) {
     horaires: { jours: JOURS.filter((j) => jours.includes(j)), ouverture, fermeture }, // Dans l'ordre de la semaine
     joursLivraison: texte(v.joursLivraison, 'Jours de livraison', 0, 80),
     paiement: texte(v.paiement, 'Moyens de paiement', 1, 120),
+    // Conditions générales et confidentialité : facultatifs, absents des infos publiées avant eux (servis vides)
+    editeur: texte(v.editeur ?? '', 'Éditeur du site', 0, 120),
+    responsablePublication: texte(v.responsablePublication ?? '', 'Responsable de la publication', 0, 120),
+    responsableDonnees: texte(v.responsableDonnees ?? '', 'Responsable des données personnelles', 0, 120),
   };
 }
 
+const RESPONSABLES_VIDES = { editeur: '', responsablePublication: '', responsableDonnees: '' };
+
 function resumerInfos(avant, apres) {
+  // Infos publiées avant ces champs : absents = vides, pour ne pas les annoncer modifiés au journal
+  avant = avant && { ...RESPONSABLES_VIDES, ...avant };
   const messages = Object.entries(MESSAGES)
     .filter(([cle]) => avant?.messages?.[cle] !== apres.messages[cle])
     .map(([, nom]) => nom.replace('Message WhatsApp', 'message'));
@@ -155,6 +163,8 @@ function resumerInfos(avant, apres) {
     ...changements(avant, apres, [
       ['Facebook', ['facebook']], ['TikTok', ['tiktok']], ['horaires', ['horaires']],
       ['jours de livraison', ['joursLivraison']], ['moyens de paiement', ['paiement']],
+      ['éditeur du site', ['editeur']], ['responsable de la publication', ['responsablePublication']],
+      ['responsable des données personnelles', ['responsableDonnees']],
     ]),
   ]);
 }

@@ -27,6 +27,15 @@ const userSchema = new mongoose.Schema({
     desinscritMessagesLe: { type: Date, default: null },
     // Accord aux offres (case de l'inscription ou de l'onglet Compte) : date de l'accord, gardée comme preuve ; null sans accord
     accepteOffresLe: { type: Date, default: null },
+    // Conditions générales (config/conditions.js) : acceptées à l'inscription (case obligatoire), ou lues par un client
+    // inscrit avant elles (bandeau « J'ai lu », sans blocage). Version et date gardées comme preuve.
+    conditionsAccepteesVersion: { type: String, default: null },
+    conditionsAccepteesLe: { type: Date, default: null },
+    conditionsLuesVersion: { type: String, default: null },
+    conditionsLuesLe: { type: Date, default: null },
+    // Case « Ne pas relancer » de l'admin : le client sort des relances du tableau de bord
+    nePasRelancer: { type: Boolean, default: false },
+    nePasRelancerLe: { type: Date, default: null },
     // Version de session, recopiée dans le jeton (services/sessionService.js) : +1 coupe toutes les sessions ouvertes
     // (mot de passe ou e-mail changé, compte désactivé)
     versionSession: { type: Number, default: 0, min: 0 },

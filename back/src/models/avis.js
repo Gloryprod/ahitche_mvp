@@ -23,6 +23,13 @@ const avisSchema = new mongoose.Schema({
   motif: { type: String, trim: true, maxlength: 300, default: '' } // Refus ou retrait du site
 }, { timestamps: true });
 
+// Avis refusé effacé un an après la décision (index TTL). Un avis modifié par le client repasse « À valider »
+// (decideLe remis à null) et sort du filtre.
+avisSchema.index(
+  { decideLe: 1 },
+  { expireAfterSeconds: 365 * 24 * 3600, partialFilterExpression: { statut: 'Refusé' }, name: 'effacement_refus_apres_un_an' }
+);
+
 module.exports = {
   Avis: mongoose.model('Avis', avisSchema),
   STATUTS_AVIS, VERSION_CONSENTEMENT_AVIS

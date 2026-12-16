@@ -336,9 +336,9 @@ test('L. Offres : accord ou commande livrée, contrôlé par le serveur ; accord
     });
     return { statut: r.status, json: await r.json().catch(() => null) };
   };
-  verif((await inscrire({ username: 'Mariam Accord', email: 'mariam@client.local', password: 'secret1', accepteOffres: true })).statut === 201, 'inscription avec accord');
-  verif((await inscrire({ username: 'Paul Sans Accord', email: 'paul@client.local', password: 'secret1' })).statut === 201, 'inscription sans accord');
-  const refus = await inscrire({ username: 'Refus', email: 'refus@client.local', password: 'secret1', accepteOffres: 'oui' });
+  verif((await inscrire({ username: 'Mariam Accord', email: 'mariam@client.local', password: 'secret1', accepteOffres: true, accepteConditions: true })).statut === 201, 'inscription avec accord');
+  verif((await inscrire({ username: 'Paul Sans Accord', email: 'paul@client.local', password: 'secret1', accepteConditions: true })).statut === 201, 'inscription sans accord');
+  const refus = await inscrire({ username: 'Refus', email: 'refus@client.local', password: 'secret1', accepteOffres: 'oui', accepteConditions: true });
   verif(refus.statut === 400 && !(await User.exists({ email: 'refus@client.local' })), 'accord non booléen : 400, pas de compte', refus);
   C.mariam = await User.findOne({ email: 'mariam@client.local' }).lean();
   C.paul = await User.findOne({ email: 'paul@client.local' }).lean();

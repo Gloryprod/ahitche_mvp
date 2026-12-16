@@ -1,5 +1,6 @@
 const User = require('../models/user');
 const Zone = require('../models/zone');
+const { VERSION_CONDITIONS } = require('../config/conditions');
 
 async function saveUserDetails(req, res){
     const { telephone, quartier, adresse, zone, lienLocalisation } = req.body;
@@ -121,4 +122,21 @@ async function changerOffres(req, res) {
     }
 }
 
-module.exports = { saveUserDetails, updateFormulePreference, changerOffres };
+// POST /api/auth/conditions/lu { version } (comptes clients) : bandeau « J'ai lu » des clients inscrits avant les
+// conditions générales en cours. La version envoyée doit être celle en cours (texte affiché à jour).
+async function marquerConditionsLues(req, res) {
+    try {
+        if (req.body?.version !== VERSION_CONDITIONS) {
+            return res.status(400).json({ message: "Ces conditions ne sont plus à jour : rechargez la page." });
+        }
+        const conditionsLuesLe = new Date();
+        const maj = await User.updateOne({ _id: req.user.id, role: 'user' }, { $set: { conditionsLuesVersion: VERSION_CONDITIONS, conditionsLuesLe } });
+        if (!maj.matchedCount) return res.status(404).json({ message: "Utilisateur non trouvé." });
+        return res.status(200).json({ conditionsAJour: true, conditionsLuesVersion: VERSION_CONDITIONS, conditionsLuesLe });
+    } catch (error) {
+        console.error("Erreur marquerConditionsLues:", error);
+        return res.status(500).json({ message: "Erreur lors de l'enregistrement de votre lecture." });
+    }
+}
+
+module.exports = { saveUserDetails, updateFormulePreference, changerOffres, marquerConditionsLues };

@@ -15,7 +15,7 @@ const { livreurDuCompte, filtreCommandesLivreur, clientsDuLivreur } = require(".
 const { demandesAChiffrer } = require("../../services/achatLibreService")
 
 // Champs d'un client renvoyés à l'équipe : jamais le mot de passe ni le jeton de réinitialisation
-const CHAMPS_CLIENT = 'username email telephone quartier adresse zone lienLocalisation formuleHabituelle role createdAt'
+const CHAMPS_CLIENT = 'username email telephone quartier adresse zone lienLocalisation formuleHabituelle role createdAt nePasRelancer nePasRelancerLe'
 
 async function index(req, res) {
     try {
@@ -106,7 +106,7 @@ async function getOrders(req, res) {
      [
       {
         path: 'userId',
-        select: 'username telephone'
+        select: 'username telephone nePasRelancer'
       },
       {
         path: 'productsSnapshot'
@@ -140,6 +140,7 @@ async function getOrders(req, res) {
         userId: order.userId ? order.userId._id : null,
         clientName: order.userId ? order.userId.username : 'Client supprimé',
         whatsapp: order.userId ? order.userId.telephone : 'N/A',
+        nePasRelancer: order.userId?.nePasRelancer === true, // Case de l'admin : client hors relances du tableau de bord
         formule: order.formule,
         total: order.total,
         prixFormule: order.prixFormule,
@@ -289,4 +290,32 @@ async function supprimerCompte(req, res) {
   }
 }
 
-module.exports = { index, getOrders, apercuSuppression, supprimerCompte };  
+// PATCH /api/admin/clients/:id/relances { nePasRelancer } (écriture des Clients, admin) -> { nePasRelancer, nePasRelancerLe }
+// Case « Ne pas relancer » : comptes clients seulement ; journalisée quand elle change.
+async function changerRelances(req, res) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Client introuvable." });
+    const { nePasRelancer } = req.body ?? {};
+    if (typeof nePasRelancer !== 'boolean') return res.status(400).json({ message: "Indiquez si le client doit être relancé (oui ou non)." });
+    const client = await User.findOne({ _id: req.params.id, role: 'user', supprimeLe: null }).select('nePasRelancer nePasRelancerLe').lean();
+    if (!client) return res.status(404).json({ message: "Client introuvable." });
+    // Même valeur : rien à écrire, la date d'origine est gardée
+    if ((client.nePasRelancer === true) === nePasRelancer) {
+      return res.status(200).json({ nePasRelancer, nePasRelancerLe: client.nePasRelancerLe ?? null });
+    }
+    const nePasRelancerLe = nePasRelancer ? new Date() : null;
+    await User.updateOne({ _id: client._id }, { $set: { nePasRelancer, nePasRelancerLe } });
+    // Jamais le nom, l'e-mail ni le téléphone dans le journal
+    await journaliser(req, {
+      action: 'Modification', entite: 'Client', entiteId: client._id,
+      resume: `Relances : ${nePasRelancer ? 'arrêtées' : 'reprises'}`,
+      avant: { nePasRelancer: !nePasRelancer }, apres: { nePasRelancer }
+    });
+    return res.status(200).json({ nePasRelancer, nePasRelancerLe });
+  } catch (error) {
+    console.error("Erreur changerRelances:", error);
+    return res.status(500).json({ message: "Erreur lors de l'enregistrement du choix de relance." });
+  }
+}
+
+module.exports = { index, getOrders, apercuSuppression, supprimerCompte, changerRelances };  
