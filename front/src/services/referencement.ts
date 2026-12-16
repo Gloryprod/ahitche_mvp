@@ -7,7 +7,7 @@ import { FAQ } from '@/config/faq'
 export const SITE = 'https://ahitchebj.com'
 
 // Pages à faire connaître aux moteurs de recherche ; les autres (compte, espaces, page introuvable) : noindex
-const PAGES_INDEXABLES = ['home', 'blog', 'blog-article', 'mentions-legales']
+const PAGES_INDEXABLES = ['home', 'blog', 'blog-article', 'mentions-legales', 'conditions-generales', 'confidentialite']
 
 function balise<T extends HTMLElement>(selecteur: string, creer: () => T): T {
   return (document.head.querySelector(selecteur) as T | null) ?? document.head.appendChild(creer())

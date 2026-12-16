@@ -255,7 +255,7 @@ const etiquette = 'block text-sm font-semibold text-noir'
         <p class="text-xs text-gris leading-relaxed">
           Réponses anonymes si tu ne laisses pas ton numéro. Elles servent seulement à améliorer nos packs et sont effacées au bout d'un an.
           Merci de ne pas indiquer d'information de santé.
-          <RouterLink to="/mentions-legales" class="font-semibold text-foret underline underline-offset-2">Mentions légales</RouterLink>
+          <RouterLink to="/confidentialite" class="font-semibold text-foret underline underline-offset-2">Politique de confidentialité</RouterLink>
         </p>
       </form>
     </div>

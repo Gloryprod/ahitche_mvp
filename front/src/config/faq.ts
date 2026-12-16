@@ -43,7 +43,7 @@ export const FAQ_PAR_DEFAUT: readonly QuestionFaq[] = [
   {
     id: 'contenu-pack',
     question: 'Que contient un pack ?',
-    reponse: 'Les {nb_produits} produits de base (riz local, gari, haricots, huile, tomates, oignons…), en quantités adaptées à la formule et à la taille de votre foyer. Le contenu exact peut varier selon les saisons. La formule Essentiel ne contient pas d\'huile de palme.',
+    reponse: 'Les {nb_produits} produits de base (riz local, gari, haricots, huile, tomates, oignons…), en quantités adaptées à la formule et à la taille de votre foyer. Le contenu exact peut varier selon les saisons.',
     visible: true,
     lien: null,
   },
@@ -64,9 +64,9 @@ export const FAQ_PAR_DEFAUT: readonly QuestionFaq[] = [
   {
     id: 'donnees',
     question: 'Que faites-vous de mes données ?',
-    reponse: 'Nous n\'utilisons vos coordonnées (nom, téléphone, adresse) que pour préparer et livrer vos commandes et assurer votre suivi. Elles ne sont ni vendues ni cédées.',
+    reponse: 'Nous utilisons vos coordonnées (nom, téléphone, adresse, e-mail) pour préparer et livrer vos commandes, vous proposer leur renouvellement, assurer votre suivi et vous présenter nos offres, que vous pouvez refuser à tout moment. Elles ne sont ni vendues ni cédées.',
     visible: true,
-    lien: { texte: 'Mentions légales et données personnelles', vers: '/mentions-legales' },
+    lien: { texte: 'Politique de confidentialité', vers: '/confidentialite' },
   },
 ]
 

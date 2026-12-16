@@ -145,7 +145,7 @@ function validerInfos(v) {
     // Conditions générales et confidentialité : facultatifs, absents des infos publiées avant eux (servis vides)
     editeur: texte(v.editeur ?? '', 'Éditeur du site', 0, 120),
     responsablePublication: texte(v.responsablePublication ?? '', 'Responsable de la publication', 0, 120),
-    responsableDonnees: texte(v.responsableDonnees ?? '', 'Responsable des données personnelles', 0, 120),
+    responsableDonnees: texte(v.responsableDonnees ?? '', 'Responsable des données', 0, 120),
   };
 }
 

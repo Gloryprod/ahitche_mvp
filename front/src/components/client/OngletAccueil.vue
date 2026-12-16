@@ -10,6 +10,7 @@ import {
   referenceCommande, resumeClient, texteCreneau,
 } from '@/services/espaceClient'
 import SignalerProbleme from '@/components/client/SignalerProbleme.vue'
+import BandeauConditions from '@/components/client/BandeauConditions.vue'
 
 // Onglet « Accueil » de l'espace client : commandes en cours (frise de suivi), prochain renouvellement, résumé,
 // signalement sur la dernière livraison et fiches produits
@@ -35,6 +36,9 @@ const carte = 'bg-white rounded-2xl p-5 border border-creme2 shadow-sm'
 
 <template>
   <div class="space-y-6">
+    <!-- CONDITIONS GÉNÉRALES : information des clients qui n'ont pas lu la version en vigueur -->
+    <BandeauConditions />
+
     <div v-if="chargement" class="flex flex-col items-center py-16 gap-3" role="status">
       <div class="w-10 h-10 border-[3px] border-foret border-t-transparent rounded-full animate-spin motion-reduce:animate-none" aria-hidden="true"></div>
       <p class="text-gris text-sm font-medium">Chargement de vos commandes…</p>

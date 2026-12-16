@@ -52,7 +52,7 @@
                   :input-options="{ placeholder: 'Ex : 01 97 00 00 00', type: 'tel' }"
                   :dropdown-options="{ showFlags: true, showSearchBox: true, searchBoxPlaceholder: 'Rechercher un pays' }"
                 ></vue-tel-input>
-                <p class="text-xs text-gris mt-1">Ce numéro sera utilisé pour vos commandes et livraisons.</p>
+                <p class="text-xs text-gris mt-1">Ce numéro sert à vos commandes, à vos livraisons et à vous proposer le renouvellement de votre pack sur WhatsApp. Vous pouvez refuser ces rappels à tout moment.</p>
             </div>
 
             <div>
@@ -75,6 +75,28 @@
                 <input v-model="formRegister.accepteOffres" type="checkbox" class="accent-foret w-5 h-5 mt-0.5 shrink-0" />
                 <span>{{ CASE_OFFRES }}</span>
             </label>
+
+            <!-- Conditions générales : case obligatoire, jamais cochée d'avance ; liens dans un nouvel onglet (le formulaire reste) -->
+            <div>
+                <label class="flex items-start gap-3 text-sm text-noir cursor-pointer">
+                    <input
+                      ref="caseConditions"
+                      v-model="formRegister.accepteConditions"
+                      type="checkbox"
+                      aria-required="true"
+                      :aria-invalid="erreurConditions ? 'true' : undefined"
+                      :aria-describedby="erreurConditions ? 'erreur-conditions' : undefined"
+                      class="accent-foret w-5 h-5 mt-0.5 shrink-0"
+                    />
+                    <span>
+                      J'ai lu et j'accepte les
+                      <RouterLink to="/conditions-generales" target="_blank" class="font-semibold text-foret underline underline-offset-2">conditions générales<span class="sr-only"> (nouvel onglet)</span></RouterLink>.
+                      J'ai pris connaissance de la
+                      <RouterLink to="/confidentialite" target="_blank" class="font-semibold text-foret underline underline-offset-2">politique de confidentialité<span class="sr-only"> (nouvel onglet)</span></RouterLink>.
+                    </span>
+                </label>
+                <p v-if="erreurConditions" id="erreur-conditions" role="alert" class="text-xs font-semibold text-red-700 mt-1">Cochez la case pour accepter les conditions générales.</p>
+            </div>
 
             <button 
             type="submit" 
@@ -99,9 +121,9 @@
 <script setup lang="ts">
 import { messageErreur } from '@/services/erreurs'
 import PanneauMarque from '@/components/ui/PanneauMarque.vue'
-import { ref, h, defineAsyncComponent } from 'vue';
+import { ref, h, defineAsyncComponent, useTemplateRef, watch } from 'vue';
 import axios from 'axios';
-import { useRouter } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { useToast } from 'vue-toastification';
 import LienAccueil from '@/components/ui/LienAccueil.vue';
 import { CASE_OFFRES } from '@/config/messagesGroupes';
@@ -116,17 +138,27 @@ const VueTelInput = defineAsyncComponent({
   delay: 0,
 })
 
-const formRegister = ref({ username: '', email: '', password: '', telephone:'', accepteOffres: false })
+const formRegister = ref({ username: '', email: '', password: '', telephone:'', accepteOffres: false, accepteConditions: false })
 const isLoading = ref(false)
 const router = useRouter()
 const toast = useToast()
 
+// Le serveur refuse aussi l'inscription sans acceptation (il enregistre la version et la date)
+const erreurConditions = ref(false)
+const caseConditions = useTemplateRef<HTMLInputElement>('caseConditions')
+watch(() => formRegister.value.accepteConditions, coche => { if (coche) erreurConditions.value = false })
+
 const handleRegister = async () => {
+  if (!formRegister.value.accepteConditions) {
+    erreurConditions.value = true
+    caseConditions.value?.focus()
+    return
+  }
   isLoading.value = true
   try {
     const response = await axios.post('api/auth/register', formRegister.value)
     toast.success(response.data.message || "Inscription réussie !")
-    formRegister.value = { username: '', email: '', password: '', telephone:'', accepteOffres: false } // Reset
+    formRegister.value = { username: '', email: '', password: '', telephone:'', accepteOffres: false, accepteConditions: false } // Reset
     router.push('/login') // Redirige vers la page de connexion
   } catch (error) {
     toast.error(messageErreur(error, "Une erreur est survenue lors de l'inscription."))

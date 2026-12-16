@@ -55,10 +55,10 @@ function ancienneFaq() {
     `Vous payez à la livraison, une fois vos vivres reçus, par ${PAIEMENT_ANNONCE.value}. Rien n'est à régler à l'avance.`,
     'À Cotonou et à Abomey-Calavi, dans 22 zones de livraison couvrant leurs arrondissements. Indiquez votre quartier à la commande : nous confirmons la zone avec vous.',
     `Nous livrons à jour fixe${jours ? `, ${jours}` : ''} : le jour et le créneau vous sont confirmés à la commande. Le livreur vous appelle avant d'arriver. Nous répondons sur WhatsApp : ${HORAIRES.value}.`,
-    `Les ${PRODUITS_INCLUS.length} produits de base (riz local, gari, haricots, huile, tomates, oignons…), en quantités adaptées à la formule et à la taille de votre foyer. Le contenu exact peut varier selon les saisons. La formule Essentiel ne contient pas d'huile de palme.`,
+    `Les ${PRODUITS_INCLUS.length} produits de base (riz local, gari, haricots, huile, tomates, oignons…), en quantités adaptées à la formule et à la taille de votre foyer. Le contenu exact peut varier selon les saisons.`,
     'C\'est la garantie Ahitché : tout produit manquant ou abîmé est remplacé à l\'identique à la livraison suivante.',
     'Avant la fin de votre pack, nous vous recontactons sur WhatsApp pour le renouveler si vous le souhaitez. Vous pouvez aussi ajouter des compléments de la semaine à votre commande.',
-    'Nous n\'utilisons vos coordonnées (nom, téléphone, adresse) que pour préparer et livrer vos commandes et assurer votre suivi. Elles ne sont ni vendues ni cédées.',
+    'Nous utilisons vos coordonnées (nom, téléphone, adresse, e-mail) pour préparer et livrer vos commandes, vous proposer leur renouvellement, assurer votre suivi et vous présenter nos offres, que vous pouvez refuser à tout moment. Elles ne sont ni vendues ni cédées.',
   ]
 }
 const ancienResume = () => `Trois formules, ${PRODUITS_INCLUS.length} produits de base, ${LIVRAISON_ANNONCE.value.toLowerCase()} et paiement à la livraison : le ravitaillement de votre foyer, sans passer vos samedis au marché.`
@@ -76,7 +76,7 @@ describe('textes par défaut : rendu identique à celui d’avant les variables'
       'Comment passer commande ?', 'Quand et comment je paie ?', 'Où livrez-vous ?', 'Quand suis-je livré ?', 'Que contient un pack ?',
       'Et si un produit manque ou arrive abîmé ?', 'Comment se passe le renouvellement ?', 'Que faites-vous de mes données ?',
     ])
-    expect(FAQ.value[7]!.lien).toEqual({ texte: 'Mentions légales et données personnelles', vers: '/mentions-legales' })
+    expect(FAQ.value[7]!.lien).toEqual({ texte: 'Politique de confidentialité', vers: '/confidentialite' })
     expect(FAQ.value.filter(q => q.lien)).toHaveLength(1)
   })
   it('« Quand suis-je livré ? » se lit bien avec et sans jours publiés', () => {

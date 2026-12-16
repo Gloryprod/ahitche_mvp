@@ -49,6 +49,18 @@ export const routes: RouteRecordRaw[] = [
     meta: { hideNavigation: true }
   },
   {
+    path: '/conditions-generales',
+    name: 'conditions-generales',
+    component: () => import('@/views/ConditionsGeneralesView.vue'),
+    meta: { hideNavigation: true }
+  },
+  {
+    path: '/confidentialite',
+    name: 'confidentialite',
+    component: () => import('@/views/ConfidentialiteView.vue'),
+    meta: { hideNavigation: true }
+  },
+  {
     path: '/enquete',
     name: 'enquete',
     component: () => import('@/views/EnqueteView.vue'),

@@ -25,6 +25,10 @@ export const INFOS_PAR_DEFAUT: InfosSite = {
   joursLivraison: '', // Ex : « le mardi et le samedi »
   // Paiement à la livraison (D-06) : Mobile Money ou espèces
   paiement: 'MTN MoMo, Moov Money ou espèces',
+  // Mentions légales, CG et politique de confidentialité : saisis dans « Site public », rien par défaut (ligne masquée)
+  editeur: '',
+  responsablePublication: '',
+  responsableDonnees: '',
 }
 
 // État partagé : valeurs du code, puis valeurs publiées dès leur arrivée
@@ -40,6 +44,9 @@ export function appliquerInfos(recu: unknown) {
   infosSite.tiktok = valeurs.tiktok
   infosSite.joursLivraison = valeurs.joursLivraison
   infosSite.paiement = valeurs.paiement
+  infosSite.editeur = valeurs.editeur
+  infosSite.responsablePublication = valeurs.responsablePublication
+  infosSite.responsableDonnees = valeurs.responsableDonnees
 }
 
 export const WHATSAPP_NUMERO = computed(() => infosSite.whatsappNumero)

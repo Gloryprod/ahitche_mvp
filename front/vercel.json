@@ -23,7 +23,7 @@
       "destination": "https://api.ahitchebj.com/api/public/llms.txt"
     },
     {
-      "source": "/(blog|login|register|reset-password|mentions-legales|enquete|desabonnement)",
+      "source": "/(blog|login|register|reset-password|mentions-legales|conditions-generales|confidentialite|enquete|desabonnement)",
       "destination": "/app.html"
     },
     {
