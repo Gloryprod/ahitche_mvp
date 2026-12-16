@@ -27,6 +27,8 @@ const userSchema = new mongoose.Schema({
     desinscritMessagesLe: { type: Date, default: null },
     // Accord aux offres (case de l'inscription ou de l'onglet Compte) : date de l'accord, gardée comme preuve ; null sans accord
     accepteOffresLe: { type: Date, default: null },
+    // Refus des offres (case décochée dans l'onglet Compte) : plus aucune offre, même après une livraison ; null sans refus
+    refusOffresLe: { type: Date, default: null },
     // Conditions générales (config/conditions.js) : acceptées à l'inscription (case obligatoire), ou lues par un client
     // inscrit avant elles (bandeau « J'ai lu », sans blocage). Version et date gardées comme preuve.
     conditionsAccepteesVersion: { type: String, default: null },
