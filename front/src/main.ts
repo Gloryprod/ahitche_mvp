@@ -1,3 +1,7 @@
+// Polices de la charte, servies par le site (axe des graisses seulement ; le navigateur ne télécharge que
+// l'alphabet utile, latin le plus souvent : ~36 Ko pour Fraunces, ~27 Ko pour Plus Jakarta Sans)
+import '@fontsource-variable/fraunces/wght.css'
+import '@fontsource-variable/plus-jakarta-sans/wght.css'
 import './assets/main.css'
 
 import { createApp } from 'vue'
