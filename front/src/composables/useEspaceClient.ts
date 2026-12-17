@@ -142,7 +142,7 @@ function creerEspaceClient() {
   // « Oui, annuler » (preConfirm), avant l'appel API : ouvert après, il serait bloqué par les navigateurs mobiles.
   async function annulerCommande(commande: CommandeClient) {
     const choix = await Swal.fire({
-      title: `Annuler la commande ${referenceCommande(commande)} ?`,
+      title: `Annuler la commande ${referenceCommande(commande)}\u00a0?`, // Espace insécable : le « ? » ne passe pas seul à la ligne
       text: 'Votre demande d’annulation sera aussi envoyée à Ahitché sur WhatsApp.',
       icon: 'warning', showCancelButton: true, focusCancel: true, confirmButtonColor: '#1A5C38',
       confirmButtonText: 'Oui, annuler', cancelButtonText: 'Non, la garder', customClass: { popup: 'rounded-2xl font-body' },

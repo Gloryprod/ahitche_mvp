@@ -31,7 +31,7 @@ describe('annulation d’une commande par le client', () => {
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
     await espaceClient().annulerCommande(commande)
     expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({
-      title: 'Annuler la commande CMD-001 ?', confirmButtonText: 'Oui, annuler', cancelButtonText: 'Non, la garder', focusCancel: true,
+      title: 'Annuler la commande CMD-001\u00a0?', confirmButtonText: 'Oui, annuler', cancelButtonText: 'Non, la garder', focusCancel: true,
     }))
     expect(api.delete).not.toHaveBeenCalled()
     expect(ouvrir).not.toHaveBeenCalled()
