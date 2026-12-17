@@ -21,9 +21,10 @@
 
         <form @submit.prevent="handleRegister" class="flex flex-col gap-4">
             <div>
-            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Nom complet</label>
+            <label for="inscription-nom" class="block text-xs font-bold text-gris uppercase tracking-wider mb-1">Nom complet</label>
             <input 
-                type="text" 
+                id="inscription-nom"
+                type="text" autocomplete="name" 
                 v-model="formRegister.username" 
                 required 
                 placeholder="Ex: Koffi Bénin"
@@ -32,8 +33,9 @@
             </div>
 
             <div>
-            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Adresse Email</label>
+            <label for="inscription-email" class="block text-xs font-bold text-gris uppercase tracking-wider mb-1">Adresse Email</label>
             <input 
+                id="inscription-email"
                 type="email" autocapitalize="none" autocomplete="email" spellcheck="false" 
                 v-model="formRegister.email" 
                 required 
@@ -43,21 +45,22 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Numéro WhatsApp / Mobile Money <span class="required">*</span></label>
+                <label for="inscription-telephone" class="block text-xs font-bold text-gris uppercase tracking-wider mb-1">Numéro WhatsApp / Mobile Money <span class="required">*</span></label>
                 <vue-tel-input
                   class="champ-telephone w-full text-sm"
                   v-model="formRegister.telephone"
                   default-country="BJ"
                   mode="international"
-                  :input-options="{ placeholder: 'Ex : 01 97 00 00 00', type: 'tel' }"
+                  :input-options="{ id: 'inscription-telephone', placeholder: 'Ex : 01 97 00 00 00', type: 'tel', 'aria-describedby': 'aide-telephone' }"
                   :dropdown-options="{ showFlags: true, showSearchBox: true, searchBoxPlaceholder: 'Rechercher un pays' }"
                 ></vue-tel-input>
-                <p class="text-xs text-gris mt-1">Ce numéro sert à vos commandes, à vos livraisons et à vous proposer le renouvellement de votre pack sur WhatsApp. Vous pouvez refuser ces rappels à tout moment.</p>
+                <p id="aide-telephone" class="text-xs text-gris mt-1">Ce numéro sert à vos commandes, à vos livraisons et à vous proposer le renouvellement de votre pack sur WhatsApp. Vous pouvez refuser ces rappels à tout moment.</p>
             </div>
 
             <div>
-            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Mot de passe</label>
+            <label for="inscription-mot-de-passe" class="block text-xs font-bold text-gris uppercase tracking-wider mb-1">Mot de passe</label>
             <input 
+                id="inscription-mot-de-passe"
                 type="password" 
                 v-model="formRegister.password"
                 required

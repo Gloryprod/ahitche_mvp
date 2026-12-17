@@ -71,4 +71,18 @@ describe('inscription : conditions générales et accord aux offres', () => {
     const vue = await monter()
     expect(vue.text()).toContain('Ce numéro sert à vos commandes, à vos livraisons et à vous proposer le renouvellement de votre pack sur WhatsApp. Vous pouvez refuser ces rappels à tout moment.')
   })
+
+  it('chaque étiquette est reliée à son champ (lecteurs d’écran)', async () => {
+    const vue = await monter()
+    // Le champ téléphone est chargé à la demande (defineAsyncComponent) : on attend qu'il apparaisse
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(vue.find('input#inscription-telephone').exists()).toBe(true)
+    })
+    for (const id of ['inscription-nom', 'inscription-email', 'inscription-telephone', 'inscription-mot-de-passe']) {
+      expect(vue.find(`label[for="${id}"]`).exists()).toBe(true)
+      expect(vue.find(`input#${id}`).exists()).toBe(true)
+    }
+    expect(vue.get('input#inscription-telephone').attributes('aria-describedby')).toBe('aide-telephone')
+  })
 })
