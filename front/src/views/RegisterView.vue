@@ -28,7 +28,7 @@
                 v-model="formRegister.username" 
                 required 
                 placeholder="Ex: Koffi Bénin"
-                class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+                class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
             />
             </div>
 
@@ -40,7 +40,7 @@
                 v-model="formRegister.email" 
                 required 
                 placeholder="exemple@domaine.com"
-                class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+                class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
             />
             </div>
 
@@ -68,7 +68,7 @@
                 autocomplete="new-password"
                 aria-describedby="aide-mot-de-passe"
                 placeholder="••••••••"
-                class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+                class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
             />
             <p id="aide-mot-de-passe" class="text-xs text-gris mt-1">5 caractères minimum.</p>
             </div>
@@ -186,7 +186,7 @@ const login = () => {
 <style scoped>
 /* Aligne vue-tel-input sur les autres champs du formulaire (charte Ahitché) */
 .champ-telephone {
-  border: 1px solid #e5e7eb; /* gray-200, comme les autres champs */
+  border: 1px solid var(--color-creme2); /* comme les autres champs */
   border-radius: 0.75rem;
   background: #fff;
   transition: border-color 0.2s, box-shadow 0.2s;
