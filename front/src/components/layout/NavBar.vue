@@ -73,6 +73,7 @@ const openLoginModal = () => {
 
 const closeLoginModal = () => {
   isLoginModalOpen.value = false
+  isForgotPassword.value = false // La fenêtre se rouvre toujours sur la connexion
   if (!isMenuOpen.value) document.body.style.overflow = ''
   declencheur?.focus()
   declencheur = null

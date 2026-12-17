@@ -43,15 +43,23 @@ describe('fenêtre de connexion du menu', () => {
     vue.unmount()
   })
 
-  it('Échap ferme la fenêtre et rend le focus au bouton « Connexion »', async () => {
+  it('Échap ferme la fenêtre, rend le focus au bouton « Connexion », et la fenêtre se rouvre sur la connexion', async () => {
     const vue = await monter()
     bouton().focus()
     bouton().click()
+    await flushPromises()
+    ;[...document.querySelectorAll('button')].find(b => b.textContent!.includes('Mot de passe oublié'))!.click()
     await flushPromises()
     touche('Escape')
     await flushPromises()
     expect(fenetre()).toBeNull()
     expect(document.activeElement).toBe(bouton())
+
+    // Rouverte : toujours sur la connexion, pas sur « Mot de passe oublié »
+    bouton().click()
+    await flushPromises()
+    expect(document.getElementById(fenetre()!.getAttribute('aria-labelledby')!)!.textContent).toBe('Connexion')
+    expect(document.activeElement!.id).toBe('fenetre-email')
     vue.unmount()
   })
 
