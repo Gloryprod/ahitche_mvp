@@ -26,13 +26,14 @@
 
                 <form @submit.prevent="handleForgotPassword" class="flex flex-col gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Adresse Email</label>
+                        <label for="oubli-email" class="block text-xs font-bold text-gris uppercase tracking-wider mb-1">Adresse Email</label>
                         <input 
+                          id="oubli-email"
                           type="email" autocapitalize="none" autocomplete="email" spellcheck="false" 
                           v-model="forgotEmail" 
                           required 
                           placeholder="exemple@domaine.com"
-                          class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+                          class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
                         />
                     </div>
 
@@ -60,19 +61,20 @@
 
                 <form @submit.prevent="handleLogin" @focusin.once="prechargerEspaces" class="flex flex-col gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Adresse Email</label>
+                        <label for="connexion-email" class="block text-xs font-bold text-gris uppercase tracking-wider mb-1">Adresse Email</label>
                         <input 
+                          id="connexion-email"
                           type="email" autocapitalize="none" autocomplete="email" spellcheck="false" 
                           v-model="formLogin.email" 
                           required 
                           placeholder="exemple@domaine.com"
-                          class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+                          class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
                         />
                     </div>
 
                     <div>
                         <div class="flex justify-between items-center mb-1">
-                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Mot de passe</label>
+                            <label for="connexion-mot-de-passe" class="block text-xs font-bold text-gris uppercase tracking-wider">Mot de passe</label>
                             <button 
                               type="button" 
                               @click="isForgotPassword = true" 
@@ -82,11 +84,12 @@
                             </button>
                         </div>
                         <input 
+                          id="connexion-mot-de-passe"
                           type="password" autocomplete="current-password"
                           v-model="formLogin.password" 
                           required 
                           placeholder="••••••••"
-                          class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+                          class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
                         />
                     </div>
 
@@ -113,7 +116,7 @@
 <script setup lang="ts">
 import { messageErreur } from '@/services/erreurs'
 import PanneauMarque from '@/components/ui/PanneauMarque.vue'
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { chargerEspaceAdmin, chargerEspaceClient, chargerTableauDeBord } from '@/router/routes';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
@@ -136,6 +139,9 @@ const pageDemandee = computed(() => {
   const cible = route.query.redirect
   return typeof cible === 'string' && /^\/(?![/\\])/.test(cible) && !cible.includes('://') ? cible : null
 })
+// Passage entre la connexion et « Mot de passe oublié » : le focus va au champ du formulaire affiché
+// (sinon il se perd avec le bouton qui disparaît)
+watch(isForgotPassword, oubli => nextTick(() => document.getElementById(oubli ? 'oubli-email' : 'connexion-email')?.focus()))
 const sessionExpiree = computed(() => route.query.session === 'expiree')
 const sessionInactivite = computed(() => route.query.session === 'inactivite')
 
