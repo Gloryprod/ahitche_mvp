@@ -9,6 +9,6 @@ import { EMAIL_CONTACT } from '@/config/conditions'
   <span>
     WhatsApp au
     <a :href="lienWhatsApp()" target="_blank" rel="noopener noreferrer" class="whitespace-nowrap">{{ WHATSAPP_AFFICHAGE }}<span class="sr-only"> (WhatsApp, nouvel onglet)</span></a>
-    ({{ HORAIRES }}). E-mail : <a :href="`mailto:${EMAIL_CONTACT}`" class="break-all">{{ EMAIL_CONTACT }}</a>.
+    ({{ HORAIRES }}). E-mail : <a :href="`mailto:${EMAIL_CONTACT}`" class="break-words">{{ EMAIL_CONTACT }}</a>.
   </span>
 </template>

@@ -9,7 +9,7 @@ import BandeauConditions from '../BandeauConditions.vue'
 type Requete = (url: string, corps?: unknown) => Promise<{ data: unknown }>
 vi.mock('@/stores/api', () => ({ default: { post: vi.fn<Requete>() } }))
 const utilisateur = ref<Record<string, unknown> | null>(null)
-const checkSession = vi.fn()
+const checkSession = vi.fn<() => Promise<void>>()
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: utilisateur, checkSession }) }))
 const post = vi.mocked(api.post)
 

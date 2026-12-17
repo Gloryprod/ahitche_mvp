@@ -173,7 +173,7 @@ const USAGES: Usage[] = [
         <ul>
           <li v-for="[libelle, texte] in u.points" :key="libelle">
             <strong>{{ libelle }} :</strong>
-            <template v-if="typeof texte === 'string'"> {{ texte }}</template>
+            <template v-if="typeof texte === 'string'">{{ ' ' + texte }}</template>
             <ul v-else>
               <li v-for="ligne in texte" :key="ligne">{{ ligne }}</li>
             </ul>

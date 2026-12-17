@@ -53,6 +53,7 @@ describe('éditeur et responsables (« Site public »)', () => {
 
     const pc = (await monter(ConfidentialiteView, '/confidentialite')).text()
     expect(pc).not.toContain('Responsable de vos données')
+    expect(pc).toContain('Données : nom complet') // Espace après le libellé en gras (défaut du testeur, 17/12)
     for (const texte of [ml, cg, pc]) {
       expect(texte).not.toMatch(/À CONFIRMER|\[C\d/)
       expect(texte).toContain('contact@ahitchebj.com')
