@@ -126,7 +126,10 @@ import { messageErreur } from '@/services/erreurs'
 import PanneauMarque from '@/components/ui/PanneauMarque.vue'
 import { ref, h, defineAsyncComponent, useTemplateRef, watch } from 'vue';
 import axios from 'axios';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
+import { espaceParDefaut } from '@/config/roles';
+import { cheminInterne } from '@/services/redirection';
 import { useToast } from 'vue-toastification';
 import LienAccueil from '@/components/ui/LienAccueil.vue';
 import { CASE_OFFRES } from '@/config/messagesGroupes';
@@ -144,6 +147,10 @@ const VueTelInput = defineAsyncComponent({
 const formRegister = ref({ username: '', email: '', password: '', telephone:'', accepteOffres: false, accepteConditions: false })
 const isLoading = ref(false)
 const router = useRouter()
+const route = useRoute()
+const authStore = useAuthStore()
+// Page demandée avant l'inscription (venue de la connexion) : uniquement un chemin interne au site
+const pageDemandee = cheminInterne(route.query.redirect)
 const toast = useToast()
 
 // Le serveur refuse aussi l'inscription sans acceptation (il enregistre la version et la date)
@@ -161,8 +168,10 @@ const handleRegister = async () => {
   try {
     const response = await axios.post('api/auth/register', formRegister.value)
     toast.success(response.data.message || "Inscription réussie !")
-    formRegister.value = { username: '', email: '', password: '', telephone:'', accepteOffres: false, accepteConditions: false } // Reset
-    router.push('/login') // Redirige vers la page de connexion
+    // Le serveur a ouvert la session : on la relit, puis le client arrive dans son espace (ou la page demandée).
+    // « replace » : le bouton retour ne ramène pas sur le formulaire d'inscription.
+    await authStore.checkSession()
+    router.replace(pageDemandee ?? espaceParDefaut('user'))
   } catch (error) {
     toast.error(messageErreur(error, "Une erreur est survenue lors de l'inscription."))
   } finally {
@@ -171,7 +180,7 @@ const handleRegister = async () => {
 }
 
 const login = () => {
-  router.push('/login')
+  router.push({ path: '/login', query: pageDemandee ? { redirect: pageDemandee } : {} })
 }
 </script>
 <style scoped>

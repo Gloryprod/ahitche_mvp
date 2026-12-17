@@ -7,20 +7,23 @@ import RegisterView from '../RegisterView.vue'
 // Panneau de la marque : son logo (fichier de public/) ne se charge pas dans les tests
 vi.mock('@/components/ui/PanneauMarque.vue', () => ({ default: { render: () => null } }))
 vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn<(m: string) => void>(), error: vi.fn<(m: string) => void>() }) }))
+const checkSession = vi.fn<() => Promise<void>>()
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ checkSession }) }))
 
-async function monter() {
+async function monterAvecRouteur(adresse = '/register') {
   const vide = { template: '<div />' }
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      ...['/', '/login', '/conditions-generales', '/confidentialite'].map(path => ({ path, component: vide })),
+      ...['/', '/login', '/conditions-generales', '/confidentialite', '/dashboard/user', '/dashboard/user/commandes'].map(path => ({ path, component: vide })),
       { path: '/register', component: RegisterView },
     ],
   })
-  await router.push('/register')
+  await router.push(adresse)
   await router.isReady()
-  return mount(RegisterView, { global: { plugins: [router] } })
+  return { router, vue: mount(RegisterView, { global: { plugins: [router] } }) }
 }
+const monter = async () => (await monterAvecRouteur()).vue
 const caseDe = (vue: VueWrapper, debut: string) => vue.findAll('label').find(l => l.text().startsWith(debut))!.get('input[type="checkbox"]')
 const envoyer = async (vue: VueWrapper) => {
   await vue.get('form').trigger('submit')
@@ -40,14 +43,36 @@ describe('inscription : conditions générales et accord aux offres', () => {
     expect((caseConditions.element as HTMLInputElement).checked).toBe(false)
 
     await caseConditions.setValue(true)
-    await envoyer(vue)
-    expect(post).toHaveBeenLastCalledWith('api/auth/register', expect.objectContaining({ accepteConditions: true, accepteOffres: false }))
-
-    // Formulaire vidé après l'inscription : la case des conditions est à recocher
-    await caseConditions.setValue(true)
     await caseOffres.setValue(true)
     await envoyer(vue)
     expect(post).toHaveBeenLastCalledWith('api/auth/register', expect.objectContaining({ accepteConditions: true, accepteOffres: true }))
+  })
+
+  it('connecte le client d’office : session relue, puis son espace', async () => {
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: { message: 'Compte créé' } })
+    checkSession.mockClear()
+    const { router, vue } = await monterAvecRouteur()
+    await caseDe(vue, 'J\'ai lu et j\'accepte les conditions générales').setValue(true)
+    await envoyer(vue)
+    expect(checkSession).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.fullPath).toBe('/dashboard/user')
+  })
+
+  it('ramène à la page demandée (chemin interne seulement), et la garde vers la connexion', async () => {
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: {} })
+    let { router, vue } = await monterAvecRouteur('/register?redirect=/dashboard/user/commandes')
+    await vue.get('button.cursor-pointer.text-foret').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/login?redirect=/dashboard/user/commandes')
+    await router.push('/register?redirect=/dashboard/user/commandes')
+    await caseDe(vue, 'J\'ai lu et j\'accepte les conditions générales').setValue(true)
+    await envoyer(vue)
+    expect(router.currentRoute.value.fullPath).toBe('/dashboard/user/commandes')
+
+    ;({ router, vue } = await monterAvecRouteur('/register?redirect=//exemple.com'))
+    await caseDe(vue, 'J\'ai lu et j\'accepte les conditions générales').setValue(true)
+    await envoyer(vue)
+    expect(router.currentRoute.value.fullPath).toBe('/dashboard/user')
   })
 
   it('bloque l’inscription sans la case des conditions générales, avec son message', async () => {

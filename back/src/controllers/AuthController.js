@@ -78,10 +78,13 @@ async function register(req, res) {
         });
         await newUser.save();
 
+        // Le nouveau client est connecté d'office : il n'a pas à retaper son e-mail et son mot de passe
+        ouvrirSession(res, newUser);
+
         // Appel de la fonction
         await emailService.sendWelcomeEmail(email, username);
 
-        res.status(201).json({ message: "Utilisateur créé avec succès !" });
+        res.status(201).json({ message: "Compte créé : bienvenue chez Ahitché !" });
     } catch (error) {
         res.status(500).json({ message: "Erreur serveur lors de l'inscription." });
     }
