@@ -10,7 +10,7 @@ const router = createRouter({
 })
 
 // Titre de l'onglet : propre à chaque page (accessibilité, historique du navigateur, partage)
-const TITRE_ACCUEIL = 'Ahitché | Suivi Alimentaire Personnalisé & Ravitaillement Régulier à domicile au Bénin'
+const TITRE_ACCUEIL = 'Ahitché | Vos vivres livrés chez vous à Cotonou et Abomey-Calavi'
 const TITRES: Record<string, string> = {
   register: 'Créer un compte', login: 'Connexion', blog: 'Actualités et médias', 'blog-article': 'Actualités', 'mentions-legales': 'Mentions légales',
   ResetPassword: 'Nouveau mot de passe', 'user-dashboard': 'Mon espace', 'page-introuvable': 'Page introuvable',
