@@ -21,7 +21,7 @@ watch(() => route.path, () => {
 <template>
   <div class="min-h-screen bg-[#f3f2f9] font-body text-noir antialiased flex flex-col lg:block">
     
-    <header class="lg:hidden bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-xs">
+    <header class="lg:hidden bg-white border-b border-creme2 px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-xs">
       <div class="flex items-center gap-2">
         <span class="w-2.5 h-2.5 rounded-full bg-foret"></span>
         <span class="font-display font-bold text-sm text-noir">Ahitché Back Office</span>
@@ -56,7 +56,7 @@ watch(() => route.path, () => {
             isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
           ]"
         >
-          <div class="p-4 flex justify-end lg:hidden border-b border-gray-50">
+          <div class="p-4 flex justify-end lg:hidden border-b border-creme2">
             <button type="button" @click="isMobileMenuOpen = false" aria-label="Fermer le menu" class="p-1.5 bg-creme text-gris rounded-lg">
               <X class="w-4 h-4" />
             </button>

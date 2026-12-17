@@ -246,12 +246,12 @@ const showNotification = (text: string, type: string) => {
   <div class="space-y-6 animate-fadeIn text-xs font-medium text-gris">
     
     <!-- En-tête de la page -->
-    <div class="bg-white p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 pb-4">
+    <div class="bg-white p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-creme2 pb-4">
       <h1 class="font-display font-bold text-xl text-noir">Articles du blog</h1>
       <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
         <div class="relative w-full sm:w-60">
           <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gris stroke-[2.5]" />
-          <input v-model="search" type="text" placeholder="Rechercher un titre..." class="w-full pl-9 pr-4 py-2 bg-[#f9f9fb] border border-gray-200 rounded-xl text-xs font-medium text-noir focus:outline-none focus:border-foret focus:bg-white transition-all" />
+          <input v-model="search" type="text" placeholder="Rechercher un titre..." class="w-full pl-9 pr-4 py-2 bg-[#f9f9fb] border border-creme2 rounded-xl text-xs font-medium text-noir focus:outline-none focus:border-foret focus:bg-white transition-all" />
         </div>
         <button @click="openCreateMode" class="cursor-pointer flex items-center gap-1.5 px-4 py-2 bg-foret text-white text-xs font-bold rounded-xl hover:bg-opacity-95 transition-all shadow-sm shrink-0">
           <Plus class="w-3.5 h-3.5 stroke-3" /> Ajouter
@@ -265,7 +265,7 @@ const showNotification = (text: string, type: string) => {
     </div>
 
     <!-- Barre de statistiques / compteur -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 bg-white p-4 rounded-2xl shadow-2xs">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-creme2 bg-white p-4 rounded-2xl shadow-2xs">
       <div class="flex items-center gap-2 text-xs font-semibold text-gris">
         <span>Contenus répertoriés</span>
         <span class="px-2.5 py-1 bg-foret/10 text-foret rounded-full font-bold text-[11px]">{{ data?.total || 0 }}</span>
@@ -276,14 +276,14 @@ const showNotification = (text: string, type: string) => {
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
       
       <!-- Liste/Table des contenus -->
-      <div :class="[showFormPanel || showDetailPanel ? 'lg:col-span-2' : 'lg:col-span-3', 'bg-white rounded-2xl border border-gray-100 shadow-3xs overflow-hidden transition-all']">
+      <div :class="[showFormPanel || showDetailPanel ? 'lg:col-span-2' : 'lg:col-span-3', 'bg-white rounded-2xl border border-creme2 shadow-3xs overflow-hidden transition-all']">
         <div v-if="isLoading" class="text-sm font-medium text-gris p-6 text-center">Chargement des contenus...</div>
         <div v-else-if="isError" class="p-4 bg-red-50 text-red-700 text-sm rounded-xl m-4 border">Erreur: {{ error?.message }}</div>
 
         <div v-defilable="'Contenus publiés'" v-else class="p-4 overflow-x-auto">
           <table class="w-full text-left border-collapse min-w-162.5">
             <thead>
-              <tr class="bg-gray-50/70 border-b border-gray-100 text-[10px] font-bold uppercase tracking-wider text-gris">
+              <tr class="bg-creme/70 border-b border-creme2 text-[10px] font-bold uppercase tracking-wider text-gris">
                 <th class="py-3 px-4">Titre</th>
                 <th class="py-3 px-4">Type</th>
                 <th class="py-3 px-4">Catégorie</th>
@@ -292,11 +292,11 @@ const showNotification = (text: string, type: string) => {
                 <th class="py-3 px-4 text-center">Actions</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50 text-noir">
-              <tr v-for="post in data?.posts" :key="post._id" class="hover:bg-gray-50/50 transition-colors">
+            <tbody class="divide-y divide-creme2 text-noir">
+              <tr v-for="post in data?.posts" :key="post._id" class="hover:bg-creme/50 transition-colors">
                 <td class="py-3 px-4 font-bold max-w-[220px] truncate" :title="post.title">{{ post.title }}</td>
                 <td class="py-3 px-4">
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase" :class="post.type === 'video' ? 'bg-purple-50 text-purple-700' : post.type === 'blog' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase" :class="post.type === 'video' ? 'bg-purple-50 text-purple-700' : post.type === 'blog' ? 'bg-blue-50 text-blue-700' : 'bg-foret/10 text-foret'">
                     <Video v-if="post.type === 'video'" class="w-3 h-3" />
                     <FileText v-else-if="post.type === 'blog'" class="w-3 h-3" />
                     <Newspaper v-else class="w-3 h-3" />
@@ -312,7 +312,7 @@ const showNotification = (text: string, type: string) => {
                 <td class="py-3 px-4 text-right font-mono text-gris">{{ new Date(post.createdAt).toLocaleDateString() }}</td>
                 <td class="py-3 px-4">
                   <div class="flex items-center justify-center gap-2">
-                    <button @click="openDetailMode(post)" class="cursor-pointer p-1.5 text-gris hover:text-noir hover:bg-gray-100 rounded-lg transition-colors" aria-label="Voir le détail"><Eye class="w-3.5 h-3.5" /></button>
+                    <button @click="openDetailMode(post)" class="cursor-pointer p-1.5 text-gris hover:text-noir hover:bg-creme2 rounded-lg transition-colors" aria-label="Voir le détail"><Eye class="w-3.5 h-3.5" /></button>
                     <button @click="openEditMode(post)" class="cursor-pointer p-1.5 text-gris hover:text-savane hover:bg-amber-50 rounded-lg transition-colors" aria-label="Modifier"><Edit2 class="w-3.5 h-3.5" /></button>
                     <button @click="deletePost(post._id)" class="cursor-pointer p-1.5 text-gris hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" aria-label="Supprimer"><Trash2 class="w-3.5 h-3.5" /></button>
                   </div>
@@ -322,36 +322,36 @@ const showNotification = (text: string, type: string) => {
           </table>
 
           <!-- Controls de Pagination -->
-          <div class="flex items-center justify-between pt-4 border-t border-gray-100 mt-4">
-            <button :disabled="page === 1 || isPlaceholderData" @click="page--" class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold hover:bg-gray-50 disabled:opacity-50 transition-all">← Précédent</button>
-            <span class="bg-gray-100 px-3 py-1.5 rounded-lg text-noir font-bold">Page {{ page }}</span>
-            <button :disabled="!data?.hasMore || isPlaceholderData" @click="page++" class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold hover:bg-gray-50 disabled:opacity-50 transition-all">Suivant →</button>
+          <div class="flex items-center justify-between pt-4 border-t border-creme2 mt-4">
+            <button :disabled="page === 1 || isPlaceholderData" @click="page--" class="px-4 py-2 bg-white border border-creme2 rounded-xl text-xs font-semibold hover:bg-creme disabled:opacity-50 transition-all">← Précédent</button>
+            <span class="bg-creme2 px-3 py-1.5 rounded-lg text-noir font-bold">Page {{ page }}</span>
+            <button :disabled="!data?.hasMore || isPlaceholderData" @click="page++" class="px-4 py-2 bg-white border border-creme2 rounded-xl text-xs font-semibold hover:bg-creme disabled:opacity-50 transition-all">Suivant →</button>
           </div>
         </div>
       </div>
 
       <!-- Panneau Latéral (Formulaire / Fiche Détail) -->
-      <div v-if="showFormPanel || showDetailPanel" class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4 animate-fadeIn sticky top-6">
+      <div v-if="showFormPanel || showDetailPanel" class="bg-white p-5 rounded-2xl border border-creme2 shadow-sm space-y-4 animate-fadeIn sticky top-6">
         
         <div class="flex items-center justify-between border-b pb-2.5">
           <h3 class="font-bold text-noir text-sm">
             <span v-if="showFormPanel">{{ isEditing ? 'Modifier le contenu' : 'Ajouter un contenu' }}</span>
             <span v-else>Fiche de Contenu</span>
           </h3>
-          <button @click="closePanels" class="p-1 bg-gray-50 hover:bg-gray-100 rounded-lg text-gris cursor-pointer" aria-label="Fermer"><X class="w-3.5 h-3.5" /></button>
+          <button @click="closePanels" class="p-1 bg-creme hover:bg-creme2 rounded-lg text-gris cursor-pointer" aria-label="Fermer"><X class="w-3.5 h-3.5" /></button>
         </div>
 
         <!-- FORMULAIRE DE CRÉATION / ÉDITION -->
         <form v-if="showFormPanel" @submit.prevent="handleSubmit" class="space-y-4">
           <div>
             <label class="block mb-1 font-bold text-noir text-[10px] uppercase">Titre</label>
-            <input v-model="form.title" @blur="generateSlug" type="text" placeholder="Titre de l'article ou de la vidéo..." class="w-full px-3 py-2 bg-[#f9f9fb] border border-gray-200 rounded-lg focus:outline-none focus:border-foret" required />
+            <input v-model="form.title" @blur="generateSlug" type="text" placeholder="Titre de l'article ou de la vidéo..." class="w-full px-3 py-2 bg-[#f9f9fb] border border-creme2 rounded-lg focus:outline-none focus:border-foret" required />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block mb-1 font-bold text-noir text-[10px] uppercase">Type de média</label>
-              <select v-model="form.type" class="w-full px-3 py-2 bg-[#f9f9fb] border border-gray-200 rounded-lg focus:outline-none focus:border-foret" required>
+              <select v-model="form.type" class="w-full px-3 py-2 bg-[#f9f9fb] border border-creme2 rounded-lg focus:outline-none focus:border-foret" required>
                 <option value="article">Article</option>
                 <option value="blog">Blog</option>
                 <option value="video">Vidéo</option>
@@ -359,7 +359,7 @@ const showNotification = (text: string, type: string) => {
             </div>
             <div>
               <label class="block mb-1 font-bold text-noir text-[10px] uppercase">Catégorie</label>
-              <input v-model="form.category" type="text" placeholder="Recette, Offres, Actu..." class="w-full px-3 py-2 bg-[#f9f9fb] border border-gray-200 rounded-lg focus:outline-none focus:border-foret" required />
+              <input v-model="form.category" type="text" placeholder="Recette, Offres, Actu..." class="w-full px-3 py-2 bg-[#f9f9fb] border border-creme2 rounded-lg focus:outline-none focus:border-foret" required />
             </div>
           </div>
 
@@ -373,7 +373,7 @@ const showNotification = (text: string, type: string) => {
                 v-model="form.videoUrl" 
                 type="text" 
                 placeholder="https://www.youtube.com/watch?v=..." 
-                class="w-full px-3 py-2 bg-[#f9f9fb] border border-gray-200 rounded-lg focus:outline-none focus:border-foret" 
+                class="w-full px-3 py-2 bg-[#f9f9fb] border border-creme2 rounded-lg focus:outline-none focus:border-foret" 
               />
             </div>
 
@@ -389,7 +389,7 @@ const showNotification = (text: string, type: string) => {
                   accept="video/*" 
                   @change="handleVideoUpload" 
                   :disabled="isUploadingVideo"
-                  class="w-full px-3 py-2 bg-[#f9f9fb] border border-gray-200 rounded-lg text-xs" 
+                  class="w-full px-3 py-2 bg-[#f9f9fb] border border-creme2 rounded-lg text-xs" 
                 />
                 <Loader2 v-if="isUploadingVideo" class="w-4 h-4 animate-spin absolute right-3 top-2.5 text-foret" />
               </div>
@@ -408,7 +408,7 @@ const showNotification = (text: string, type: string) => {
                   accept="image/*" 
                   @change="handleCoverImageUpload" 
                   :disabled="isUploadingImage"
-                  class="w-full px-3 py-2 bg-[#f9f9fb] border border-gray-200 rounded-lg text-xs" 
+                  class="w-full px-3 py-2 bg-[#f9f9fb] border border-creme2 rounded-lg text-xs" 
                 />
                 <Loader2 v-if="isUploadingImage" class="w-4 h-4 animate-spin absolute right-3 top-2.5 text-foret" />
               </div>
@@ -429,12 +429,12 @@ const showNotification = (text: string, type: string) => {
 
           <div>
             <label class="block mb-1 font-bold text-noir text-[10px] uppercase">Chapeau / Résumé</label>
-            <textarea v-model="form.summary" rows="2" placeholder="Accroche courte..." class="w-full px-3 py-2 bg-[#f9f9fb] border border-gray-200 rounded-lg focus:outline-none focus:border-foret"></textarea>
+            <textarea v-model="form.summary" rows="2" placeholder="Accroche courte..." class="w-full px-3 py-2 bg-[#f9f9fb] border border-creme2 rounded-lg focus:outline-none focus:border-foret"></textarea>
           </div>
 
           <div v-if="form.type !== 'video'">
             <label class="block mb-1 font-bold text-noir text-[10px] uppercase">Corps de l'article</label>
-            <textarea v-model="form.content" rows="5" placeholder="Rédigez votre texte ici..." class="w-full px-3 py-2 bg-[#f9f9fb] border border-gray-200 rounded-lg focus:outline-none focus:border-foret font-sans"></textarea>
+            <textarea v-model="form.content" rows="5" placeholder="Rédigez votre texte ici..." class="w-full px-3 py-2 bg-[#f9f9fb] border border-creme2 rounded-lg focus:outline-none focus:border-foret font-sans"></textarea>
           </div>
 
           <div class="flex items-center gap-2 pt-1">
@@ -449,11 +449,11 @@ const showNotification = (text: string, type: string) => {
 
         <!-- PANNEAU APERÇU / DÉTAILS -->
         <div v-if="showDetailPanel && selectedPost" class="space-y-4 text-xs">
-          <div v-if="selectedPost.coverImage" class="rounded-xl overflow-hidden border h-36 bg-gray-100">
+          <div v-if="selectedPost.coverImage" class="rounded-xl overflow-hidden border h-36 bg-creme2">
             <img :src="selectedPost.coverImage" :alt="selectedPost.title" class="w-full h-full object-cover" />
           </div>
 
-          <div class="p-3 bg-gray-50 rounded-xl space-y-2 border">
+          <div class="p-3 bg-creme rounded-xl space-y-2 border">
             <span class="text-[9px] uppercase font-bold text-gris block tracking-wider">Metadonnées du contenu</span>
             <div class="flex justify-between"><strong>Titre :</strong> <span class="text-noir font-bold text-right">{{ selectedPost.title }}</span></div>
             <div class="flex justify-between"><strong>Format :</strong> <span class="capitalize font-bold">{{ selectedPost.type }}</span></div>
@@ -463,7 +463,7 @@ const showNotification = (text: string, type: string) => {
 
           <div v-if="selectedPost.summary" class="space-y-1">
             <span class="text-[10px] uppercase font-bold text-gris tracking-wider block">Résumé</span>
-            <p class="p-2.5 bg-gray-50/50 rounded-xl border text-gris italic">{{ selectedPost.summary }}</p>
+            <p class="p-2.5 bg-creme/50 rounded-xl border text-gris italic">{{ selectedPost.summary }}</p>
           </div>
 
           <div v-if="selectedPost.videoUrl" class="space-y-1">
@@ -473,7 +473,7 @@ const showNotification = (text: string, type: string) => {
 
           <div v-if="selectedPost.content" class="space-y-1">
             <span class="text-[10px] uppercase font-bold text-gris tracking-wider block">Aperçu Texte</span>
-            <p class="p-2.5 bg-white rounded-xl border text-gray-700 max-h-40 overflow-y-auto whitespace-pre-wrap font-sans">{{ selectedPost.content }}</p>
+            <p class="p-2.5 bg-white rounded-xl border text-noir max-h-40 overflow-y-auto whitespace-pre-wrap font-sans">{{ selectedPost.content }}</p>
           </div>
 
           <button @click="openEditMode(selectedPost!)" class="cursor-pointer w-full py-2 bg-amber-50 text-savane font-bold rounded-xl border border-amber-200 transition-colors flex items-center justify-center gap-1">

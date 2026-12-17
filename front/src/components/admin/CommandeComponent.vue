@@ -205,7 +205,7 @@ const handleDeleteClick = async(orderId: string) => {
 const ongletsStatut: (StatutCommande | 'Toutes')[] = ['Toutes', ...STATUTS]
 
 const paiementStyles: Record<string, string> = {
-  'Mobile Money': 'bg-emerald-50 text-emerald-700 border-emerald-200/60',
+  'Mobile Money': 'bg-foret/10 text-foret border-foret/15',
   'Espèces': 'bg-amber-50 text-amber-700 border-amber-200/60',
   'Acompte': 'bg-sky-50 text-sky-700 border-sky-200/60'
 }
@@ -246,7 +246,7 @@ const handleAchatLibreModifie = (message: string) => {
 
 <template>
   <div class="space-y-6">
-    <div class="bg-white p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 pb-4">
+    <div class="bg-white p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-creme2 pb-4">
       <h1 class="font-display font-bold text-xl text-noir">Commandes & Clients</h1>
 
       <div v-if="ecriture" ref="zoneMenuNouvelle" class="relative" @keydown.esc="menuNouvelle = false">
@@ -269,7 +269,7 @@ const handleAchatLibreModifie = (message: string) => {
       </div>
     </div>
 
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 bg-white p-4 rounded-2xl shadow-2xs">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-creme2 bg-white p-4 rounded-2xl shadow-2xs">
       <div class="flex items-center gap-2 text-xs font-semibold text-gris">
         <span>{{ statutActif === 'Toutes' ? 'Toutes les commandes' : `Commandes : ${statutActif.toLowerCase()}` }}</span>
         <span class="px-2.5 py-1 bg-foret/10 text-foret rounded-full font-bold text-[11px]">{{ data?.total || 0 }}</span>
@@ -280,7 +280,7 @@ const handleAchatLibreModifie = (message: string) => {
       {{ notification.text }}
     </div>
 
-    <div v-if="isLoading" class="text-sm font-medium text-gris py-12 text-center bg-white rounded-2xl border border-gray-100 shadow-sm">
+    <div v-if="isLoading" class="text-sm font-medium text-gris py-12 text-center bg-white rounded-2xl border border-creme2 shadow-sm">
       <span class="inline-block animate-pulse">Chargement initial des commandes...</span>
     </div>
     
@@ -288,27 +288,27 @@ const handleAchatLibreModifie = (message: string) => {
       Erreur : {{ error?.message || "Impossible de charger la liste." }}
     </div>
 
-    <div v-else :style="{ opacity: isPlaceholderData ? 0.6 : 1 }" class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-5 transition-opacity duration-200">
+    <div v-else :style="{ opacity: isPlaceholderData ? 0.6 : 1 }" class="bg-white rounded-2xl border border-creme2 shadow-sm p-5 space-y-5 transition-opacity duration-200">
       
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-50 pb-2">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-creme2 pb-2">
         <div class="flex gap-5 text-xs font-semibold text-gris overflow-x-auto whitespace-nowrap">
           <button v-for="onglet in ongletsStatut" :key="onglet" @click="statutActif = onglet" :class="['pb-2 border-b-2 transition-all cursor-pointer', statutActif === onglet ? 'border-foret text-foret font-bold' : 'border-transparent hover:text-noir']">{{ onglet }}</button>
         </div>
 
         <div class="relative w-full sm:w-64">
             <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gris stroke-[2.5]" />
-            <input v-model="search" type="text" aria-label="Rechercher un client" placeholder="Rechercher un client..." class="w-full pl-9 pr-4 py-2 bg-[#f9f9fb] border border-gray-200 rounded-xl text-xs font-medium text-noir placeholder-gray-400 focus:outline-none focus:border-foret focus:bg-white transition-all shadow-2xs" />
+            <input v-model="search" type="text" aria-label="Rechercher un client" placeholder="Rechercher un client..." class="w-full pl-9 pr-4 py-2 bg-[#f9f9fb] border border-creme2 rounded-xl text-xs font-medium text-noir placeholder:text-gris focus:outline-none focus:border-foret focus:bg-white transition-all shadow-2xs" />
         </div>
       </div>
 
-      <div v-if="!data?.orders || data.orders.length === 0" class="text-center py-12 text-sm text-gris bg-gray-50/50 rounded-xl border border-dashed border-gray-200">
+      <div v-if="!data?.orders || data.orders.length === 0" class="text-center py-12 text-sm text-gris bg-creme/50 rounded-xl border border-dashed border-creme2">
         Aucune commande ne correspond à ces critères.
       </div>
 
       <div v-defilable="'Commandes'" v-else class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
           <thead>
-            <tr class="border-b border-gray-100 text-[10px] text-gris font-bold uppercase tracking-wider">
+            <tr class="border-b border-creme2 text-[10px] text-gris font-bold uppercase tracking-wider">
               <th class="py-3 px-2 font-normal">#</th>
               <th class="py-3 px-2 font-normal">Client</th>
               <th class="py-3 px-2 font-normal">Whatsapp</th>
@@ -320,9 +320,9 @@ const handleAchatLibreModifie = (message: string) => {
               <th class="py-3 px-2 font-normal text-center">Actions</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-50 text-gris font-medium">
+          <tbody class="divide-y divide-creme2 text-gris font-medium">
 
-            <tr v-for="cmd in data?.orders" :key="cmd.id" class="hover:bg-gray-50/60 transition-colors">
+            <tr v-for="cmd in data?.orders" :key="cmd.id" class="hover:bg-creme/60 transition-colors">
               <td class="py-3.5 px-2 text-gris whitespace-nowrap">
                 {{ cmd.reference }}
               </td>
@@ -351,7 +351,7 @@ const handleAchatLibreModifie = (message: string) => {
                 </span>
               </td>
               <td class="py-3.5 px-2">
-                <span :class="['inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold border', paiementStyles[cmd.modePaiement] || 'bg-gray-50 text-gris border-gray-200']">
+                <span :class="['inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold border', paiementStyles[cmd.modePaiement] || 'bg-creme text-gris border-creme2']">
                   {{ cmd.modePaiement }}
                 </span>
               </td>
@@ -367,7 +367,7 @@ const handleAchatLibreModifie = (message: string) => {
                     <CheckCircle class="w-3.5 h-3.5" />
                   </button>
                   
-                  <button @click="openDetailMode(cmd)" title="Voir détails" class="cursor-pointer p-1.5 text-gris hover:text-noir hover:bg-gray-100 rounded-lg transition-colors" aria-label="Voir le détail">
+                  <button @click="openDetailMode(cmd)" title="Voir détails" class="cursor-pointer p-1.5 text-gris hover:text-noir hover:bg-creme2 rounded-lg transition-colors" aria-label="Voir le détail">
                     <Eye class="w-3.5 h-3.5" />
                   </button>
                   
@@ -385,10 +385,10 @@ const handleAchatLibreModifie = (message: string) => {
           </tbody>
         </table>
 
-        <div class="flex items-center justify-between pt-4 border-t border-gray-100 text-xs font-semibold text-gris">
-          <button :disabled="page === 1 || isPlaceholderData" @click="page--" class="px-4 py-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm">← Précédent</button>
-          <span class="bg-gray-100 px-3 py-1.5 rounded-lg text-noir">Page {{ page }}</span>
-          <button :disabled="!data?.hasMore || isPlaceholderData" @click="page++" class="px-4 py-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm">Suivant →</button>
+        <div class="flex items-center justify-between pt-4 border-t border-creme2 text-xs font-semibold text-gris">
+          <button :disabled="page === 1 || isPlaceholderData" @click="page--" class="px-4 py-2 bg-white border border-creme2 rounded-xl hover:bg-creme disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm">← Précédent</button>
+          <span class="bg-creme2 px-3 py-1.5 rounded-lg text-noir">Page {{ page }}</span>
+          <button :disabled="!data?.hasMore || isPlaceholderData" @click="page++" class="px-4 py-2 bg-white border border-creme2 rounded-xl hover:bg-creme disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm">Suivant →</button>
         </div>
       </div>
     </div>
