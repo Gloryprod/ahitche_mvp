@@ -81,17 +81,18 @@ async function getOrders(req, res) {
     const search = req.query.search || '';
     const skip = (page - 1) * limit;
 
-    // 1. Filtre de base
-    let query = {};
-
+    // 1. Filtre de l'onglet. Une annulation pose le statut « Annulée » ET deletedAt ; le bouton « Supprimer »
+    // pose seulement deletedAt (commande archivée, quel que soit son statut).
+    // - « Annulée » : le statut, avec ou sans deletedAt (les anciennes commandes annulées n'en ont pas toujours) ;
+    // - « Archivées » : supprimées sans être annulées ;
+    // - « Toutes » et les autres statuts : commandes actives seulement, ni archivées ni annulées.
+    let query;
     if (statutFiltre === 'Annulée' || statutFiltre === 'Annulé') {
-      // Une commande est annulée (ou archivée) si 'deletedAt' contient une date
-      query.deletedAt = { $ne: null };
+      query = { statut: 'Annulée' };
+    } else if (statutFiltre === 'Archivées') {
+      query = { deletedAt: { $ne: null }, statut: { $ne: 'Annulée' } };
     } else {
-      // Pour tous les autres onglets, on ne veut STRICTEMENT QUE les commandes actives !
-      query.deletedAt = null;
-
-      // Si on est sur un onglet de statut précis
+      query = { deletedAt: null, statut: { $ne: 'Annulée' } };
       if (statutFiltre !== 'Toutes' && STATUTS.includes(statutFiltre)) {
         query.statut = statutFiltre;
       }
