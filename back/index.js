@@ -98,10 +98,18 @@ app.use((err, req, res, next) => {
   return res.status(500).json({ message: 'Erreur serveur.' });
 });
 
-// Connexion à MongoDB
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('✅ Connecté avec succès à MongoDB Atlas !'))
-  .catch((error) => console.error('❌ Erreur de connexion à MongoDB :', error));
+// Connexion à MongoDB. Une première tentative ratée (base ou réseau injoignable au démarrage) est relancée :
+// sans cela, l'API resterait sans base jusqu'au prochain redémarrage. Une fois connecté, le pilote se reconnecte seul.
+function connecterBase(essai = 1) {
+  mongoose.connect(process.env.MONGO_URI)
+    .then(() => console.log('✅ Connecté avec succès à MongoDB Atlas !'))
+    .catch((error) => {
+      const delai = Math.min(5 * essai, 60);
+      console.error(`❌ Erreur de connexion à MongoDB (essai ${essai}, nouvel essai dans ${delai} s) :`, error.message);
+      setTimeout(() => connecterBase(essai + 1), delai * 1000);
+    });
+}
+connecterBase();
 
 app.listen(PORT, () => {
     console.log(`Serveur actif sur http://localhost:${PORT}`);
