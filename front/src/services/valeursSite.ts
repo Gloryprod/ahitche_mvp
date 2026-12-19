@@ -219,8 +219,7 @@ export function texteFormuleValide(champ: keyof typeof REGLES_FORMULE, valeur: u
 // Réglages publiés, champ par champ : un champ absent ou mal formé garde la valeur du code (ou celle d'une carte
 // nouvelle). Sans « afficher », les cartes du code restent affichées et les autres masquées.
 // Cartes lues : `slugs` s'il est donné (packs de l'admin), sinon celles du code puis les autres cartes publiées.
-// Parmi les cartes affichées, deux recommandées : les recommandées du code reviennent ; deux sur la même taille de
-// foyer : les foyers du code reviennent (aucun pour les autres cartes).
+// Parmi les cartes affichées, deux recommandées : les recommandées du code reviennent.
 export function fusionnerTextesFormules(defaut: TextesFormules, recu: unknown, slugs?: readonly string[]): TextesFormules {
   const publie = estObjet(recu) ? recu : {}
   const liste = slugs ?? [...new Set([...Object.keys(defaut), ...Object.keys(publie).filter(s => SLUG_PACK.test(s) && estObjet(publie[s]))])]
@@ -243,13 +242,8 @@ export function fusionnerTextesFormules(defaut: TextesFormules, recu: unknown, s
       recommandee: typeof v.recommandee === 'boolean' ? v.recommandee : d.recommandee,
     }
   }
-  const affichees = Object.entries(resultat).filter(([, t]) => t.afficher)
-  if (affichees.filter(([, t]) => t.recommandee).length > 1) {
+  if (Object.values(resultat).filter(t => t.afficher && t.recommandee).length > 1) {
     for (const [slug, t] of Object.entries(resultat)) t.recommandee = (defaut[slug] ?? CARTE_NOUVELLE).recommandee
-  }
-  const foyers = affichees.map(([, t]) => t.foyer).filter(Boolean)
-  if (new Set(foyers).size !== foyers.length) {
-    for (const [slug, t] of Object.entries(resultat)) t.foyer = (defaut[slug] ?? CARTE_NOUVELLE).foyer
   }
   return resultat
 }

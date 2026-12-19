@@ -10,7 +10,7 @@ import {
 } from '@/services/valeursSite'
 import { BLANC, contraste, contrasteTexte } from '@/services/couleurs'
 import type { Pack } from '@/services/packs'
-import { NOMS_THEMES, doublonsFoyer, formulesAEnvoyer, messageDoublonFoyer, nomCourt, nomSurLaCarte } from './champsSite'
+import { NOMS_THEMES, formulesAEnvoyer, nomCourt, nomSurLaCarte } from './champsSite'
 
 // Onglet « Formules » de l'écran « Site public » : une carte par pack de la base, dans l'ordre de l'accueil
 // (affichage, ordre, emoji, couleur, niveau, textes, foyer), prix de vente en lecture (il se modifie dans
@@ -28,14 +28,8 @@ const ordre = computed(() => trierParOrdre(textes.value))
 const packDe = (slug: string): Pack => props.packs.find(p => p.slug === slug)
   ?? { type: '', slug, nom: slug, statut: 'actif', bientotDisponible: false, ordre: null }
 
-// Erreur de la dernière publication ; pour la taille de foyer, aussi un doublon signalé dès la saisie (le serveur le refuse)
-const doublons = computed(() => doublonsFoyer(textes.value, props.packs))
-const erreurDe = (champ: string) => {
-  if (props.erreur.champ === champ) return props.erreur.message
-  const [slug, nom] = champ.split('.')
-  const deja = nom === 'foyer' && slug ? doublons.value[slug] : undefined
-  return deja ? messageDoublonFoyer(deja) : ''
-}
+// Erreur de la dernière publication
+const erreurDe = (champ: string) => (props.erreur.champ === champ ? props.erreur.message : '')
 const attributsErreur = (champ: string, aide?: string) => {
   const erreur = erreurDe(champ) ? `${idChamp(champ)}-erreur` : ''
   const decrit = [aide, erreur].filter(Boolean).join(' ')
@@ -280,7 +274,7 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
               <option v-for="taille in TAILLES_FOYER" :key="taille.valeur" :value="taille.valeur">{{ taille.libelle }}</option>
               <option value="">Aucune taille</option>
             </select>
-            <p :id="`aide-foyer-${slug}`" class="mt-1 text-xs">Comparateur « Combien êtes-vous à la maison ? » : une carte affichée différente pour chaque taille, ou aucune.</p>
+            <p :id="`aide-foyer-${slug}`" class="mt-1 text-xs">Comparateur « Combien êtes-vous à la maison ? » : plusieurs cartes peuvent viser la même taille, elles sont alors conseillées ensemble.</p>
             <p v-if="erreurDe(`${slug}.foyer`)" :id="`${idChamp(`${slug}.foyer`)}-erreur`" role="alert" :class="erreurChamp">{{ erreurDe(`${slug}.foyer`) }}</p>
           </div>
         </div>

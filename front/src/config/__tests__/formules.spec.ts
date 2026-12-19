@@ -82,10 +82,10 @@ describe('textes des formules publiés', () => {
     expect(recommandees()).toEqual(['ahi-equilibre'])
   })
 
-  it('garde les foyers du code si deux formules visent la même taille', () => {
+  it('garde les foyers publiés, même si deux formules visent la même taille', () => {
     const doublon = publies()
     doublon['ahi-confort']!.foyer = '2-3'
-    expect(SLUGS.map(s => fusionnerTextesFormules(TEXTES_FORMULES_DU_CODE, doublon)[s]!.foyer)).toEqual(['1', '2-3', '4-6'])
+    expect(SLUGS.map(s => fusionnerTextesFormules(TEXTES_FORMULES_DU_CODE, doublon)[s]!.foyer)).toEqual(['1', '2-3', '2-3'])
     const echange = publies()
     echange['ahi-essentiel']!.foyer = '2-3'
     echange['ahi-equilibre']!.foyer = '1'
@@ -143,13 +143,10 @@ describe('prix d’appel du haut de l’accueil', () => {
 })
 
 describe('onglet Formules de l’admin', () => {
-  it('refuse deux formules sur la même taille de foyer, sous le champ concerné', () => {
+  it('accepte deux formules sur la même taille de foyer', () => {
     const f = publies()
     f['ahi-confort']!.foyer = '1'
-    expect(controlerFormules(formulesAEnvoyer(f))).toEqual({
-      champ: 'ahi-confort.foyer',
-      message: 'Taille de foyer : déjà choisie pour AHI ESSENTIEL. Une formule différente pour chaque taille (1, 2-3, 4-6).',
-    })
+    expect(controlerFormules(formulesAEnvoyer(f))).toBeNull()
   })
 
   it('contrôle les textes avec les messages du serveur', () => {
@@ -167,7 +164,6 @@ describe('onglet Formules de l’admin', () => {
     expect(champDeLErreur('formules', 'Essentiel : heures, chiffres, tiret et « h » seulement (ex. 2–4h).')).toBe('ahi-essentiel.heures')
     expect(champDeLErreur('formules', 'Équilibré : taille de foyer, 1, 2-3 ou 4-6.')).toBe('ahi-equilibre.foyer')
     expect(champDeLErreur('formules', 'Formule recommandée : une seule au plus.')).toBe('recommandee')
-    expect(champDeLErreur('formules', 'Taille de foyer : une formule différente pour chaque taille (1, 2-3, 4-6).')).toBe('')
   })
 })
 
@@ -218,15 +214,15 @@ describe('cartes réglables pour chaque pack', () => {
     expect(composerFormules(p, PRIX, NOMS)[0]).toMatchObject({ couleur: 'savane', emoji: '🌿', niveau: 1, ordre: 0 })
   })
 
-  it('ne compte que les cartes affichées pour la recommandée et les foyers', () => {
+  it('ne compte que les cartes affichées pour la recommandée', () => {
     const masquee = { ...publies(), 'ahi-decouverte': nouvelle({ afficher: false, foyer: '2-3', recommandee: true }) }
     const v = fusionnerTextesFormules(TEXTES_FORMULES_DU_CODE, masquee)
     expect(v['ahi-equilibre']).toMatchObject({ recommandee: true, foyer: '2-3' })
     expect(v['ahi-decouverte']).toMatchObject({ recommandee: true, foyer: '2-3' })
-    // Affichée, elle crée deux conflits : recommandée et foyers du code reviennent, la nouvelle carte n'a plus de foyer
+    // Affichée, elle crée un conflit : la recommandée du code revient ; la taille de foyer peut être partagée
     const affichee = fusionnerTextesFormules(TEXTES_FORMULES_DU_CODE, { ...masquee, 'ahi-decouverte': nouvelle({ foyer: '2-3', recommandee: true }) })
     expect(affichee['ahi-equilibre']).toMatchObject({ recommandee: true, foyer: '2-3' })
-    expect(affichee['ahi-decouverte']).toMatchObject({ recommandee: false, foyer: '' })
+    expect(affichee['ahi-decouverte']).toMatchObject({ recommandee: false, foyer: '2-3' })
   })
 
   it('garde les cartes du code si aucune carte ne reste affichée', () => {
@@ -265,6 +261,17 @@ describe('comparateur « taille du foyer »', () => {
     await section.get('input[value="2-3"]').setValue()
     expect(section.text()).toContain('nous conseillons AHI ÉQUILIBRÉ')
     expect(section.findAll('.carte-conseillee')).toHaveLength(1)
+  })
+
+  it('conseille ensemble deux cartes de la même taille, dans l’ordre des cartes', async () => {
+    appliquerFormules({ ...publies(), 'ahi-decouverte': nouvelle({ foyer: '1' }) }, PRIX, NOMS)
+    const section = mount(NosFormules, { global: { stubs: { ProduitsDeBase: true } } })
+    await section.get('input[value="1"]').setValue()
+    expect(section.get('[aria-live]').text().replace(/\s+/g, ' ')).toBe(
+      'Pour 1 personne, nous conseillons AHI ESSENTIEL : 10 800 FCFA par mois ou AHI DÉCOUVERTE : 15 000 FCFA par mois.')
+    const enAvant = section.findAll('[role="listitem"]').map(c => c.find('.carte-conseillee').exists())
+    expect(enAvant).toEqual([true, false, false, true])
+    expect(section.text()).not.toContain('Le plus choisi')
   })
 })
 
@@ -327,16 +334,9 @@ describe('onglet Formules de l’admin : une carte par pack', () => {
     expect(Object.values(envoi).map(t => t.ordre)).toEqual([0, 1, 2])
   })
 
-  it('contrôle les foyers des cartes affichées seulement, et exige une carte affichée', () => {
+  it('contrôle l’emoji d’un pack créé, et exige une carte affichée', () => {
     const f = formulaire()
-    Object.assign(f['ahi-decouverte']!, textesComplets, { foyer: '1' })
-    expect(controlerFormules(formulesAEnvoyer(f), PACKS)).toBeNull() // Masquée : son foyer ne compte pas
-    f['ahi-decouverte']!.afficher = true
-    expect(controlerFormules(formulesAEnvoyer(f), PACKS)).toEqual({
-      champ: 'ahi-decouverte.foyer',
-      message: 'Taille de foyer : déjà choisie pour AHI ESSENTIEL. Une formule différente pour chaque taille (1, 2-3, 4-6).',
-    })
-    f['ahi-decouverte']!.foyer = ''
+    Object.assign(f['ahi-decouverte']!, textesComplets, { afficher: true, foyer: '1' })
     expect(controlerFormules(formulesAEnvoyer(f), PACKS)).toBeNull()
     f['ahi-decouverte']!.emoji = ' '
     expect(controlerFormules(formulesAEnvoyer(f), PACKS)?.champ).toBe('ahi-decouverte.emoji')

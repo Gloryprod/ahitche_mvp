@@ -277,22 +277,6 @@ const FORMATS: Record<'repas' | 'heures', string> = {
   heures: 'heures, chiffres, tiret et « h » seulement (ex. 2–4h).',
 }
 
-// Taille de foyer déjà choisie par une carte affichée placée avant (le serveur veut une carte affichée différente par
-// taille ; « Aucune » ne compte pas) : slug -> nom de la carte qui l'a déjà
-export function doublonsFoyer(f: TextesFormules, packs: readonly Pack[] = PACKS_DU_CODE): Record<string, string> {
-  const vus = new Map<string, string>()
-  const doublons: Record<string, string> = {}
-  for (const slug of trierParOrdre(f)) {
-    const { afficher, foyer } = f[slug]!
-    if (!afficher || !foyer) continue
-    const deja = vus.get(foyer)
-    if (deja) doublons[slug] = deja
-    else vus.set(foyer, nomSurLaCarte({ slug, nom: nomDuPack(packs, slug) }))
-  }
-  return doublons
-}
-export const messageDoublonFoyer = (deja: string) => `Taille de foyer : déjà choisie pour ${deja}. Une formule différente pour chaque taille (1, 2-3, 4-6).`
-
 // Mêmes règles que le serveur, sur les valeurs à envoyer (formulesAEnvoyer), carte par carte dans l'ordre
 export function controlerFormules(f: TextesFormules, packs: readonly Pack[] = PACKS_DU_CODE): { champ: string; message: string } | null {
   for (const slug of trierParOrdre(f)) {
@@ -315,8 +299,6 @@ export function controlerFormules(f: TextesFormules, packs: readonly Pack[] = PA
   if (!Object.keys(f).some(s => f[s]!.afficher && actif(s))) {
     return { champ: '', message: 'Cartes de l\'accueil : affichez au moins une carte d\'un pack actif.' }
   }
-  const doublon = Object.entries(doublonsFoyer(f, packs))[0]
-  if (doublon) return { champ: `${doublon[0]}.foyer`, message: messageDoublonFoyer(doublon[1]) }
   if (Object.values(f).filter(t => t.afficher && t.recommandee).length > 1) {
     return { champ: 'recommandee', message: 'Formule recommandée : une seule au plus parmi les cartes affichées.' }
   }
