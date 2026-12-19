@@ -314,7 +314,7 @@ const titreVolet = computed(() => ({
   import: 'Importer des lignes'
 }[volet.value]))
 
-const champ = 'w-full px-3 py-2 bg-[#f9f9fb] border border-gray-200 rounded-lg focus:outline-none focus:border-foret text-noir'
+const champ = 'w-full px-3 py-2 bg-[#f9f9fb] border border-creme2 rounded-lg focus:outline-none focus:border-foret text-noir'
 const etiquette = 'block mb-1.5 font-bold text-noir text-[10px] uppercase'
 </script>
 
@@ -322,25 +322,25 @@ const etiquette = 'block mb-1.5 font-bold text-noir text-[10px] uppercase'
   <div class="space-y-6 animate-fadeIn text-xs font-medium text-gris">
 
     <!-- BARRE D'ENTÊTE -->
-    <div class="bg-white p-4 rounded-2xl flex flex-col gap-3 border-b border-gray-200">
+    <div class="bg-white p-4 rounded-2xl flex flex-col gap-3 border-b border-creme2">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 class="font-display font-bold text-xl text-noir">Entrées de Stock</h1>
         <div class="relative w-full sm:w-60">
           <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gris stroke-[2.5]" />
-          <input v-model="search" type="text" placeholder="Lot, fournisseur, n° de pièce…" aria-label="Rechercher un lot" class="w-full pl-9 pr-4 py-2 bg-[#f9f9fb] border border-gray-200 rounded-xl text-xs font-medium text-noir focus:outline-none focus:border-foret focus:bg-white transition-all" />
+          <input v-model="search" type="text" placeholder="Lot, fournisseur, n° de pièce…" aria-label="Rechercher un lot" class="w-full pl-9 pr-4 py-2 bg-[#f9f9fb] border border-creme2 rounded-xl text-xs font-medium text-noir focus:outline-none focus:border-foret focus:bg-white transition-all" />
         </div>
       </div>
       <div v-if="ecriture" class="flex flex-wrap gap-2">
         <button @click="openCreateMode" class="cursor-pointer flex items-center gap-1.5 px-4 py-2 bg-foret text-white text-xs font-bold rounded-xl hover:bg-opacity-95 shadow-sm">
           <Plus class="w-3.5 h-3.5 stroke-3" /> Nouvelle entrée
         </button>
-        <button @click="ouvrirImport" class="cursor-pointer flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-200 text-noir text-xs font-bold rounded-xl hover:bg-gray-50">
+        <button @click="ouvrirImport" class="cursor-pointer flex items-center gap-1.5 px-3 py-2 bg-white border border-creme2 text-noir text-xs font-bold rounded-xl hover:bg-creme">
           <Upload class="w-3.5 h-3.5" /> Importer des lignes
         </button>
-        <button @click="ouvrirTransformation" class="cursor-pointer flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-200 text-noir text-xs font-bold rounded-xl hover:bg-gray-50">
+        <button @click="ouvrirTransformation" class="cursor-pointer flex items-center gap-1.5 px-3 py-2 bg-white border border-creme2 text-noir text-xs font-bold rounded-xl hover:bg-creme">
           <Factory class="w-3.5 h-3.5" /> Transformation
         </button>
-        <button @click="ouvrirEssai" class="cursor-pointer flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-200 text-noir text-xs font-bold rounded-xl hover:bg-gray-50">
+        <button @click="ouvrirEssai" class="cursor-pointer flex items-center gap-1.5 px-3 py-2 bg-white border border-creme2 text-noir text-xs font-bold rounded-xl hover:bg-creme">
           <FlaskConical class="w-3.5 h-3.5" /> Essai
         </button>
       </div>
@@ -366,7 +366,7 @@ const etiquette = 'block mb-1.5 font-bold text-noir text-[10px] uppercase'
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
       <!-- TABLEAU DES LOTS -->
-      <div :class="[volet && volet !== 'import' ? 'lg:col-span-2' : 'lg:col-span-3', 'bg-white rounded-2xl border border-gray-100 shadow-3xs overflow-hidden']">
+      <div :class="[volet && volet !== 'import' ? 'lg:col-span-2' : 'lg:col-span-3', 'bg-white rounded-2xl border border-creme2 shadow-3xs overflow-hidden']">
         <div v-if="isLoading" class="text-sm font-medium text-gris p-8 text-center">Chargement des lots…</div>
         <div v-else-if="isError" class="p-4 bg-red-50 text-red-700 text-sm rounded-xl border border-red-100">
           Erreur : {{ error?.message || "Impossible de charger les lots." }}
@@ -376,7 +376,7 @@ const etiquette = 'block mb-1.5 font-bold text-noir text-[10px] uppercase'
           <div v-defilable="'Lots de stock'" v-else class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
-                <tr class="bg-gray-50/70 border-b border-gray-100 text-[10px] font-bold uppercase tracking-wider text-gris">
+                <tr class="bg-creme/70 border-b border-creme2 text-[10px] font-bold uppercase tracking-wider text-gris">
                   <th class="py-3 px-3">N° de lot</th>
                   <th class="py-3 px-3">Produit</th>
                   <th class="py-3 px-3">Fournisseur</th>
@@ -385,9 +385,9 @@ const etiquette = 'block mb-1.5 font-bold text-noir text-[10px] uppercase'
                   <th class="py-3 px-3 text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-gray-50 text-noir">
-                <tr v-for="lot in data.lots" :key="lot._id" class="hover:bg-gray-50/50 align-top">
-                  <td class="py-3 px-3 font-mono font-bold text-gray-700 whitespace-nowrap">{{ lot.numeroLot }}</td>
+              <tbody class="divide-y divide-creme2 text-noir">
+                <tr v-for="lot in data.lots" :key="lot._id" class="hover:bg-creme/50 align-top">
+                  <td class="py-3 px-3 font-mono font-bold text-noir whitespace-nowrap">{{ lot.numeroLot }}</td>
                   <td class="py-3 px-3">
                     <span class="font-bold">{{ nomProduit(lot) }}</span>
                     <span v-if="lot.aConfirmer" class="block mt-1 text-[10px] font-semibold text-amber-800 max-w-[16rem]">À vérifier : {{ lot.aConfirmer }}</span>
@@ -396,14 +396,14 @@ const etiquette = 'block mb-1.5 font-bold text-noir text-[10px] uppercase'
                   <td class="py-3 px-3 text-center whitespace-nowrap">
                     <span v-if="estACompter(lot)" class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-bold">à compter</span>
                     <template v-else>
-                      <span :class="[lot.quantiteRestante === 0 ? 'bg-red-50 text-red-800' : 'bg-gray-100 text-noir', 'px-2 py-0.5 rounded font-mono font-bold']">{{ lot.quantiteRestante }}</span>
+                      <span :class="[lot.quantiteRestante === 0 ? 'bg-red-50 text-red-800' : 'bg-creme2 text-noir', 'px-2 py-0.5 rounded font-mono font-bold']">{{ lot.quantiteRestante }}</span>
                       <span class="text-gris font-mono text-[10px]"> / {{ lot.quantiteInitiale }} {{ uniteLot(lot) }}</span>
                     </template>
                   </td>
                   <td class="py-3 px-3 text-right font-mono text-gris whitespace-nowrap">{{ formatPrix(lot.prixAchatUnitaire) }}</td>
                   <td class="py-3 px-3">
                     <div class="flex items-center justify-center gap-1">
-                      <button @click="ouvrir('detail', lot)" class="cursor-pointer p-1.5 text-gris hover:text-noir hover:bg-gray-100 rounded-lg" title="Fiche du lot" aria-label="Fiche du lot"><Eye class="w-3.5 h-3.5" /></button>
+                      <button @click="ouvrir('detail', lot)" class="cursor-pointer p-1.5 text-gris hover:text-noir hover:bg-creme2 rounded-lg" title="Fiche du lot" aria-label="Fiche du lot"><Eye class="w-3.5 h-3.5" /></button>
                       <template v-if="ecriture">
                         <button v-if="estACompter(lot)" @click="ouvrirComptage(lot)" class="cursor-pointer p-1.5 text-amber-700 hover:bg-amber-50 rounded-lg" title="Compter le lot" aria-label="Compter le lot"><Scale class="w-3.5 h-3.5" /></button>
                         <button v-else @click="ouvrirCorrection(lot)" class="cursor-pointer p-1.5 text-gris hover:text-savane hover:bg-amber-50 rounded-lg" title="Corriger la quantité" aria-label="Corriger la quantité"><SlidersHorizontal class="w-3.5 h-3.5" /></button>
@@ -417,19 +417,19 @@ const etiquette = 'block mb-1.5 font-bold text-noir text-[10px] uppercase'
             </table>
           </div>
 
-          <div class="flex items-center justify-between pt-4 border-t border-gray-100 text-xs font-semibold text-gris">
-            <button :disabled="page === 1 || isPlaceholderData" @click="page--" class="px-4 py-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm">← Précédent</button>
-            <span class="bg-gray-100 px-3 py-1.5 rounded-lg text-noir">Page {{ page }}</span>
-            <button :disabled="!data?.hasMore || isPlaceholderData" @click="page++" class="px-4 py-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm">Suivant →</button>
+          <div class="flex items-center justify-between pt-4 border-t border-creme2 text-xs font-semibold text-gris">
+            <button :disabled="page === 1 || isPlaceholderData" @click="page--" class="px-4 py-2 bg-white border border-creme2 rounded-xl hover:bg-creme disabled:opacity-50 disabled:cursor-not-allowed shadow-sm">← Précédent</button>
+            <span class="bg-creme2 px-3 py-1.5 rounded-lg text-noir">Page {{ page }}</span>
+            <button :disabled="!data?.hasMore || isPlaceholderData" @click="page++" class="px-4 py-2 bg-white border border-creme2 rounded-xl hover:bg-creme disabled:opacity-50 disabled:cursor-not-allowed shadow-sm">Suivant →</button>
           </div>
         </div>
       </div>
 
       <!-- VOLET LATÉRAL (au-dessus du tableau sur téléphone ; l'import prend toute la largeur, au-dessus) -->
-      <div v-if="volet" :class="[volet === 'import' ? 'lg:col-span-3' : 'lg:order-none lg:sticky lg:top-6', 'order-first min-w-0 bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4 animate-fadeIn']">
+      <div v-if="volet" :class="[volet === 'import' ? 'lg:col-span-3' : 'lg:order-none lg:sticky lg:top-6', 'order-first min-w-0 bg-white p-5 rounded-2xl border border-creme2 shadow-sm space-y-4 animate-fadeIn']">
         <div class="flex items-center justify-between border-b pb-2.5">
           <h3 class="font-bold text-noir text-sm">{{ titreVolet }}<span v-if="selectedLot && volet !== 'formulaire'" class="block font-mono text-[11px] text-gris">{{ selectedLot.numeroLot }} · {{ nomProduit(selectedLot) }}</span></h3>
-          <button @click="closePanels" class="cursor-pointer p-1 bg-gray-50 hover:bg-gray-100 rounded-lg text-gris" aria-label="Fermer"><X class="w-3.5 h-3.5" /></button>
+          <button @click="closePanels" class="cursor-pointer p-1 bg-creme hover:bg-creme2 rounded-lg text-gris" aria-label="Fermer"><X class="w-3.5 h-3.5" /></button>
         </div>
 
         <!-- ENTRÉE / MODIFICATION -->
@@ -448,8 +448,8 @@ const etiquette = 'block mb-1.5 font-bold text-noir text-[10px] uppercase'
           </div>
 
           <div v-if="!isEditing" class="flex gap-2" role="radiogroup" aria-label="Quantité">
-            <button type="button" @click="form.aCompter = false" :class="[!form.aCompter ? 'bg-foret text-white border-foret' : 'bg-white text-noir border-gray-200', 'cursor-pointer flex-1 py-2 rounded-lg border font-bold']">Quantité connue</button>
-            <button type="button" @click="form.aCompter = true" :class="[form.aCompter ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-noir border-gray-200', 'cursor-pointer flex-1 py-2 rounded-lg border font-bold']">À compter</button>
+            <button type="button" @click="form.aCompter = false" :class="[!form.aCompter ? 'bg-foret text-white border-foret' : 'bg-white text-noir border-creme2', 'cursor-pointer flex-1 py-2 rounded-lg border font-bold']">Quantité connue</button>
+            <button type="button" @click="form.aCompter = true" :class="[form.aCompter ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-noir border-creme2', 'cursor-pointer flex-1 py-2 rounded-lg border font-bold']">À compter</button>
           </div>
 
           <div v-if="!form.aCompter" class="grid grid-cols-2 gap-3">
@@ -670,10 +670,10 @@ const etiquette = 'block mb-1.5 font-bold text-noir text-[10px] uppercase'
                 <span v-if="lignesEnErreur" class="text-red-700 font-bold"> · {{ lignesEnErreur }} en erreur</span>
               </p>
             </div>
-            <div v-defilable="'Aperçu de l\'import'" class="overflow-x-auto border border-gray-100 rounded-xl">
+            <div v-defilable="'Aperçu de l\'import'" class="overflow-x-auto border border-creme2 rounded-xl">
               <table class="w-full text-left border-collapse">
                 <thead>
-                  <tr class="bg-gray-50/70 border-b border-gray-100 text-[10px] font-bold uppercase tracking-wider text-gris">
+                  <tr class="bg-creme/70 border-b border-creme2 text-[10px] font-bold uppercase tracking-wider text-gris">
                     <!-- Statut et messages d'abord : ce qu'il faut corriger reste visible sur téléphone -->
                     <th scope="col" class="py-2 px-3">Ligne</th>
                     <th scope="col" class="py-2 px-3">Statut</th>
@@ -684,7 +684,7 @@ const etiquette = 'block mb-1.5 font-bold text-noir text-[10px] uppercase'
                     <th scope="col" class="py-2 px-3">Lot</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-50 text-noir">
+                <tbody class="divide-y divide-creme2 text-noir">
                   <tr v-for="l in apercuImport.lignes" :key="l.ligne" class="align-top">
                     <td class="py-2 px-3 font-mono">{{ l.ligne }}</td>
                     <td class="py-2 px-3"><span :class="[classeStatut[l.statut], 'px-2 py-0.5 rounded font-bold whitespace-nowrap']">{{ libelleStatut[l.statut] }}</span></td>

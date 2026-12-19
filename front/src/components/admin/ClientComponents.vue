@@ -175,12 +175,12 @@ async function supprimerCompte(client: Client) {
 
 <template>
   <div class="space-y-4">
-    <div class="bg-white p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 pb-4">
+    <div class="bg-white p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-creme2 pb-4">
       <h1 class="font-display font-bold text-xl text-noir">Base Clients</h1>
     </div>
 
-    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-5 transition-opacity duration-200">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4 mb-4">
+    <div class="bg-white rounded-2xl border border-creme2 shadow-sm p-5 space-y-5 transition-opacity duration-200">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-creme2 pb-4 mb-4">
   
             <div class="flex items-center gap-2 text-xs font-semibold text-gris">
                 <span>Nombre total de clients</span>
@@ -196,7 +196,7 @@ async function supprimerCompte(client: Client) {
                 v-model="search"
                 type="text" 
                 placeholder="Rechercher un client..." 
-                class="w-full pl-9 pr-4 py-2 bg-[#f9f9fb] border border-gray-200 rounded-xl text-xs font-medium text-noir placeholder-gray-400 focus:outline-none focus:border-foret focus:bg-white transition-all shadow-2xs"
+                class="w-full pl-9 pr-4 py-2 bg-[#f9f9fb] border border-creme2 rounded-xl text-xs font-medium text-noir placeholder:text-gris focus:outline-none focus:border-foret focus:bg-white transition-all shadow-2xs"
                 />
             </div>
 
@@ -227,7 +227,7 @@ async function supprimerCompte(client: Client) {
             class="bg-white rounded-2xl p-5 border border-creme2 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:shadow-2xl mb-4"
             >
             <div class="flex gap-4 items-start sm:items-center">
-                <div class="w-12 h-12 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-lg font-bold">
+                <div class="w-12 h-12 rounded-xl bg-creme border border-creme2 flex items-center justify-center text-lg font-bold">
                 👨‍💻
                 </div>
                 <div>
@@ -239,7 +239,7 @@ async function supprimerCompte(client: Client) {
                 <p class="text-xs text-gris font-normal">📞 {{ client.telephone || 'Non renseigné' }}</p>
                 </div>
             </div>
-            <div class="text-left sm:text-right border-t sm:border-t-0 border-gray-50 pt-3 sm:pt-0">
+            <div class="text-left sm:text-right border-t sm:border-t-0 border-creme2 pt-3 sm:pt-0">
                 <span class="text-xs text-gris font-medium block">Formule active</span>
                 <span class="block text-sm font-bold text-foret">{{ client.formuleHabituelle || 'Aucune' }}</span>
                 <div v-if="ecriture" class="mt-2">
@@ -272,21 +272,21 @@ async function supprimerCompte(client: Client) {
             </div>
 
             <!-- Barre de Pagination de style Ahitché -->
-            <div class="flex items-center justify-between pt-4 border-t border-gray-100 text-xs font-semibold text-gris">
+            <div class="flex items-center justify-between pt-4 border-t border-creme2 text-xs font-semibold text-gris">
             <button 
                 :disabled="page === 1 || isPlaceholderData" 
                 @click="page--"
-                class="px-4 py-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                class="px-4 py-2 bg-white border border-creme2 rounded-xl hover:bg-creme disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
             >
                 ← Précédent
             </button>
             
-            <span class="bg-gray-100 px-3 py-1.5 rounded-lg text-noir">Page {{ page }}</span>
+            <span class="bg-creme2 px-3 py-1.5 rounded-lg text-noir">Page {{ page }}</span>
             
             <button 
                 :disabled="!data?.hasMore || isPlaceholderData" 
                 @click="page++"
-                class="px-4 py-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                class="px-4 py-2 bg-white border border-creme2 rounded-xl hover:bg-creme disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
             >
                 Suivant →
             </button>

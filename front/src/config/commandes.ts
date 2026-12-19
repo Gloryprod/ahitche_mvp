@@ -32,11 +32,11 @@ export const CLASSES_STATUT: Record<StatutCommande, string> = {
   'En livraison': 'bg-or/20 text-noir border border-or/40',
   'Livrée': 'bg-green-50 text-green-800 border border-green-200',
   'Échec': 'bg-red-50 text-red-700 border border-red-200',
-  'Annulée': 'bg-gray-100 text-gris border border-gray-200',
+  'Annulée': 'bg-creme2 text-gris border border-creme2',
 }
 
 export const classeStatut = (statut: string) =>
-  CLASSES_STATUT[statut as StatutCommande] ?? 'bg-gray-100 text-gris border border-gray-200'
+  CLASSES_STATUT[statut as StatutCommande] ?? 'bg-creme2 text-gris border border-creme2'
 
 // Créneaux de livraison (décision D-09) : horaires à confirmer par DAVID
 export const HORAIRES_CRENEAUX = { 'Matin': '8 h – 13 h', 'Après-midi': '14 h – 18 h' } as const
