@@ -299,9 +299,6 @@ function validerFormules(v, packs) {
   // Comparateur de l'accueil : sur les cartes voulues, pack actif ou non (sa réactivation ne crée pas de conflit)
   const affichees = Object.keys(formules).filter((slug) => afficherCarte(formules, slug));
   if (affichees.filter((slug) => formules[slug].recommandee).length > 1) refuser('Formule recommandée : une seule au plus parmi les cartes affichées.');
-  // Une carte conseillée par taille de foyer : deux cartes affichées ne visent pas le même foyer
-  const foyers = affichees.map((slug) => formules[slug].foyer).filter(Boolean);
-  if (new Set(foyers).size !== foyers.length) refuser('Taille de foyer : une carte affichée différente pour chaque taille (1, 2-3, 4-6).');
   return formules;
 }
 

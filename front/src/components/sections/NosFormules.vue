@@ -19,14 +19,15 @@ onMounted(async () => {
   }
 })
 
-// Comparateur « taille du foyer » : conseille une formule et la met en avant. Cartes, foyers et prix suivent les
-// valeurs publiées depuis l'admin (config/formules.ts : tableau réactif, valeurs du code par défaut). Une carte sans
-// foyer ('') n'est conseillée pour aucune taille ; une taille sans carte ne met aucune formule en avant.
+// Comparateur « taille du foyer » : conseille la ou les formules de cette taille et les met en avant. Cartes, foyers
+// et prix suivent les valeurs publiées depuis l'admin (config/formules.ts : tableau réactif, valeurs du code par
+// défaut). Une carte sans foyer ('') n'est conseillée pour aucune taille ; une taille sans carte ne met aucune formule
+// en avant.
 const foyer = ref<TailleFoyer | null>(null)
-const conseillee = computed(() => (foyer.value ? formules.find(f => f.foyer === foyer.value) ?? null : null))
+const conseillees = computed(() => (foyer.value ? formules.filter(f => f.foyer === foyer.value) : []))
 const libelleFoyer = computed(() => TAILLES_FOYER.find(t => t.valeur === foyer.value)?.libelle ?? '')
 
-// Sur mobile, les cartes défilent horizontalement : la formule conseillée est amenée à l'écran
+// Sur mobile, les cartes défilent horizontalement : la première formule conseillée est amenée à l'écran
 const cartes: HTMLElement[] = [] // Rempli par index, dans l'ordre des formules
 async function choisirFoyer(valeur: TailleFoyer) {
   foyer.value = valeur
@@ -74,9 +75,10 @@ async function choisirFoyer(valeur: TailleFoyer) {
         </div>
         <p class="mt-4 min-h-12 text-sm text-gris" aria-live="polite">
           <Transition name="fondu" mode="out-in">
-            <span v-if="conseillee" :key="conseillee.nom">
-              Pour {{ libelleFoyer }}, nous conseillons <strong class="text-foret">{{ conseillee.nom }}</strong> :
-              <strong class="text-foret whitespace-nowrap">{{ formaterPrix(conseillee.prix) }} FCFA par mois</strong>.
+            <span v-if="conseillees.length" :key="foyer ?? ''">
+              Pour {{ libelleFoyer }}, nous conseillons
+              <template v-for="(f, i) in conseillees" :key="f.slug">{{ i ? ' ou ' : '' }}<strong class="text-foret">{{ f.nom }}</strong> :
+              <strong class="text-foret whitespace-nowrap">{{ formaterPrix(f.prix) }} FCFA par mois</strong></template>.
             </span>
             <span v-else-if="foyer" key="comparer">Pour {{ libelleFoyer }}, comparez les formules ci-dessous.</span>
             <span v-else key="invite">Choisissez la taille de votre foyer : nous vous indiquons la formule adaptée.</span>
@@ -102,8 +104,8 @@ async function choisirFoyer(valeur: TailleFoyer) {
           <FormuleCard
             :formule="formule"
             :valeur-estimee="valeursEstimees[formule.slug] ?? null"
-            :conseillee="conseillee?.slug === formule.slug"
-            :autre-conseillee="!!conseillee && conseillee.slug !== formule.slug"
+            :conseillee="conseillees.includes(formule)"
+            :autre-conseillee="conseillees.length > 0 && !conseillees.includes(formule)"
             class="w-full"
           />
         </div>

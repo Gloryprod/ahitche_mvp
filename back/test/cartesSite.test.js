@@ -62,7 +62,14 @@ test('publier les cartes : admin seulement, un pack créé affiché, journal ave
   assert.strictEqual((await publier(admin, PUBLICATION)).statut, 200);
 });
 
-test('publication refusée : pack inconnu, aucune carte affichée, deux recommandées, foyer en double, réglages invalides', async () => {
+test('deux cartes affichées peuvent viser la même taille de foyer', async () => {
+  assert.strictEqual((await publier(admin, avec('ahi-etudiant', { foyer: '1' }))).statut, 200);
+  const { formules } = (await ctx.appel(null, 'GET', '/api/public/site')).json;
+  assert.deepStrictEqual([formules['ahi-essentiel'].foyer, formules['ahi-etudiant'].foyer], ['1', '1']);
+  assert.strictEqual((await publier(admin, PUBLICATION)).statut, 200);
+});
+
+test('publication refusée : pack inconnu, aucune carte affichée, deux recommandées, réglages invalides', async () => {
   const toutes = (reglages) => Object.fromEntries(Object.entries(PUBLICATION).map(([slug, c]) => [slug, { ...c, ...reglages }]));
   const sansNiveau = { ...PUBLICATION['ahi-etudiant'] };
   delete sansNiveau.niveau;
@@ -71,8 +78,6 @@ test('publication refusée : pack inconnu, aucune carte affichée, deux recomman
     [toutes({ afficher: false }), /au moins une carte doit être affichée/],
     [{ ...toutes({ afficher: false }), 'ahi-inactif': carte() }, /au moins une carte doit être affichée/], // Seul un pack inactif
     [avec('ahi-etudiant', { recommandee: true }), /recommandée : une seule au plus/],
-    [avec('ahi-etudiant', { foyer: '1' }), /Taille de foyer : une carte affichée différente/],
-    [avec('ahi-inactif', { foyer: '4-6' }), /Taille de foyer : une carte affichée différente/], // Compte aussi : conflit à sa réactivation
     ...['rouge', '#12345', '#GGGGGG', '#1C2E4A;', 12, null].map((couleur) => [avec('ahi-etudiant', { couleur }), /couleur, savane, foret, marine/]),
     ...['', '   ', '<b>', 'abcdefghi', '\u0007', '\u0085', '\u0090', 5].map((emoji) => [avec('ahi-etudiant', { emoji }), /AHI Étudiant test : emoji/]),
     [avec('ahi-etudiant', { niveau: 4 }), /niveau de confort/], [{ ...PUBLICATION, 'ahi-etudiant': sansNiveau }, /niveau de confort/],
