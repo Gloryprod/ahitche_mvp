@@ -234,7 +234,7 @@ const etiquette = 'block text-xs font-bold uppercase tracking-wider text-gris mb
                 </span>
               </span>
 
-              <span v-if="formule.bientotDisponible" class="text-[11px] font-bold uppercase tracking-wider text-savane bg-savane/10 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">
+              <span v-if="formule.bientotDisponible" class="text-[11px] font-bold uppercase tracking-wider text-foret bg-savane/10 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">
                 Bientôt
               </span>
               <span

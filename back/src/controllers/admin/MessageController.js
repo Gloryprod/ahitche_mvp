@@ -8,6 +8,7 @@ const { lienDesabonnement, desinscrire } = require('../../services/desabonnement
 const { journaliser } = require('../../services/journalService');
 const { echapperRegex } = require('../../utils/texte');
 const { filtrePeriode } = require('../../utils/dates');
+const { clientsLivres, peutRecevoirOffre } = require('../../services/offresService');
 
 // Messages groupés aux clients (section « messages » : admin et coordinateur). E-mail par Resend en un appel groupé,
 // WhatsApp par une file de liens wa.me que l'équipe ouvre un par un. Contrat : docs-internes/admin/CONTRAT-messages-groupes.md.
@@ -35,11 +36,6 @@ function personnaliser(texte, username) {
   const prenom = String(username ?? '').trim().split(/\s+/)[0] || '';
   return texte.replaceAll('{prenom}', () => prenom);
 }
-// Clients livrés au moins une fois (commande « Livrée » non supprimée) : ils peuvent recevoir une offre sans accord
-async function clientsLivres(ids) {
-  return new Set((await Order.distinct('userId', { userId: { $in: ids }, statut: 'Livrée', deletedAt: null })).map(String));
-}
-const peutRecevoirOffre = (client, livres) => !client.desinscritMessagesLe && (!!client.accepteOffresLe || livres.has(String(client._id)));
 
 const texteWhatsApp = (texte, username) => `${personnaliser(texte, username)}\n\n${LIGNE_STOP}`;
 
@@ -113,7 +109,7 @@ async function listerClients(req, res) {
     }
 
     const [clients, total] = await Promise.all([
-      User.find(filtre).select('username telephone zone vip.actif createdAt desinscritMessagesLe accepteOffresLe')
+      User.find(filtre).select('username telephone zone vip.actif createdAt desinscritMessagesLe accepteOffresLe refusOffresLe')
         .sort({ createdAt: -1, _id: -1 }).limit(CLIENTS_MAX).lean(),
       User.countDocuments(filtre)
     ]);
@@ -155,7 +151,7 @@ async function envoyer(req, res) {
     if (new Set(destinataires).size !== destinataires.length) return res.status(400).json({ message: 'Un client est coché deux fois.' });
     if (parEmail && destinataires.length > EMAILS_MAX) return res.status(400).json({ message: `${EMAILS_MAX} destinataires au plus par envoi d'e-mails.` });
 
-    const clients = await User.find({ _id: { $in: destinataires }, ...ELIGIBLES }).select('username email telephone accepteOffresLe').lean();
+    const clients = await User.find({ _id: { $in: destinataires }, ...ELIGIBLES }).select('username email telephone accepteOffresLe refusOffresLe').lean();
     const exclus = destinataires.length - clients.length;
     if (exclus) {
       return res.status(400).json({ message: exclus > 1 ? `${exclus} destinataires ne peuvent plus recevoir de message.` : '1 destinataire ne peut plus recevoir de message.' });

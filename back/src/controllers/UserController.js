@@ -1,5 +1,7 @@
 const User = require('../models/user');
 const Zone = require('../models/zone');
+const { VERSION_CONDITIONS } = require('../config/conditions');
+const { clientsLivres, peutRecevoirOffre } = require('../services/offresService');
 
 async function saveUserDetails(req, res){
     const { telephone, quartier, adresse, zone, lienLocalisation } = req.body;
@@ -105,20 +107,67 @@ async function updateFormulePreference(req, res){
     }
 }
 
+// État des offres d'un client (onglet Compte) ; null si le compte n'est pas un client.
+// livre et recoitOffres suivent la règle des messages groupés (services/offresService.js).
+async function etatOffres(userId) {
+    const user = await User.findOne({ _id: userId, role: 'user' }).select('accepteOffresLe refusOffresLe desinscritMessagesLe').lean();
+    if (!user) return null;
+    const livres = await clientsLivres([user._id]);
+    return {
+        accepteOffresLe: user.accepteOffresLe ?? null, refusOffresLe: user.refusOffresLe ?? null,
+        desinscritMessagesLe: user.desinscritMessagesLe ?? null,
+        livre: livres.has(String(user._id)), recoitOffres: peutRecevoirOffre(user, livres)
+    };
+}
+
+// GET /api/auth/offres (comptes clients) -> { accepteOffresLe, refusOffresLe, desinscritMessagesLe, livre, recoitOffres }
+async function lireOffres(req, res) {
+    try {
+        const etat = await etatOffres(req.user.id);
+        if (!etat) return res.status(404).json({ message: "Utilisateur non trouvé." });
+        res.set('Cache-Control', 'no-store');
+        return res.status(200).json(etat);
+    } catch (error) {
+        console.error("Erreur lireOffres:", error);
+        return res.status(500).json({ message: "Erreur lors du chargement de votre choix." });
+    }
+}
+
 // PATCH /api/auth/offres { accepte } (comptes clients) : accord aux offres de l'onglet Compte. Cocher enregistre la date
-// de l'accord et annule une désinscription des messages groupés ; décocher retire l'accord.
+// de l'accord, efface un refus et annule une désinscription des messages groupés ; décocher retire l'accord et
+// enregistre le refus (plus aucune offre, même livré). Réponse : même état que GET /api/auth/offres.
 async function changerOffres(req, res) {
     try {
         if (typeof req.body?.accepte !== 'boolean') return res.status(400).json({ message: "Indiquez si vous acceptez les offres." });
-        const maj = req.body.accepte ? { accepteOffresLe: new Date(), desinscritMessagesLe: null } : { accepteOffresLe: null };
-        const user = await User.findOneAndUpdate({ _id: req.user.id, role: 'user' }, { $set: maj }, { returnDocument: 'after' })
-            .select('accepteOffresLe desinscritMessagesLe').lean();
-        if (!user) return res.status(404).json({ message: "Utilisateur non trouvé." });
-        return res.status(200).json({ accepteOffresLe: user.accepteOffresLe, desinscritMessagesLe: user.desinscritMessagesLe ?? null });
+        const maintenant = new Date();
+        const maj = req.body.accepte
+            ? { accepteOffresLe: maintenant, refusOffresLe: null, desinscritMessagesLe: null }
+            : { accepteOffresLe: null, refusOffresLe: maintenant };
+        await User.updateOne({ _id: req.user.id, role: 'user' }, { $set: maj });
+        const etat = await etatOffres(req.user.id); // null : pas un compte client, rien n'a été écrit
+        if (!etat) return res.status(404).json({ message: "Utilisateur non trouvé." });
+        return res.status(200).json(etat);
     } catch (error) {
         console.error("Erreur changerOffres:", error);
         return res.status(500).json({ message: "Erreur lors de l'enregistrement de votre choix." });
     }
 }
 
-module.exports = { saveUserDetails, updateFormulePreference, changerOffres };
+// POST /api/auth/conditions/lu { version } (comptes clients) : bandeau « J'ai lu » des clients inscrits avant les
+// conditions générales en cours. La version envoyée doit être celle en cours (texte affiché à jour).
+async function marquerConditionsLues(req, res) {
+    try {
+        if (req.body?.version !== VERSION_CONDITIONS) {
+            return res.status(400).json({ message: "Ces conditions ne sont plus à jour : rechargez la page." });
+        }
+        const conditionsLuesLe = new Date();
+        const maj = await User.updateOne({ _id: req.user.id, role: 'user' }, { $set: { conditionsLuesVersion: VERSION_CONDITIONS, conditionsLuesLe } });
+        if (!maj.matchedCount) return res.status(404).json({ message: "Utilisateur non trouvé." });
+        return res.status(200).json({ conditionsAJour: true, conditionsLuesVersion: VERSION_CONDITIONS, conditionsLuesLe });
+    } catch (error) {
+        console.error("Erreur marquerConditionsLues:", error);
+        return res.status(500).json({ message: "Erreur lors de l'enregistrement de votre lecture." });
+    }
+}
+
+module.exports = { saveUserDetails, updateFormulePreference, lireOffres, changerOffres, marquerConditionsLues };

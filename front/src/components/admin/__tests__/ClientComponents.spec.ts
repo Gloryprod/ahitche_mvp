@@ -12,7 +12,7 @@ const { role, toast } = vi.hoisted(() => ({
   role: { valeur: 'admin' },
   toast: { success: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>() },
 }))
-vi.mock('@/stores/api', () => ({ default: { get: vi.fn<Requete>(), post: vi.fn<Requete>() } }))
+vi.mock('@/stores/api', () => ({ default: { get: vi.fn<Requete>(), post: vi.fn<Requete>(), patch: vi.fn<Requete>() } }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ role: ref(role.valeur) }) }))
 vi.mock('vue-toastification', () => ({ useToast: () => toast }))
 vi.mock('sweetalert2', () => ({ default: { fire: vi.fn<(options: SweetAlertOptions) => Promise<unknown>>() } }))
@@ -23,6 +23,7 @@ const APERCU = { nom: 'Cliente Fictive', complete: false, commandes: 3, commande
 
 const get = vi.mocked(api.get)
 const post = vi.mocked(api.post)
+const patch = vi.mocked(api.patch)
 const fire = Swal.fire as unknown as Mock<(options: SweetAlertOptions) => Promise<unknown>>
 
 function repondre(apercu: object) {
@@ -118,5 +119,40 @@ describe('Clients : suppression d’un compte', () => {
     await cliquerSupprimer(await monter())
     expect(toast.error).toHaveBeenCalledWith("Commande en cours : CMD-020. Livrez-la ou annulez-la d'abord.")
     expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe('Clients : « Ne pas relancer »', () => {
+  const caseRelance = (vue: Awaited<ReturnType<typeof monter>>) => vue.findAll('label').find(l => l.text().startsWith('Ne pas relancer'))?.find('input[type="checkbox"]')
+
+  it('case réservée à l’admin ; les autres rôles voient seulement le choix enregistré', async () => {
+    get.mockImplementation(async () => ({ data: { users: [{ ...CLIENT, nePasRelancer: true }], hasMore: false, total: 1 } }))
+    role.valeur = 'coordinateur'
+    const vue = await monter()
+    expect(caseRelance(vue)).toBeUndefined()
+    expect(vue.text()).toContain('Ne pas relancer')
+
+    role.valeur = 'admin'
+    const admin = await monter()
+    expect((caseRelance(admin)!.element as HTMLInputElement).checked).toBe(true)
+    expect(admin.text()).toContain('Le client ne veut plus de rappels de renouvellement.')
+  })
+
+  it('cocher enregistre le choix et recharge la liste ; un refus remet la case', async () => {
+    repondre(APERCU)
+    const vue = await monter()
+    patch.mockResolvedValueOnce({ data: { nePasRelancer: true, nePasRelancerLe: '2026-12-16T10:00:00.000Z' } })
+    await caseRelance(vue)!.setValue(true)
+    await flushPromises()
+    expect(patch).toHaveBeenCalledWith('/api/admin/clients/c1/relances', { nePasRelancer: true })
+    expect(toast.success).toHaveBeenCalledWith('Ce client ne sera plus relancé.')
+    expect(get.mock.calls.filter(([url]) => url === '/api/admin/users')).toHaveLength(2) // Liste rechargée
+
+    patch.mockRejectedValueOnce(new Error('Réseau'))
+    const autre = await monter()
+    await caseRelance(autre)!.setValue(true)
+    await flushPromises()
+    expect((caseRelance(autre)!.element as HTMLInputElement).checked).toBe(false)
+    expect(toast.error).toHaveBeenCalled()
   })
 })

@@ -80,7 +80,9 @@ const ancre = (cible: string) => (route.path === '/' ? cible : '/' + cible)
         <div class="flex flex-wrap items-center justify-between gap-3">
           <p class="text-xs text-gris">
             © {{ annee }} Ahitché · Tous droits réservés ·
-            <RouterLink to="/mentions-legales" class="underline underline-offset-4 hover:text-foret">Mentions légales</RouterLink>
+            <RouterLink to="/mentions-legales" class="underline underline-offset-4 hover:text-foret">Mentions légales</RouterLink> ·
+            <RouterLink to="/conditions-generales" class="underline underline-offset-4 hover:text-foret">Conditions générales</RouterLink> ·
+            <RouterLink to="/confidentialite" class="underline underline-offset-4 hover:text-foret">Confidentialité</RouterLink>
           </p>
           <a :href="route.path === '/' ? '#accueil' : '#'" class="inline-flex items-center gap-1.5 min-h-11 text-sm font-semibold text-foret hover:text-savane transition-colors">
             Haut de page

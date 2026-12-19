@@ -6,6 +6,8 @@ export interface Client {
   telephone:string,
   username: string
   email: string
+  nePasRelancer?: boolean // Le client ne veut plus de rappels de renouvellement (case de la liste des clients)
+  nePasRelancerLe?: string | null
 }
 
 interface Commande {
@@ -35,6 +37,7 @@ interface Commande {
   creneau: { date: string | null; periode: 'Matin' | 'Après-midi' | null }
   livreurId: string | null
   paiement: { statut: 'En attente' | 'Payé'; reference: string; note: string; date: string | null }
+  nePasRelancer?: boolean // Client qui ne veut plus de rappels de renouvellement : hors des relances
 }
 
 export interface Category {

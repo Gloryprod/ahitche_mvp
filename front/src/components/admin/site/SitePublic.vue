@@ -137,6 +137,12 @@ const MESSAGES = [
   { cle: 'complements', libelle: 'Produits de la semaine', aide: 'Section « Disponible cette semaine ».' },
   { cle: 'fondateur', libelle: 'Client fondateur', aide: 'Section des témoignages.' },
 ] as const
+// Libellés identiques à ceux de CHAMPS_INFOS (messages d'erreur du serveur)
+const CHAMPS_MENTIONS = [
+  { id: 'editeur', libelle: 'Éditeur du site', exemple: 'Nom du porteur du projet', aide: 'Mentions légales et conditions générales, suivi de « (projet en cours d\'immatriculation) ».' },
+  { id: 'responsablePublication', libelle: 'Responsable de la publication', exemple: 'Nom et fonction', aide: 'Mentions légales.' },
+  { id: 'responsableDonnees', libelle: 'Responsable des données', exemple: 'Nom ou entité', aide: 'Politique de confidentialité.' },
+] as const
 
 // --- Erreurs : à côté du champ nommé par le serveur, sinon en haut du formulaire ---
 const erreurs = reactive<Record<CleContenu, { champ: string; message: string }>>({
@@ -510,6 +516,17 @@ const erreurChamp = 'mt-1 text-xs font-semibold text-red-700'
                 <input :id="idChamp('paiement')" v-model="infos.paiement" type="text" required maxlength="120" autocomplete="off" :class="champ" aria-describedby="aide-paiement" v-bind="attributsErreur('infos', 'paiement')" />
                 <p id="aide-paiement" class="mt-1 text-xs">Repris dans « Vous payez à la livraison », « Comment ça marche » et la FAQ.</p>
                 <p v-if="erreurDe('infos', 'paiement')" :id="`${idChamp('paiement')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'paiement') }}</p>
+              </div>
+            </div>
+
+            <!-- Mentions légales : champs facultatifs, une ligne vide n'est pas affichée sur le site -->
+            <div class="space-y-3">
+              <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Mentions légales</h3>
+              <div v-for="r in CHAMPS_MENTIONS" :key="r.id">
+                <label :for="idChamp(r.id)" :class="etiquette">{{ r.libelle }}</label>
+                <input :id="idChamp(r.id)" v-model="infos[r.id]" type="text" maxlength="120" autocomplete="off" :placeholder="r.exemple" :class="champ" :aria-describedby="`aide-${r.id}`" v-bind="attributsErreur('infos', r.id)" />
+                <p :id="`aide-${r.id}`" class="mt-1 text-xs">{{ r.aide }} Vide : la ligne n'apparaît pas.</p>
+                <p v-if="erreurDe('infos', r.id)" :id="`${idChamp(r.id)}-erreur`" :class="erreurChamp">{{ erreurDe('infos', r.id) }}</p>
               </div>
             </div>
           </fieldset>

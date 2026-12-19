@@ -31,6 +31,9 @@ const envoiGroupeSchema = new mongoose.Schema({
   destinataires: [destinataireSchema]
 }, { timestamps: true });
 
+// Historique des messages groupés effacé deux ans après l'envoi (index TTL)
+envoiGroupeSchema.index({ createdAt: 1 }, { expireAfterSeconds: 730 * 24 * 3600, name: 'effacement_apres_deux_ans' });
+
 module.exports = {
   EnvoiGroupe: mongoose.model('EnvoiGroupe', envoiGroupeSchema),
   CANAUX, TYPES

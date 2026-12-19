@@ -27,6 +27,8 @@ interface User {
   // Accord aux offres et désinscription des messages groupés (/api/auth/session) ; absents juste après la connexion
   accepteOffresLe?: string | null;
   desinscritMessagesLe?: string | null;
+  // Client : false s'il n'a pas lu la version en vigueur des conditions générales (bandeau « J'ai lu », /api/auth/session)
+  conditionsAJour?: boolean;
 }
 
 // Les variables restent en mémoire globale (très sécurisé)

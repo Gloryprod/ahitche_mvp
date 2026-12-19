@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter, type RouteComponent } from 'vue-router'
+import { INFOS_PAR_DEFAUT, appliquerInfos } from '@/config/contact'
+import { DATE_EN_VIGUEUR, lignesEditeur } from '@/config/conditions'
+import { fusionnerInfos } from '@/services/valeursSite'
+import ConditionsGeneralesView from '../ConditionsGeneralesView.vue'
+import ConfidentialiteView from '../ConfidentialiteView.vue'
+import MentionsLegalesView from '../MentionsLegalesView.vue'
+
+async function monter(page: RouteComponent, path: string) {
+  const vide = { template: '<div />' }
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['/', '/conditions-generales', '/confidentialite', '/mentions-legales'].map(p => ({ path: p, component: p === path ? page : vide })),
+  })
+  await router.push(path)
+  await router.isReady()
+  return mount(page, { global: { plugins: [router] } })
+}
+
+describe('éditeur et responsables (« Site public »)', () => {
+  beforeEach(() => vi.spyOn(window, 'scrollTo').mockImplementation(() => {}))
+  afterEach(() => {
+    appliquerInfos(INFOS_PAR_DEFAUT)
+    vi.restoreAllMocks()
+  })
+
+  it('une ligne vide n’est pas affichée, sans « non renseigné »', () => {
+    expect(lignesEditeur({ editeur: '', responsablePublication: '' })).toEqual([{ libelle: 'Adresse', valeur: 'Cotonou, Bénin' }])
+    expect(lignesEditeur({ editeur: 'Awa K.', responsablePublication: 'Awa K., porteuse du projet' })).toEqual([
+      { libelle: 'Éditeur', valeur: 'Awa K. (projet en cours d\'immatriculation)' },
+      { libelle: 'Adresse', valeur: 'Cotonou, Bénin' },
+      { libelle: 'Responsable de la publication', valeur: 'Awa K., porteuse du projet' },
+    ])
+  })
+
+  it('valeurs publiées lues prudemment : absentes (ancien contenu) ou mal formées, vides', () => {
+    const v = fusionnerInfos(INFOS_PAR_DEFAUT, { editeur: '  Awa K.  ', responsableDonnees: 42 })
+    expect([v.editeur, v.responsablePublication, v.responsableDonnees]).toEqual(['Awa K.', '', ''])
+  })
+
+  it('pages sans valeur : ni ligne vide ni crochet à confirmer', async () => {
+    const ml = (await monter(MentionsLegalesView, '/mentions-legales')).text()
+    expect(ml).toContain('Adresse : Cotonou, Bénin')
+    expect(ml).not.toContain('Éditeur :')
+    expect(ml).not.toContain('Responsable de la publication')
+    expect(ml).not.toMatch(/non renseigné|RCCM|IFU/)
+
+    const cg = (await monter(ConditionsGeneralesView, '/conditions-generales')).text()
+    expect(cg).not.toContain('est édité par')
+    expect(cg).toContain(`Version 1 — en vigueur depuis le ${DATE_EN_VIGUEUR}`)
+
+    const pc = (await monter(ConfidentialiteView, '/confidentialite')).text()
+    expect(pc).not.toContain('Responsable de vos données')
+    expect(pc).toContain('Données : nom complet') // Espace après le libellé en gras (défaut du testeur, 17/12)
+    for (const texte of [ml, cg, pc]) {
+      expect(texte).not.toMatch(/À CONFIRMER|\[C\d/)
+      expect(texte).toContain('contact@ahitchebj.com')
+    }
+  })
+
+  it('pages avec les valeurs publiées', async () => {
+    appliquerInfos({ ...INFOS_PAR_DEFAUT, editeur: 'Awa K.', responsablePublication: 'Awa K., porteuse du projet', responsableDonnees: 'Awa K.' })
+    const ml = (await monter(MentionsLegalesView, '/mentions-legales')).text()
+    expect(ml).toContain('Éditeur : Awa K. (projet en cours d\'immatriculation)')
+    expect(ml).toContain('Responsable de la publication : Awa K., porteuse du projet')
+    expect((await monter(ConditionsGeneralesView, '/conditions-generales')).text())
+      .toContain('Le site ahitchebj.com est édité par Awa K. (projet en cours d\'immatriculation).')
+    expect((await monter(ConfidentialiteView, '/confidentialite')).text()).toContain('Responsable de vos données : Awa K.')
+  })
+})

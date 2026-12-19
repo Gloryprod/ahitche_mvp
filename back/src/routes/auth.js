@@ -49,7 +49,10 @@ router.post('/reset-password', limiteReinitialisation, authC.resetPassword);
 router.get('/session', authC.session); // Toujours 200 (visiteur : user null)
 router.get('/me', verifyToken, authC.getUser);
 router.post('/user/delivery-info', verifyToken, userC.saveUserDetails);
-router.patch('/offres', verifyToken, checkRole(['user']), userC.changerOffres); // { accepte } : accord aux offres (onglet Compte)
+router.route('/offres')
+  .get(verifyToken, checkRole(['user']), userC.lireOffres) // État : accord, refus, désinscription, livré, reçoit les offres
+  .patch(verifyToken, checkRole(['user']), userC.changerOffres); // { accepte } : accord aux offres (onglet Compte)
+router.post('/conditions/lu', verifyToken, checkRole(['user']), userC.marquerConditionsLues); // { version } : bandeau « J'ai lu »
 
 // Formules
 router.get('/formules', verifyToken, formuleC.index);

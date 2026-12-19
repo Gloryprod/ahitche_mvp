@@ -33,6 +33,10 @@ export interface InfosSite {
   horaires: Horaires
   joursLivraison: string // vide : « Livraison à jour fixe »
   paiement: string
+  // Mentions légales, CG et politique de confidentialité (120 caractères au plus) ; vide : ligne masquée
+  editeur: string
+  responsablePublication: string
+  responsableDonnees: string
 }
 
 export type TonBandeau = 'info' | 'important'
@@ -144,6 +148,9 @@ export function fusionnerInfos(defaut: InfosSite, recu: unknown): InfosSite {
     },
     joursLivraison: texte(recu.joursLivraison, defaut.joursLivraison),
     paiement: message(recu.paiement, defaut.paiement),
+    editeur: texte(recu.editeur, defaut.editeur).trim(),
+    responsablePublication: texte(recu.responsablePublication, defaut.responsablePublication).trim(),
+    responsableDonnees: texte(recu.responsableDonnees, defaut.responsableDonnees).trim(),
   }
 }
 

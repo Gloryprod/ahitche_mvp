@@ -84,7 +84,7 @@ onBeforeUnmount(() => observateur?.disconnect())
           <div class="text-center md:text-left">
             <h3 class="text-xl font-bold font-body text-or mb-2">Garantie Ahitché</h3>
             <p class="text-white/90 text-sm md:text-base leading-relaxed">
-              Si un produit de votre formule manque ou arrive abîmé, il est remplacé à l'identique à la prochaine livraison. <strong class="text-white font-bold">Sans discussion.</strong>
+              Si un produit de votre formule manque ou arrive abîmé, il est remplacé à l'identique à la prochaine livraison. <strong class="text-white font-bold">Signalez-le-nous sur WhatsApp dans les 24 heures.</strong>
             </p>
           </div>
         </div>

@@ -336,9 +336,9 @@ test('L. Offres : accord ou commande livrée, contrôlé par le serveur ; accord
     });
     return { statut: r.status, json: await r.json().catch(() => null) };
   };
-  verif((await inscrire({ username: 'Mariam Accord', email: 'mariam@client.local', password: 'secret1', accepteOffres: true })).statut === 201, 'inscription avec accord');
-  verif((await inscrire({ username: 'Paul Sans Accord', email: 'paul@client.local', password: 'secret1' })).statut === 201, 'inscription sans accord');
-  const refus = await inscrire({ username: 'Refus', email: 'refus@client.local', password: 'secret1', accepteOffres: 'oui' });
+  verif((await inscrire({ username: 'Mariam Accord', email: 'mariam@client.local', password: 'secret1', accepteOffres: true, accepteConditions: true })).statut === 201, 'inscription avec accord');
+  verif((await inscrire({ username: 'Paul Sans Accord', email: 'paul@client.local', password: 'secret1', accepteConditions: true })).statut === 201, 'inscription sans accord');
+  const refus = await inscrire({ username: 'Refus', email: 'refus@client.local', password: 'secret1', accepteOffres: 'oui', accepteConditions: true });
   verif(refus.statut === 400 && !(await User.exists({ email: 'refus@client.local' })), 'accord non booléen : 400, pas de compte', refus);
   C.mariam = await User.findOne({ email: 'mariam@client.local' }).lean();
   C.paul = await User.findOne({ email: 'paul@client.local' }).lean();
@@ -395,4 +395,40 @@ test('L. Offres : accord ou commande livrée, contrôlé par le serveur ; accord
   }
   verif((await ctx.appel(null, 'PATCH', '/api/auth/offres', { accepte: true })).statut === 401, 'sans session : 401');
   verif((await User.findById(ctx.comptes.admin._id).lean()).accepteOffresLe == null, 'compte de l’équipe inchangé');
+});
+
+test('M. Refus des offres : un client livré qui décoche n’en reçoit plus, re-cocher le rend éligible ; GET /api/auth/offres', async () => {
+  const Order = modele('order');
+  const client = ctx.comptes.user;
+  await User.updateOne({ _id: client._id }, { $set: { accepteOffresLe: null, refusOffresLe: null, desinscritMessagesLe: null } });
+  await Order.collection.insertOne({ userId: client._id, reference: 'CMD-006', formule: 'AHI essentiel', formuleSlug: 'ahi-essentiel', total: 1, statut: 'Livrée', deletedAt: null });
+  const cUser = await ctx.connexion('user');
+  const offresDansLaListe = async () => (await ctx.appel(cAdmin, 'GET', '/api/admin/messages/clients')).json.clients.find(c => String(c._id) === String(client._id))?.offres;
+  const envoi = (type, texte) => ctx.appel(cCoord, 'POST', '/api/admin/messages', { type, canaux: ['whatsapp'], texte, destinataires: [String(client._id)] });
+
+  let r = await ctx.appel(cUser, 'GET', '/api/auth/offres');
+  verif(r.statut === 200 && JSON.stringify(r.json) === JSON.stringify({ accepteOffresLe: null, refusOffresLe: null, desinscritMessagesLe: null, livre: true, recoitOffres: true }),
+    'livré sans accord : recoitOffres vrai', r);
+  verif(await offresDansLaListe() === true, 'liste : offres possibles');
+
+  r = await ctx.appel(cUser, 'PATCH', '/api/auth/offres', { accepte: false });
+  verif(r.statut === 200 && r.json.accepteOffresLe === null && typeof r.json.refusOffresLe === 'string' && r.json.livre === true && r.json.recoitOffres === false,
+    'décoché : refus daté, plus d’offre', r);
+  verif((await User.findById(client._id).lean()).refusOffresLe instanceof Date, 'refus en base');
+  verif((await ctx.appel(cUser, 'GET', '/api/auth/offres')).json.recoitOffres === false, 'GET : recoitOffres faux après le refus');
+  verif(await offresDansLaListe() === false, 'liste : plus d’offre malgré la livraison');
+  r = await envoi('offre', 'Promo : client qui a refusé');
+  verif(r.statut === 400 && r.json.message === "1 destinataire ne peut pas recevoir d'offre.", 'envoi d’une offre refusé', r);
+  r = await envoi('information', 'Information : client qui a refusé les offres');
+  verif(r.statut === 201, 'information : toujours envoyée', r);
+
+  r = await ctx.appel(cUser, 'PATCH', '/api/auth/offres', { accepte: true });
+  verif(r.statut === 200 && typeof r.json.accepteOffresLe === 'string' && r.json.refusOffresLe === null && r.json.recoitOffres === true, 're-coché : refus effacé', r);
+  verif(await offresDansLaListe() === true, 'liste : de nouveau éligible');
+  verif((await envoi('offre', 'Promo : client qui a re-coché')).statut === 201, 'envoi d’une offre accepté');
+
+  for (const role of ['admin', 'coordinateur', 'gestionnaire']) {
+    verif((await ctx.appel(await ctx.connexion(role), 'GET', '/api/auth/offres')).statut === 403, `GET, compte de l’équipe (${role}) : 403`);
+  }
+  verif((await ctx.appel(null, 'GET', '/api/auth/offres')).statut === 401, 'GET sans session : 401');
 });

@@ -73,6 +73,9 @@ export const CHAMPS_INFOS: Champ<InfosSite>[] = [
   { id: 'horaires', libelle: 'Horaires', lire: v => formaterHoraires(v.horaires) },
   { id: 'joursLivraison', libelle: 'Jours de livraison', lire: v => annonceLivraison(v.joursLivraison) },
   { id: 'paiement', libelle: 'Moyens de paiement', lire: v => v.paiement },
+  { id: 'editeur', libelle: 'Éditeur du site', lire: v => v.editeur || 'aucun (ligne masquée)' },
+  { id: 'responsablePublication', libelle: 'Responsable de la publication', lire: v => v.responsablePublication || 'aucun (ligne masquée)' },
+  { id: 'responsableDonnees', libelle: 'Responsable des données', lire: v => v.responsableDonnees || 'aucun (ligne masquée)' },
 ]
 
 export const CHAMPS_BANDEAU: Champ<BandeauSite>[] = [
@@ -241,6 +244,9 @@ export function infosAEnvoyer(f: InfosSite): InfosSite {
     horaires: { jours: JOURS_SEMAINE.filter(j => f.horaires.jours.includes(j)), ouverture: f.horaires.ouverture, fermeture: f.horaires.fermeture },
     joursLivraison: nettoyer(f.joursLivraison),
     paiement: nettoyer(f.paiement),
+    editeur: nettoyer(f.editeur),
+    responsablePublication: nettoyer(f.responsablePublication),
+    responsableDonnees: nettoyer(f.responsableDonnees),
   }
 }
 

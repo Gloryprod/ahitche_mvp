@@ -24,7 +24,8 @@ interface ClientSuivi {
 }
 interface Fiche {
   client: { username: string; telephone: string; quartier: string; adresse: string; formuleHabituelle: string }
-  profil: { foyer: Record<string, number>; objectifs: string[]; platsAimes: string; alimentsNonAimes: string; prochainPoint: string | null; consentement: { date: string; version: string } }
+  profil: { foyer: Record<string, number>; objectifs: string[]; platsAimes: string; alimentsNonAimes: string; prochainPoint: string | null; consentement: { date: string; version: string }
+    accordWhatsApp?: { actif: boolean; date: string | null } } // Absent sur un ancien profil : pas d'accord
   journal: { _id: string; type: string; contenu: string; visibleClient: boolean; createdAt: string; auteur?: { username: string } }[]
 }
 
@@ -248,7 +249,9 @@ const lienWhatsApp = (telephone: string, nom: string, texte: string) =>
           <article v-for="e in fiche.journal" :key="e._id" class="rounded-xl border border-creme2 p-3 text-xs space-y-1">
             <p class="text-gris">{{ e.type }} · {{ dateFr(e.createdAt) }} · {{ e.auteur?.username }} · {{ e.visibleClient ? 'visible par le client' : 'interne' }}</p>
             <p class="whitespace-pre-line text-noir">{{ e.contenu }}</p>
-            <a v-if="e.visibleClient && fiche.client.telephone" :href="lienWhatsApp(fiche.client.telephone, fiche.client.username, e.contenu)" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-savane font-semibold"><MessageCircle class="w-3.5 h-3.5" /> Envoyer sur WhatsApp</a>
+            <!-- Envoi depuis le numéro d'Ahitché, seulement avec l'accord WhatsApp du client (C30) -->
+            <a v-if="e.visibleClient && fiche.client.telephone && fiche.profil.accordWhatsApp?.actif === true" :href="lienWhatsApp(fiche.client.telephone, fiche.client.username, e.contenu)" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-savane font-semibold"><MessageCircle class="w-3.5 h-3.5" /> Envoyer sur WhatsApp</a>
+            <p v-else-if="e.visibleClient && fiche.profil.accordWhatsApp?.actif !== true" class="text-gris">Pas d'envoi sur WhatsApp : le client n'a pas donné son accord.</p>
           </article>
         </div>
       </div>

@@ -1,105 +1,78 @@
 <script setup lang="ts">
-import LienAccueil from '@/components/ui/LienAccueil.vue'
-import { lienWhatsApp, WHATSAPP_AFFICHAGE, RESEAUX_SOCIAUX } from '@/config/contact'
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import PageJuridique from '@/components/juridique/PageJuridique.vue'
+import ContactAhitche from '@/components/juridique/ContactAhitche.vue'
+import { infosSite, RESEAUX_SOCIAUX } from '@/config/contact'
+import { lignesEditeur } from '@/config/conditions'
+
+// Mentions légales, version allégée (BROUILLONS-cg-confidentialite-2026-12-08.md, section 3, et avis sur les messages
+// groupés) : les données personnelles sont détaillées dans la politique de confidentialité. Éditeur et responsable
+// de la publication : « Site public » (ligne masquée si vide).
+const lignes = computed(() => lignesEditeur(infosSite))
 </script>
 
 <template>
-  <div class="min-h-screen bg-creme px-4 py-10 md:py-16">
-    <article class="max-w-3xl mx-auto bg-white rounded-3xl border border-creme2 p-6 md:p-10 text-gris leading-relaxed">
-      <LienAccueil />
+  <PageJuridique titre="Mentions légales">
+    <section>
+      <h2 id="editeur">Éditeur du site</h2>
+      <ul>
+        <li v-for="l in lignes" :key="l.libelle"><strong>{{ l.libelle }} :</strong> {{ l.valeur }}</li>
+        <li><strong>Contact :</strong> <ContactAhitche /></li>
+      </ul>
+      <p>Ahitché est un service d'approvisionnement et de livraison alimentaire à domicile, à Cotonou et Abomey-Calavi (Bénin).</p>
+    </section>
 
-      <h1 class="mt-6 mb-8 font-display text-3xl md:text-4xl font-bold text-foret">Mentions légales</h1>
+    <section>
+      <h2 id="cadre">Cadre du projet</h2>
+      <!-- C35 : mention gardée pendant la convention N°171, décision à reprendre à sa fin -->
+      <p>
+        Ahitché est développé sous l'Agence de Développement de Sèmè City, à travers le programme Next Impact,
+        avec le soutien financier du Programme de Formation Professionnelle et d'Entrepreneuriat des jeunes (FP2E),
+        financé par la Banque mondiale.
+      </p>
+    </section>
 
-      <section class="mb-8">
-        <h2 class="text-lg font-bold text-noir mb-2">Éditeur du site</h2>
-        <p>
-          Ahitché, service d'approvisionnement et de livraison alimentaire à domicile à Cotonou et Abomey-Calavi (Bénin).
-        </p>
-        <p class="mt-2">
-          Contact : WhatsApp
-          <a :href="lienWhatsApp()" target="_blank" rel="noopener noreferrer" class="font-semibold text-foret underline underline-offset-4">{{ WHATSAPP_AFFICHAGE }}</a>,
-          du lundi au samedi, de 9h00 à 18h00.
-        </p>
-      </section>
+    <section>
+      <h2 id="hebergement">Hébergement</h2>
+      <!-- À CONFIRMER (C31) : adresses légales et lieux d'hébergement des prestataires, à ajouter une fois vérifiés -->
+      <ul>
+        <li><strong>Pages du site :</strong> Vercel</li>
+        <li><strong>Serveur du site :</strong> Render, derrière Cloudflare</li>
+        <li><strong>Base de données :</strong> MongoDB Atlas</li>
+        <li><strong>Photos :</strong> Cloudinary</li>
+        <li><strong>E-mails :</strong> Resend</li>
+      </ul>
+    </section>
 
-      <section class="mb-8">
-        <h2 class="text-lg font-bold text-noir mb-2">Cadre du projet</h2>
-        <p>
-          Ahitché est développé sous l'Agence de Développement de Sèmè City, à travers le programme Next Impact,
-          avec le soutien financier du Programme de Formation Professionnelle et d'Entrepreneuriat des jeunes (FP2E),
-          financé par la Banque mondiale.
-        </p>
-      </section>
+    <section>
+      <h2 id="propriete">Propriété intellectuelle</h2>
+      <p>Le nom Ahitché, son logo et les textes du site appartiennent à l'éditeur du site. Toute reproduction sans autorisation est interdite.</p>
+      <p>Les photos du site appartiennent à l'éditeur du site ou sont utilisées avec l'accord de leur auteur.</p>
+      <p>Les avis et témoignages sont publiés avec l'accord des clients concernés, qui peuvent les retirer à tout moment.</p>
+    </section>
 
-      <section class="mb-8">
-        <h2 class="text-lg font-bold text-noir mb-2">Données personnelles</h2>
-        <p>
-          Ahitché collecte les seules données nécessaires à votre service : nom, adresse e-mail, téléphone, quartier et
-          adresse de livraison, historique de vos commandes (avec les notes et demandes que vous y ajoutez) et, si vous
-          saisissez un code VIP, votre statut VIP, le code utilisé et sa date. Elles servent à préparer et livrer vos
-          commandes, à vous donner accès aux achats au détail si vous êtes VIP, à vous recontacter pour leur renouvellement
-          et à assurer votre suivi alimentaire. Elles ne sont ni vendues ni cédées. N'indiquez dans vos notes et demandes
-          aucune information de santé ni de religion.
-          Si vous donnez votre avis depuis votre espace client, le prénom et le quartier que vous indiquez, votre note et votre
-          texte sont publiés sur le site avec votre accord, après validation par notre équipe.
-        </p>
-        <p class="mt-2">
-          Si vous activez l'analyse de vos livraisons, les produits livrés et la composition de votre foyer servent aussi à
-          calculer des repères d'équilibre alimentaire, sans aucune donnée de santé ; vous pouvez la désactiver à tout moment
-          depuis votre espace client.
-        </p>
-        <p class="mt-2">
-          Conformément à la loi n° 2017-20 du 20 avril 2018 portant Code du numérique en République du Bénin, vous pouvez
-          demander l'accès à vos données, leur rectification ou leur suppression en nous écrivant sur WhatsApp.
-          Les informations de votre suivi alimentaire et votre avis se suppriment aussi directement depuis votre espace client.
-          Vous pouvez saisir l'Autorité de Protection des Données à caractère Personnel (APDP) en cas de difficulté.
-        </p>
-      </section>
+    <section>
+      <h2 id="liens">Liens externes</h2>
+      <p>
+        Les commandes passent par WhatsApp<template v-if="RESEAUX_SOCIAUX.length">, et Ahitché est présent sur
+          <template v-for="(reseau, i) in RESEAUX_SOCIAUX" :key="reseau.nom">
+            <a :href="reseau.url" target="_blank" rel="noopener noreferrer">{{ reseau.nom }}</a>{{ i < RESEAUX_SOCIAUX.length - 1 ? ' et ' : '' }}
+          </template></template>.
+        Ces services appliquent leurs propres conditions d'utilisation et règles de confidentialité.
+      </p>
+    </section>
 
-      <section class="mb-8">
-        <h2 class="text-lg font-bold text-noir mb-2">Enquête de satisfaction</h2>
-        <p>
-          Notre enquête de satisfaction se remplit sans compte. Seule la note globale est obligatoire ; le reste est facultatif :
-          vos autres notes, votre pack, votre avis sur ses produits, vos suggestions et, seulement si vous les indiquez, votre
-          prénom et votre téléphone, avec votre accord pour être recontacté au sujet de vos réponses. Sans numéro, vos réponses
-          sont anonymes. Elles servent uniquement à améliorer nos packs et notre service, ne sont lues que par notre équipe et sont
-          effacées automatiquement au bout d'un an. N'y indiquez aucune information de santé. Vous pouvez demander la suppression
-          de vos réponses à tout moment en nous écrivant sur
-          <a :href="lienWhatsApp()" target="_blank" rel="noopener noreferrer" class="font-semibold text-foret underline underline-offset-4">WhatsApp</a>.
-        </p>
-      </section>
+    <section>
+      <h2 id="donnees">Données personnelles et cookies</h2>
+      <p>Tout est expliqué dans notre <RouterLink to="/confidentialite">Politique de confidentialité</RouterLink>.</p>
+      <p>En bref : Ahitché ne dépose qu'un seul cookie, technique, pour votre session ; les vidéos YouTube du blog suivent les règles de YouTube. La mesure d'audience se fait sans cookie et sans identifiant, et n'enregistre aucune adresse IP.</p>
+      <p>Pour ne plus recevoir nos informations et nos offres : lien en bas de chaque e-mail, ou STOP sur WhatsApp.</p>
+    </section>
 
-      <section class="mb-8">
-        <h2 class="text-lg font-bold text-noir mb-2">Cookies</h2>
-        <p>
-          Le site n'utilise qu'un cookie technique, déposé lorsque vous vous connectez à votre espace : il maintient votre
-          session et disparaît à la déconnexion ou à son expiration. Aucun cookie publicitaire ni de mesure d'audience n'est utilisé.
-        </p>
-        <p class="mt-2">
-          Mesure d'audience : pour améliorer le site, nous comptons chaque jour le nombre de pages vues et de clics vers
-          WhatsApp, avec la section d'où vient le clic. Ces totaux ne contiennent ni cookie, ni identifiant, ni adresse IP :
-          ils ne permettent pas de reconnaître un visiteur.
-        </p>
-      </section>
-
-      <section class="mb-8">
-        <h2 class="text-lg font-bold text-noir mb-2">Propriété intellectuelle</h2>
-        <p>
-          Le nom Ahitché, son logo et les textes du site appartiennent à Ahitché. Toute reproduction sans autorisation est interdite.
-          Les témoignages sont publiés avec l'accord des clients concernés.
-        </p>
-      </section>
-
-      <section>
-        <h2 class="text-lg font-bold text-noir mb-2">Liens externes</h2>
-        <p>
-          Les commandes passent par WhatsApp<template v-if="RESEAUX_SOCIAUX.length">, et Ahitché est présent sur
-            <template v-for="(reseau, i) in RESEAUX_SOCIAUX" :key="reseau.nom">
-              <a :href="reseau.url" target="_blank" rel="noopener noreferrer" class="font-semibold text-foret underline underline-offset-4">{{ reseau.nom }}</a>{{ i < RESEAUX_SOCIAUX.length - 1 ? ' et ' : '' }}
-            </template></template>.
-          Ces services appliquent leurs propres conditions d'utilisation et règles de confidentialité.
-        </p>
-      </section>
-    </article>
-  </div>
+    <section>
+      <h2 id="conditions">Conditions générales</h2>
+      <p>Voir nos <RouterLink to="/conditions-generales">Conditions générales de vente et d'utilisation</RouterLink>.</p>
+    </section>
+  </PageJuridique>
 </template>

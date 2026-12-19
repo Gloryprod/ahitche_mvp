@@ -155,7 +155,8 @@ const upcomingRenewals = computed(() => {
   }
 
   return [...derniereParClient.values()]
-    .filter(order => order.statut === 'Livrée' && order.dateLivraison)
+    // Client qui ne veut plus de rappels (« Ne pas relancer » dans la liste des clients) : jamais relancé
+    .filter(order => order.statut === 'Livrée' && order.dateLivraison && !order.nePasRelancer)
     .map(order => {
       const deliveryDate = new Date(order.dateLivraison)
       // Échéance du cycle de la formule

@@ -23,6 +23,7 @@ const TITRES: Record<string, string> = {
   'avis-page': 'Avis clients', 'fiches-page': 'Fiches produits', 'vip-page': 'Codes VIP', 'bonus-page': 'Bonus clients', 'equipe-page': 'Équipe et accès',
   'site-public-page': 'Site public', enquete: 'Ton avis sur Ahitché', 'enquete-page': 'Enquête de satisfaction', 'referentiel-page': 'Référentiel',
   'messages-page': 'Messages groupés', desabonnement: 'Messages d\'Ahitché',
+  'conditions-generales': 'Conditions générales', confidentialite: 'Politique de confidentialité',
 }
 router.afterEach((to) => {
   const titre = TITRES[String(to.name)]

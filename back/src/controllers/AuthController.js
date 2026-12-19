@@ -5,6 +5,7 @@ const emailService = require('../services/emailServices');
 const crypto = require('crypto');
 const { OPTIONS_COOKIE, sessionValide, ouvrirSession, actualiserSession } = require('../services/sessionService');
 const { echapperRegex, normaliserEmail, EMAIL_VALIDE } = require('../utils/texte');
+const { VERSION_CONDITIONS } = require('../config/conditions');
 
 // Longueur minimale d'un mot de passe (inscription et réinitialisation), même valeur dans le front
 const MOT_DE_PASSE_MIN = 5;
@@ -29,6 +30,8 @@ const CHAMPS_SESSION = ['actif', 'versionSession', 'derniereConnexion', 'motDePa
 function versAffichage(user) {
     const objet = user.toObject();
     for (const champ of CHAMPS_SESSION) delete objet[champ];
+    // Conditions générales de la version en cours acceptées (inscription) ou lues (bandeau « J'ai lu »)
+    objet.conditionsAJour = objet.conditionsAccepteesVersion === VERSION_CONDITIONS || objet.conditionsLuesVersion === VERSION_CONDITIONS;
     return objet;
 }
 
@@ -53,6 +56,9 @@ async function register(req, res) {
         if (password.length < MOT_DE_PASSE_MIN) {
             return res.status(400).json({ message: `Le mot de passe doit contenir au moins ${MOT_DE_PASSE_MIN} caractères.` });
         }
+        if (req.body.accepteConditions !== true) {
+            return res.status(400).json({ message: "Cochez la case pour accepter les conditions générales." });
+        }
 
         // Vérifier si l'utilisateur existe déjà (adresse ou nom, tous deux uniques)
         if (await trouverParEmail(email)) return res.status(400).json({ message: "Cet email est déjà utilisé." });
@@ -64,7 +70,12 @@ async function register(req, res) {
 
         // Créer et sauvegarder l'utilisateur
         // Accord aux offres : case facultative, jamais cochée d'avance ; la date sert de preuve
-        const newUser = new User({ username, email, password: hashedPassword, telephone, accepteOffresLe: accepteOffres === true ? new Date() : null });
+        // Conditions générales : version et date de l'acceptation, gardées comme preuve
+        const maintenant = new Date();
+        const newUser = new User({
+            username, email, password: hashedPassword, telephone, accepteOffresLe: accepteOffres === true ? maintenant : null,
+            conditionsAccepteesVersion: VERSION_CONDITIONS, conditionsAccepteesLe: maintenant
+        });
         await newUser.save();
 
         // Appel de la fonction

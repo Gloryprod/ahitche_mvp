@@ -59,7 +59,9 @@ async function planDuSite(req, res) {
       url('/', 'weekly', '1.0'),
       url('/blog', 'weekly', '0.6', posts[0]?.updatedAt),
       ...posts.map(p => url(`/blog/${encodeURIComponent(p.slug)}`, 'monthly', '0.5', p.updatedAt)),
-      url('/mentions-legales', 'yearly', '0.2')
+      url('/mentions-legales', 'yearly', '0.2'),
+      url('/conditions-generales', 'yearly', '0.2'),
+      url('/confidentialite', 'yearly', '0.2')
     ];
     res.set('Content-Type', 'application/xml; charset=utf-8');
     res.set('Cache-Control', 'public, max-age=3600');

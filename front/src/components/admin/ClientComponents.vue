@@ -73,8 +73,29 @@ const MOTIF_SUPPRESSION = { min: 3, max: 200 } // Mêmes limites que le serveur
 const auth = useAuthStore()
 const toast = useToast()
 const queryClient = useQueryClient()
-const peutSupprimer = computed(() => peutEcrire(auth.role.value, 'clients'))
+const ecriture = computed(() => peutEcrire(auth.role.value, 'clients'))
 const suppressionEnCours = ref<string | null>(null)
+
+// « Ne pas relancer » (admin) : le client sort des relances de renouvellement du tableau de bord
+const relanceEnCours = ref<string | null>(null)
+async function changerRelances(client: Client, e: Event) {
+  const caseRelance = e.target as HTMLInputElement
+  const nePasRelancer = caseRelance.checked
+  relanceEnCours.value = client._id
+  try {
+    await api.patch(`/api/admin/clients/${client._id}/relances`, { nePasRelancer })
+    toast.success(nePasRelancer ? 'Ce client ne sera plus relancé.' : 'Ce client sera de nouveau relancé.')
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['users'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard-orders'] }),
+    ])
+  } catch (err) {
+    caseRelance.checked = !nePasRelancer // Rien n'a changé sur le serveur
+    toast.error(messageErreur(err, 'Le choix n\'a pas pu être enregistré.'))
+  } finally {
+    relanceEnCours.value = null
+  }
+}
 
 // Contenu de la fenêtre : textes du code et nombres seulement (le nom du client passe par titleText, jamais en HTML)
 function detailSuppression(a: ApercuSuppression): string {
@@ -221,8 +242,23 @@ async function supprimerCompte(client: Client) {
             <div class="text-left sm:text-right border-t sm:border-t-0 border-gray-50 pt-3 sm:pt-0">
                 <span class="text-xs text-gris font-medium block">Formule active</span>
                 <span class="block text-sm font-bold text-foret">{{ client.formuleHabituelle || 'Aucune' }}</span>
+                <div v-if="ecriture" class="mt-2">
+                    <label class="inline-flex items-center gap-2 min-h-11 text-xs font-bold text-noir cursor-pointer">
+                        <input
+                          type="checkbox"
+                          class="accent-foret w-5 h-5 shrink-0"
+                          :checked="!!client.nePasRelancer"
+                          :disabled="relanceEnCours === client._id"
+                          :aria-describedby="`aide-relance-${client._id}`"
+                          @change="changerRelances(client, $event)"
+                        />
+                        Ne pas relancer<span class="sr-only"> {{ client.username }}</span>
+                    </label>
+                    <p :id="`aide-relance-${client._id}`" class="text-[11px] text-gris">Le client ne veut plus de rappels de renouvellement.</p>
+                </div>
+                <span v-else-if="client.nePasRelancer" class="mt-2 inline-block text-[11px] font-bold px-2 py-0.5 bg-creme text-noir border border-creme2 rounded-md">Ne pas relancer</span>
                 <button
-                v-if="peutSupprimer"
+                v-if="ecriture"
                 type="button"
                 :disabled="suppressionEnCours !== null"
                 :aria-label="`Supprimer le compte de ${client.username}`"

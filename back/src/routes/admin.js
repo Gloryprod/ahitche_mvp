@@ -40,7 +40,7 @@ const upload = require('../config/cloudinary');
 router.use(verifyToken, checkRole(EQUIPE));
 
 // Droits par section (lecture = GET, écriture = autres méthodes), voir config/roles.js
-router.use('/users', acces(ACCES.clients));
+router.use(['/users', '/clients'], acces(ACCES.clients));
 router.use(['/commandes', '/orders'], acces(ACCES.commandes));
 router.use(['/categories', '/composition-rules', '/products', '/formulas'], acces(ACCES.donneesBase));
 router.use(['/posts', '/upload'], acces(ACCES.contenus));
@@ -73,6 +73,7 @@ router.get('/users', userC.index);
 // Suppression d'un compte client (aperçu : lecture des Clients ; suppression : écriture, admin). Anonymisé s'il a des commandes.
 router.get('/users/:id/suppression', userC.apercuSuppression);
 router.post('/users/:id/suppression', userC.supprimerCompte);
+router.patch('/clients/:id/relances', userC.changerRelances); // { nePasRelancer } : case « Ne pas relancer » (admin, journalisée)
 
 // Commandes
 router.get('/commandes', userC.getOrders)
