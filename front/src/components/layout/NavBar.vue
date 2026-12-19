@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { messageErreur } from '@/services/erreurs'
 import PanneauMarque from '@/components/ui/PanneauMarque.vue'
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch, useTemplateRef } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from 'vue-toastification'
@@ -54,16 +54,43 @@ const closeMenu = () => {
   document.body.style.overflow = ''
 }
 
-// Fonctions de la modale
+// Fenêtre de connexion : focus sur le premier champ à l'ouverture et à chaque changement de formulaire,
+// rendu au bouton « Connexion » à la fermeture ; Échap ferme, Tab reste dans la fenêtre
+const fenetreConnexion = useTemplateRef<HTMLElement>('fenetreConnexion')
+let declencheur: HTMLElement | null = null
+const focaliserPremierChamp = () => nextTick(() => {
+  document.getElementById(isForgotPassword.value ? 'fenetre-oubli-email' : 'fenetre-email')?.focus()
+})
+watch(isForgotPassword, () => { if (isLoginModalOpen.value) focaliserPremierChamp() })
+
 const openLoginModal = () => {
+  declencheur = document.activeElement instanceof HTMLElement ? document.activeElement : null
   closeMenu() // En premier : closeMenu rétablit le défilement de la page
   isLoginModalOpen.value = true
   document.body.style.overflow = 'hidden' // Bloque le scroll arrière
+  focaliserPremierChamp()
 }
 
 const closeLoginModal = () => {
   isLoginModalOpen.value = false
+  isForgotPassword.value = false // La fenêtre se rouvre toujours sur la connexion
   if (!isMenuOpen.value) document.body.style.overflow = ''
+  declencheur?.focus()
+  declencheur = null
+}
+
+function garderFocus(evenement: KeyboardEvent) {
+  const elements = fenetreConnexion.value?.querySelectorAll<HTMLElement>('button:not([disabled]), input, a[href]')
+  if (!elements?.length) return
+  const premier = elements[0]!
+  const dernier = elements[elements.length - 1]!
+  if (evenement.shiftKey && document.activeElement === premier) {
+    evenement.preventDefault()
+    dernier.focus()
+  } else if (!evenement.shiftKey && document.activeElement === dernier) {
+    evenement.preventDefault()
+    premier.focus()
+  }
 }
 
 const handleLogin = async () => {
@@ -153,7 +180,7 @@ onUnmounted(() => {
         <!-- Connecté : accès direct à son espace ; visiteur : fenêtre de connexion -->
         <component
           :is="monEspace ? 'RouterLink' : 'button'"
-          v-bind="monEspace ? { to: monEspace } : { type: 'button' }"
+          v-bind="monEspace ? { to: monEspace } : { type: 'button', 'aria-haspopup': 'dialog' }"
           @click="!monEspace && openLoginModal()"
           :aria-label="libelleCompte"
           :class="[
@@ -212,16 +239,24 @@ onUnmounted(() => {
     v-if="isLoginModalOpen" 
     class="fixed inset-0 z-300 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
     @click.self="closeLoginModal"
+    @keydown.esc="closeLoginModal"
+    @keydown.tab="garderFocus"
   >
-    <div class="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row animate-[scaleUp_0.2s_ease-out]">
+    <div
+      ref="fenetreConnexion"
+      role="dialog"
+      aria-modal="true"
+      :aria-labelledby="isForgotPassword ? 'fenetre-titre-oubli' : 'fenetre-titre-connexion'"
+      class="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row animate-[scaleUp_0.2s_ease-out]">
       
       <!-- Bouton de fermeture (X) -->
       <button 
+        type="button"
         @click="closeLoginModal" 
-        class="absolute top-4 right-4 z-10 p-2 text-gris hover:text-noir bg-white/80 backdrop-blur rounded-full transition-colors"
+        class="cursor-pointer absolute top-3 right-3 z-10 w-11 h-11 inline-flex items-center justify-center text-gris hover:text-noir bg-white/80 backdrop-blur rounded-full transition-colors"
         aria-label="Fermer la fenêtre"
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
 
       <!-- Partie gauche : Image (Masquée sur petit mobile pour l'espace) -->
@@ -232,19 +267,20 @@ onUnmounted(() => {
             
             <div v-if="isForgotPassword">
                 <div class="mb-6 text-center">
-                    <h2 class="text-2xl font-bold text-foret font-display">Mot de passe oublié</h2>
+                    <h2 id="fenetre-titre-oubli" class="text-2xl font-bold text-foret font-display">Mot de passe oublié</h2>
                     <p class="text-sm text-gris mt-1">Saisissez votre e-mail pour recevoir un lien de réinitialisation.</p>
                 </div>
 
                 <form @submit.prevent="handleForgotPassword" class="flex flex-col gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Adresse Email</label>
+                        <label for="fenetre-oubli-email" class="block text-xs font-bold text-gris uppercase tracking-wider mb-1">Adresse Email</label>
                         <input 
+                          id="fenetre-oubli-email"
                           type="email" autocapitalize="none" autocomplete="email" spellcheck="false" 
                           v-model="forgotEmail" 
                           required 
                           placeholder="exemple@domaine.com"
-                          class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+                          class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
                         />
                     </div>
 
@@ -266,25 +302,26 @@ onUnmounted(() => {
 
             <div v-else>
                 <div class="mb-6 text-center">
-                    <h2 class="text-2xl font-bold text-foret font-display">Connexion</h2>
+                    <h2 id="fenetre-titre-connexion" class="text-2xl font-bold text-foret font-display">Connexion</h2>
                     <p class="text-sm text-gris mt-1">Connectez-vous à votre compte pour accéder à vos commandes et préférences.</p>
                 </div>
 
                 <form @submit.prevent="handleLogin" class="flex flex-col gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Adresse Email</label>
+                        <label for="fenetre-email" class="block text-xs font-bold text-gris uppercase tracking-wider mb-1">Adresse Email</label>
                         <input 
+                          id="fenetre-email"
                           type="email" autocapitalize="none" autocomplete="email" spellcheck="false" 
                           v-model="formLogin.email" 
                           required 
                           placeholder="exemple@domaine.com"
-                          class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+                          class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
                         />
                     </div>
 
                     <div>
                         <div class="flex justify-between items-center mb-1">
-                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Mot de passe</label>
+                            <label for="fenetre-mot-de-passe" class="block text-xs font-bold text-gris uppercase tracking-wider">Mot de passe</label>
                             <button 
                               type="button" 
                               @click="isForgotPassword = true" 
@@ -294,11 +331,12 @@ onUnmounted(() => {
                             </button>
                         </div>
                         <input 
+                          id="fenetre-mot-de-passe"
                           type="password" autocomplete="current-password"
                           v-model="formLogin.password" 
                           required 
                           placeholder="••••••••"
-                          class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+                          class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
                         />
                     </div>
 

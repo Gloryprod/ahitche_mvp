@@ -205,7 +205,7 @@ const showNotification = (text: string, type: string) => {
             <div class="flex items-center gap-2 flex-wrap">
               <h2 class="font-bold text-sm text-noir">{{ p.nom }}</h2>
               <span :class="[classeType[p.type], 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider']">{{ p.type }}</span>
-              <span v-if="!p.actif" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gris">Inactif</span>
+              <span v-if="!p.actif" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-creme2 text-gris">Inactif</span>
             </div>
             <p class="mt-1 text-[11px] text-gris">
               <span v-if="p.quartier">📍 {{ p.quartier }} · </span>

@@ -17,29 +17,31 @@
       <form @submit.prevent="handleResetPassword" class="flex flex-col gap-4">
         <!-- Champ 1 : Mot de passe -->
         <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Nouveau mot de passe</label>
+          <label for="nouveau-mot-de-passe" class="block text-xs font-bold text-gris uppercase tracking-wider mb-1">Nouveau mot de passe</label>
           <input 
+            id="nouveau-mot-de-passe"
             type="password" 
             v-model="password"
             required
             minlength="5"
             autocomplete="new-password"
             placeholder="••••••••"
-            class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+            class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
           />
         </div>
 
         <!-- Champ 2 : Confirmation -->
         <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Confirmer le mot de passe</label>
+          <label for="confirmation-mot-de-passe" class="block text-xs font-bold text-gris uppercase tracking-wider mb-1">Confirmer le mot de passe</label>
           <input 
+            id="confirmation-mot-de-passe"
             type="password" 
             v-model="confirmPassword"
             required
             minlength="5"
             autocomplete="new-password"
             placeholder="••••••••"
-            class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
+            class="w-full px-4 py-3 border border-creme2 rounded-xl text-sm focus:outline-none focus:border-foret focus:ring-1 focus:ring-foret transition-all"
           />
         </div>
 

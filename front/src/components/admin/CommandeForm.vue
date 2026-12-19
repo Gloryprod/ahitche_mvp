@@ -249,23 +249,23 @@ const submitOrder = async () => {
 
 <template>
   <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs font-medium text-xs text-gris">
-    <div class="bg-white rounded-2xl border border-gray-100 shadow-xl max-w-md w-full overflow-hidden flex flex-col max-h-[90vh]">
+    <div class="bg-white rounded-2xl border border-creme2 shadow-xl max-w-md w-full overflow-hidden flex flex-col max-h-[90vh]">
       
-      <div class="p-4 border-b border-gray-100 flex items-center justify-between">
+      <div class="p-4 border-b border-creme2 flex items-center justify-between">
         <div>
           <h3 class="font-display font-bold text-sm text-noir">{{ modalTitle }}</h3>
           <p class="text-[10px] text-gris">
             {{ isReadOnly ? 'Consultation des détails de l\'historique' : 'Gestion de la tarification et du panier' }}
           </p>
         </div>
-        <button @click="emit('close')" class="cursor-pointer p-1.5 hover:bg-gray-50 rounded-lg text-gris transition-colors" aria-label="Fermer">
+        <button @click="emit('close')" class="cursor-pointer p-1.5 hover:bg-creme rounded-lg text-gris transition-colors" aria-label="Fermer">
           <X class="w-4 h-4" />
         </button>
       </div>
 
       <div class="px-4 pt-4 flex gap-1">
         <div v-for="s in [{n:1,l:'Client'}, {n:2,l:'Formule'}, {n:3,l:'Ajust.'}, {n:4,l:'Validation'}]" :key="s.n"
-          :class="[step === s.n ? 'bg-foret text-white border-foret font-bold' : step > s.n ? 'bg-emerald-50 text-foret border-emerald-200' : 'bg-gray-50 text-gris border-gray-200','flex-1 py-1.5 text-[10px] text-center border rounded-lg transition-all']">
+          :class="[step === s.n ? 'bg-foret text-white border-foret font-bold' : step > s.n ? 'bg-foret/10 text-foret border-foret/20' : 'bg-creme text-gris border-creme2','flex-1 py-1.5 text-[10px] text-center border rounded-lg transition-all']">
           <span v-if="step > s.n">✓ </span>{{ s.l }}
         </div>
       </div>
@@ -274,7 +274,7 @@ const submitOrder = async () => {
         
         <div v-if="step === 1" class="space-y-3">
           <label class="block font-bold text-noir text-[10px] uppercase tracking-wide">Sélectionner le destinataire</label>
-          <select v-model="clientId" :disabled="isReadOnly" class="w-full px-3 py-2.5 bg-[#f9f9fb] border border-gray-200 rounded-xl text-xs text-noir focus:outline-none focus:border-foret disabled:opacity-70">
+          <select v-model="clientId" :disabled="isReadOnly" class="w-full px-3 py-2.5 bg-[#f9f9fb] border border-creme2 rounded-xl text-xs text-noir focus:outline-none focus:border-foret disabled:opacity-70">
             <option value="" disabled>— Choisir un client disponible —</option>
             <option v-for="c in clients" :key="c._id" :value="c._id">{{ c.username }} · {{ c.telephone }}</option>
           </select>
@@ -284,7 +284,7 @@ const submitOrder = async () => {
         </div>
 
         <div v-if="step === 2" class="space-y-4">
-          <div class="p-2.5 bg-gray-50 rounded-xl border border-gray-100 flex items-center gap-2">
+          <div class="p-2.5 bg-creme rounded-xl border border-creme2 flex items-center gap-2">
             <User class="w-3.5 h-3.5 text-gris" />
             <span>Client : <strong class="text-noir">{{ cl?.username || commande?.clientName }}</strong></span>
           </div>
@@ -293,37 +293,37 @@ const submitOrder = async () => {
             <button v-for="pack in ['essentiel', 'equilibre', 'confort']" :key="pack" 
               :disabled="isReadOnly"
               @click="selectedPackSlug = pack as any" 
-              :class="[selectedPackSlug === pack ? 'border-foret bg-emerald-50/50' : 'border-gray-200 bg-white', 'flex items-center justify-between p-3 rounded-xl border text-left cursor-pointer disabled:opacity-80 disabled:cursor-not-allowed']">
+              :class="[selectedPackSlug === pack ? 'border-foret bg-foret/5' : 'border-creme2 bg-white', 'flex items-center justify-between p-3 rounded-xl border text-left cursor-pointer disabled:opacity-80 disabled:cursor-not-allowed']">
               <span class="font-bold text-noir capitalize">Ahi-{{ pack }}</span>
               <span v-if="selectedPackSlug === pack && isLoadingPack" class="text-[10px] text-gris">Chargement...</span>
             </button>
           </div>
 
-          <div v-if="selectedPackSlug && packDetails" class="bg-gray-50 border border-gray-100 rounded-xl overflow-hidden shadow-2xs">
-            <div class="px-3 py-2 bg-gray-100/70 font-semibold text-gris flex justify-between items-center border-b">
+          <div v-if="selectedPackSlug && packDetails" class="bg-creme border border-creme2 rounded-xl overflow-hidden shadow-2xs">
+            <div class="px-3 py-2 bg-creme2/70 font-semibold text-gris flex justify-between items-center border-b">
               <span class="flex items-center gap-1"><Layers class="w-3.5 h-3.5" /> Dotation auto ({{ packDetails.itemCount }} produits)</span>
               <strong class="font-mono text-noir font-bold">{{ packDetails.prixCalcule?.toLocaleString() }} F</strong>
             </div>
-            <div class="max-h-36 overflow-y-auto divide-y divide-gray-100 bg-white">
+            <div class="max-h-36 overflow-y-auto divide-y divide-creme2 bg-white">
               <div v-for="item in packDetails.items" :key="item.productId" class="flex justify-between px-3 py-1.5 text-[11px]">
-                <span class="text-gray-700 font-medium">{{ item.name }}</span>
+                <span class="text-noir font-medium">{{ item.name }}</span>
                 <span class="text-gris font-mono">{{ item.quantity }} {{ item.unit }}<template v-if="item.isExtra"> · {{ item.totalPrice === null ? 'prix à renseigner' : `${item.totalPrice.toLocaleString('fr-FR')} F` }}</template></span>
               </div>
             </div>
           </div>
 
           <div class="flex gap-2 pt-2">
-            <button @click="step = 1" class="cursor-pointer flex-1 py-2.5 bg-gray-50 border border-gray-200 rounded-xl">← Client</button>
+            <button @click="step = 1" class="cursor-pointer flex-1 py-2.5 bg-creme border border-creme2 rounded-xl">← Client</button>
             <button @click="step = 3" :disabled="!selectedPackSlug" class="cursor-pointer flex-1 py-2.5 bg-foret text-white font-bold rounded-xl">Ajustements →</button>
           </div>
         </div>
 
         <div v-if="step === 3" class="space-y-4">
           
-          <div v-if="!isReadOnly" class="bg-gray-50 p-2.5 border border-gray-200 rounded-xl space-y-2">
+          <div v-if="!isReadOnly" class="bg-creme p-2.5 border border-creme2 rounded-xl space-y-2">
             <label class="block font-bold text-noir text-[10px] uppercase tracking-wide">➕ Ajouter un produit hors-pack</label>
             <div class="flex gap-2">
-              <select v-model="selectedExtraProductId" class="flex-1 min-w-0 px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs text-noir focus:outline-none focus:border-foret">
+              <select v-model="selectedExtraProductId" class="flex-1 min-w-0 px-2 py-1.5 bg-white border border-creme2 rounded-lg text-xs text-noir focus:outline-none focus:border-foret">
                 <option value="">— Choisir un produit du catalogue —</option>
                 <option v-for="p in availableExtras" :key="p._id" :value="p._id" :disabled="p.priceUnit === null || p.statut === 'indisponible'">
                   {{ p.name }} ({{ p.priceUnit === null ? 'prix à renseigner' : `${p.priceUnit} F` }} / {{ p.unit || 'u' }}){{ p.statut === 'indisponible' ? ' · indisponible' : '' }}
@@ -335,13 +335,13 @@ const submitOrder = async () => {
             </div>
           </div>
 
-          <div class="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-2xs">
-            <div class="px-3 py-2 bg-gray-50 border-b font-bold text-noir flex justify-between items-center text-[10px] uppercase tracking-wider">
+          <div class="border border-creme2 rounded-xl overflow-hidden bg-white shadow-2xs">
+            <div class="px-3 py-2 bg-creme border-b font-bold text-noir flex justify-between items-center text-[10px] uppercase tracking-wider">
               <span>Panier de livraison</span>
               <span class="text-foret font-mono text-xs font-bold">{{ formateFcfa(finalPackPrice) }}</span>
             </div>
             
-            <div class="divide-y divide-gray-100 max-h-40 overflow-y-auto">
+            <div class="divide-y divide-creme2 max-h-40 overflow-y-auto">
               <div v-for="(item, idx) in adjustedItems" :key="item.productId" class="p-2 flex items-center justify-between gap-2">
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center gap-1">
@@ -352,10 +352,10 @@ const submitOrder = async () => {
                 </div>
                 
                 <div class="flex items-center gap-2 shrink-0">
-                  <div class="flex items-center border border-gray-200 rounded-lg bg-gray-50 overflow-hidden">
-                    <button type="button" :disabled="isReadOnly" @click="decrementQty(idx)" class="p-1 hover:bg-gray-200 text-gris disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Diminuer la quantité"><Minus class="w-3 h-3" /></button>
+                  <div class="flex items-center border border-creme2 rounded-lg bg-creme overflow-hidden">
+                    <button type="button" :disabled="isReadOnly" @click="decrementQty(idx)" class="p-1 hover:bg-creme2 text-gris disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Diminuer la quantité"><Minus class="w-3 h-3" /></button>
                     <span class="px-1.5 font-mono font-bold text-noir text-[11px] min-w-5 text-center">{{ item.quantity }}</span>
-                    <button type="button" :disabled="isReadOnly" @click="incrementQty(idx)" class="p-1 hover:bg-gray-200 text-gris disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Augmenter la quantité"><Plus class="w-3 h-3" /></button>
+                    <button type="button" :disabled="isReadOnly" @click="incrementQty(idx)" class="p-1 hover:bg-creme2 text-gris disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Augmenter la quantité"><Plus class="w-3 h-3" /></button>
                   </div>
                   <button v-if="!isReadOnly" type="button" @click="removeItem(idx)" class="cursor-pointer p-1 text-red-400 hover:text-red-600" aria-label="Supprimer"><Trash2 class="w-3.5 h-3.5" /></button>
                 </div>
@@ -369,7 +369,7 @@ const submitOrder = async () => {
               <button v-for="m in MODES_PAIEMENT" :key="m" 
                 :disabled="isReadOnly"
                 @click="paiement = m" 
-                :class="[paiement === m ? 'bg-foret text-white' : 'bg-white text-gris border-gray-200', 'flex-1 py-1.5 rounded-lg border text-center transition-all cursor-pointer disabled:cursor-not-allowed']">
+                :class="[paiement === m ? 'bg-foret text-white' : 'bg-white text-gris border-creme2', 'flex-1 py-1.5 rounded-lg border text-center transition-all cursor-pointer disabled:cursor-not-allowed']">
                 {{ m }}
               </button>
             </div>
@@ -378,27 +378,27 @@ const submitOrder = async () => {
           <div class="space-y-1.5">
             <label class="block font-bold text-noir text-[10px] uppercase tracking-wide">Remise (facultative)</label>
             <div class="flex gap-2">
-              <input id="commande-remise-montant" v-model.number="remiseMontant" :disabled="isReadOnly" type="number" min="0" placeholder="Montant FCFA" class="w-28 px-2 py-1.5 bg-[#f9f9fb] border border-gray-200 rounded-lg text-[11px] disabled:opacity-70" />
-              <input id="commande-remise-motif" v-model="remiseMotif" :disabled="isReadOnly" type="text" maxlength="300" placeholder="Motif (obligatoire si remise)" class="flex-1 px-2 py-1.5 bg-[#f9f9fb] border border-gray-200 rounded-lg text-[11px] disabled:opacity-70" />
+              <input id="commande-remise-montant" v-model.number="remiseMontant" :disabled="isReadOnly" type="number" min="0" placeholder="Montant FCFA" class="w-28 px-2 py-1.5 bg-[#f9f9fb] border border-creme2 rounded-lg text-[11px] disabled:opacity-70" />
+              <input id="commande-remise-motif" v-model="remiseMotif" :disabled="isReadOnly" type="text" maxlength="300" placeholder="Motif (obligatoire si remise)" class="flex-1 px-2 py-1.5 bg-[#f9f9fb] border border-creme2 rounded-lg text-[11px] disabled:opacity-70" />
             </div>
             <p v-if="!isReadOnly && (remiseMontant ?? 0) > 0 && !estAdmin" class="text-[10px] text-amber-800">La remise sera appliquée après validation par l'admin.</p>
           </div>
 
-          <textarea v-model="notes" :disabled="isReadOnly" rows="2" class="w-full px-3 py-2 bg-[#f9f9fb] border border-gray-200 rounded-xl focus:outline-none focus:border-foret text-[11px] disabled:opacity-70" placeholder="Directives logistiques particulières..."></textarea>
+          <textarea v-model="notes" :disabled="isReadOnly" rows="2" class="w-full px-3 py-2 bg-[#f9f9fb] border border-creme2 rounded-xl focus:outline-none focus:border-foret text-[11px] disabled:opacity-70" placeholder="Directives logistiques particulières..."></textarea>
 
           <div class="flex gap-2 pt-1">
-            <button @click="step = 2" class="cursor-pointer flex-1 py-2 bg-gray-50 border border-gray-200 rounded-xl">← Offre</button>
+            <button @click="step = 2" class="cursor-pointer flex-1 py-2 bg-creme border border-creme2 rounded-xl">← Offre</button>
             <button @click="step = 4" :disabled="adjustedItems.length === 0" class="cursor-pointer flex-1 py-2 bg-foret text-white font-bold rounded-xl">Vérification →</button>
           </div>
         </div>
 
         <div v-if="step === 4" class="space-y-4">
-          <div class="p-2.5 bg-emerald-50 border border-emerald-200 text-foret font-semibold rounded-xl flex items-center gap-2">
+          <div class="p-2.5 bg-foret/10 border border-foret/20 text-foret font-semibold rounded-xl flex items-center gap-2">
             <CheckCircle2 class="w-4 h-4 text-foret" />
             <span>{{ isReadOnly ? 'Récapitulatif de l\'historique archivé' : 'Panier personnalisé prêt pour validation' }}</span>
           </div>
 
-          <div class="bg-gray-50 border border-gray-100 rounded-xl p-3 space-y-2 text-[11px]">
+          <div class="bg-creme border border-creme2 rounded-xl p-3 space-y-2 text-[11px]">
             <div class="flex justify-between"><span>Client :</span><strong class="text-noir">{{ cl?.username || commande?.clientName }}</strong></div>
             <div class="flex justify-between"><span>Base formule :</span><strong class="text-noir uppercase">Ahi-{{ selectedPackSlug }}</strong></div>
             <div class="flex justify-between"><span>Nombre d'articles :</span><strong class="text-noir font-mono">{{ adjustedItems.length }}</strong></div>
@@ -406,13 +406,13 @@ const submitOrder = async () => {
             <div v-if="montantExtras" class="flex justify-between"><span>Extras :</span><strong class="text-noir font-mono">{{ formateFcfa(montantExtras) }}</strong></div>
             <div v-if="(remiseMontant ?? 0) > 0" class="flex justify-between"><span>Remise ({{ remiseMotif || 'motif à saisir' }}) :</span><strong class="font-mono" :class="estAdmin ? 'text-noir' : 'text-amber-800'">− {{ formateFcfa(remiseMontant) }}{{ estAdmin ? '' : ' (à valider)' }}</strong></div>
             <div class="flex justify-between"><span>Total :</span><strong class="text-foret font-mono text-sm font-bold">{{ formateFcfa(finalPackPrice) }}</strong></div>
-            <div class="flex justify-between"><span>Mode paiement :</span><span class="px-1.5 py-0.5 bg-gray-200 text-noir rounded text-[9px] font-bold uppercase">{{ paiement }}</span></div>
+            <div class="flex justify-between"><span>Mode paiement :</span><span class="px-1.5 py-0.5 bg-creme2 text-noir rounded text-[9px] font-bold uppercase">{{ paiement }}</span></div>
             <div v-if="commande?.statut" class="flex justify-between"><span>Statut actuel :</span><span class="text-noir font-bold">{{ commande.statut }}</span></div>
           </div>
 
           <p v-if="erreurEnvoi" role="alert" class="p-2 rounded-lg bg-red-50 text-red-800 border border-red-200 text-[11px] font-semibold">{{ erreurEnvoi }}</p>
           <div class="flex gap-2 pt-2">
-            <button @click="step = 3" class="cursor-pointer flex-1 py-2.5 bg-gray-50 border border-gray-200 rounded-xl">← Ajuster</button>
+            <button @click="step = 3" class="cursor-pointer flex-1 py-2.5 bg-creme border border-creme2 rounded-xl">← Ajuster</button>
             
             <button v-if="!isReadOnly" @click="submitOrder" :disabled="isSubmitting" class="cursor-pointer flex-1 py-2.5 bg-foret text-white font-bold rounded-xl">
               <span v-if="isSubmitting">Archivage...</span>
