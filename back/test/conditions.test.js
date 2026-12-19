@@ -20,7 +20,7 @@ async function inscrire(corps) {
   const r = await fetch(`${ctx.api}/api/auth/register`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.3.0.${++ip}` }, body: JSON.stringify(corps),
   });
-  return { statut: r.status, json: await r.json().catch(() => null) };
+  return { statut: r.status, json: await r.json().catch(() => null), cookie: r.headers.get('set-cookie')?.split(';')[0] ?? null };
 }
 const session = async (cookie) => (await ctx.appel(cookie, 'GET', '/api/auth/session')).json.user;
 
@@ -50,6 +50,7 @@ test('A. Inscription : case des conditions obligatoire, version et date enregist
   r = await inscrire({ ...base, accepteConditions: false });
   verif(r.statut === 400, 'case décochée : 400', r);
   verif(!(await User.exists({ email: base.email })), 'aucun compte créé sans la case');
+  verif(r.cookie === null, 'inscription refusée : aucune session ouverte', r.cookie);
 
   const avant = Date.now();
   r = await inscrire({ ...base, accepteConditions: true });
@@ -58,6 +59,10 @@ test('A. Inscription : case des conditions obligatoire, version et date enregist
   verif(u.conditionsAccepteesVersion === VERSION_CONDITIONS && u.conditionsAccepteesLe instanceof Date && u.conditionsAccepteesLe.getTime() >= avant,
     'version et date de l’acceptation enregistrées', [u.conditionsAccepteesVersion, u.conditionsAccepteesLe]);
   verif(u.accepteOffresLe === null && u.conditionsLuesVersion === null && u.nePasRelancer === false, 'autres champs à leur valeur par défaut', u);
+
+  // Connexion d'office : le cookie de l'inscription ouvre la session du nouveau client
+  const d = await session(r.cookie);
+  verif(d?.email === base.email && d.role === 'user' && d.conditionsAJour === true, 'inscription : session ouverte sans connexion', d);
 
   // Session du nouveau client : conditions à jour
   const login = await fetch(`${ctx.api}/api/auth/login`, {

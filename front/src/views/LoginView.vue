@@ -123,6 +123,7 @@ import { useAuthStore } from '../stores/auth';
 import { useToast } from 'vue-toastification';
 import { espaceParDefaut } from '@/config/roles';
 import LienAccueil from '@/components/ui/LienAccueil.vue';
+import { cheminInterne } from '@/services/redirection';
 
 const formLogin = ref({ email: '', password: '' })
 const forgotEmail = ref('')
@@ -135,10 +136,7 @@ const authStore = useAuthStore()
 const toast = useToast()
 
 // Page demandée avant la connexion (lien partagé, session expirée) : uniquement un chemin interne au site
-const pageDemandee = computed(() => {
-  const cible = route.query.redirect
-  return typeof cible === 'string' && /^\/(?![/\\])/.test(cible) && !cible.includes('://') ? cible : null
-})
+const pageDemandee = computed(() => cheminInterne(route.query.redirect))
 // Passage entre la connexion et « Mot de passe oublié » : le focus va au champ du formulaire affiché
 // (sinon il se perd avec le bouton qui disparaît)
 watch(isForgotPassword, oubli => nextTick(() => document.getElementById(oubli ? 'oubli-email' : 'connexion-email')?.focus()))
@@ -206,7 +204,8 @@ const handleForgotPassword = async () => {
   }
 }
 
+// La page demandée suit le visiteur qui crée son compte : il y arrive une fois inscrit
 const register = () => {
-  router.push('/register')
+  router.push({ path: '/register', query: pageDemandee.value ? { redirect: pageDemandee.value } : {} })
 }
 </script>

@@ -1,5 +1,6 @@
 import { ref, computed, provide, inject, type InjectionKey } from 'vue'
 import { useToast } from 'vue-toastification'
+import Swal from 'sweetalert2'
 import api from '@/stores/api'
 import { useAuthStore } from '@/stores/auth'
 import { messageErreur } from '@/services/erreurs'
@@ -7,7 +8,7 @@ import { lienWhatsApp } from '@/config/contact'
 import { estAchatLibre, formaterFcfa } from '@/config/vip'
 import { messageCommandePack, type InfosLivraison } from '@/services/messagesCommande'
 import {
-  dateCourte, dateNumerique, prixDeVente,
+  dateCourte, dateNumerique, prixDeVente, referenceCommande,
   type CommandeClient, type FormuleClient,
 } from '@/services/espaceClient'
 
@@ -137,7 +138,17 @@ function creerEspaceClient() {
     return lienWhatsApp(message)
   }
 
+  // Confirmation d'abord : un clic par erreur n'annule plus rien. L'onglet WhatsApp s'ouvre au clic sur
+  // « Oui, annuler » (preConfirm), avant l'appel API : ouvert après, il serait bloqué par les navigateurs mobiles.
   async function annulerCommande(commande: CommandeClient) {
+    const choix = await Swal.fire({
+      title: `Annuler la commande ${referenceCommande(commande)}\u00a0?`, // Espace insécable : le « ? » ne passe pas seul à la ligne
+      text: 'Votre demande d’annulation sera aussi envoyée à Ahitché sur WhatsApp.',
+      icon: 'warning', showCancelButton: true, focusCancel: true, confirmButtonColor: '#1A5C38',
+      confirmButtonText: 'Oui, annuler', cancelButtonText: 'Non, la garder', customClass: { popup: 'rounded-2xl font-body' },
+      preConfirm: () => { window.open(lienAnnulation(commande), '_blank') },
+    })
+    if (!choix.isConfirmed) return
     try {
       const response = await api.delete(`/api/auth/delete/order/${commande._id}`)
       toast.success(response.data.message)
@@ -145,7 +156,6 @@ function creerEspaceClient() {
       console.error("Impossible d'annuler la commande", error)
       toast.error(messageErreur(error, "Impossible d'annuler la commande"))
     } finally {
-      window.open(lienAnnulation(commande), '_blank')
       await charger()
     }
   }

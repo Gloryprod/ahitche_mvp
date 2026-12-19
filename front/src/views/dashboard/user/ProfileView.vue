@@ -90,7 +90,7 @@ onMounted(async () => {
           </div>
           <div class="min-w-0">
             <h1 class="font-display text-2xl font-bold tracking-tight break-words">
-              Ravi de vous revoir, {{ authStore.user.value?.username || 'Client' }} 👋
+              Bonjour, {{ authStore.user.value?.username || 'Client' }} 👋
             </h1>
             <p class="text-gris text-sm mt-0.5 font-medium flex items-center gap-1.5 justify-center sm:justify-start min-w-0">
               <MailIcon class="w-4 h-4 opacity-70 shrink-0" aria-hidden="true" /> <span class="truncate">{{ authStore.user.value?.email }}</span>
