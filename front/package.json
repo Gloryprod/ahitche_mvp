@@ -18,6 +18,8 @@
     "postbuild": "vite build -c vite.prerendu.config.ts && node scripts/prerendre.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@inspira-ui/plugins": "^0.0.2",
     "@lucide/vue": "^1.61.0",
     "@tailwindcss/vite": "^4.3.0",
