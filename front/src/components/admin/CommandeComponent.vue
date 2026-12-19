@@ -202,7 +202,8 @@ const handleDeleteClick = async(orderId: string) => {
 }
 
 // --- STYLES ET NOTIFICATIONS ---
-const ongletsStatut: (StatutCommande | 'Toutes')[] = ['Toutes', ...STATUTS]
+// « Annulée » : par statut ; « Archivées » : supprimées sans être annulées (le serveur fait le tri)
+const ongletsStatut: (StatutCommande | 'Toutes' | 'Archivées')[] = ['Toutes', ...STATUTS, 'Archivées']
 
 const paiementStyles: Record<string, string> = {
   'Mobile Money': 'bg-foret/10 text-foret border-foret/15',
