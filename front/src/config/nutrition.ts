@@ -50,6 +50,9 @@ export const MOTS_INTERDITS = [
   'anémie', 'risque de', 'surpoids', 'obésité', 'maigrir', 'mincir', 'perdre du poids', 'détox', 'guérir', 'soigner',
   'traiter', 'prévenir', 'immunité', 'bon pour le cœur', 'diabète', 'patient', 'prescription', 'ordonnance', 'minceur',
   'il vous manque', 'vous ne mangez pas assez', 'pour votre santé',
+  // Classement d'un foyer (SCA) : jamais à côté d'un client (avis de conformité du 24/12/2026)
+  'insécurité alimentaire', 'sécurité alimentaire', 'consommation pauvre', 'consommation limite', 'vulnérable', 'précaire',
+  'ménage pauvre', 'à risque',
 ] as const
 
 // Casse, accents, ligatures (« cœur » = « coeur »), apostrophes, tirets et espaces multiples ignorés

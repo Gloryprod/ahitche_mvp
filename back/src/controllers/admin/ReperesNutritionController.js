@@ -6,9 +6,9 @@ const FicheNutrition = require('../../models/ficheNutrition');
 const ReperesNutrition = require('../../models/reperesNutrition');
 const { NB_VERSIONS } = require('../../models/reperesNutrition');
 const { TRANCHES_AGE } = require('../../models/nutrition');
-const { FAMILLES, CODES_FAMILLES, SOURCES, TRANCHES_COMPTEES, INDICATEURS, motInterdit } = require('../../config/nutrition');
+const { FAMILLES, CODES_FAMILLES, GROUPES_SCA, SOURCES, TRANCHES_COMPTEES, INDICATEURS, motInterdit } = require('../../config/nutrition');
 const { calculerReperes, champsManquants } = require('../../services/reperesLivraisonsService');
-const { TYPE_PACK } = require('../../services/packService');
+const { TYPE_PACK, listerPacks } = require('../../services/packService');
 const { journaliser } = require('../../services/journalService');
 const { annulerTransaction } = require('../../services/transactionService');
 const { lireNombre, normaliser } = require('../../utils/texte');
@@ -609,4 +609,42 @@ async function simuler(req, res) {
   }
 }
 
-module.exports = { listerFiches, enregistrerFiche, validerFiche, importerFiches, lireReperes, enregistrerBrouillon, publierReperes, ouvrirClients, simuler };
+// GET /api/admin/nutrition/groupes-packs -> { groupes: [{ code, nom, poids }], packs: [{ type, nom, bientotDisponible,
+//   groupes: [{ code, produits: [{ nom, quantite, unite }] }], absents: [code], condiments: [nom], aClasser: [nom],
+//   complements: [{ code, produits: [{ nom, cetteSemaine }] }] }] }
+// Groupes du SCA couverts par chaque pack actif, d'après la famille des fiches nutritionnelles (brouillon ou validée) et
+// les quantités du catalogue ; « Divers » à part, produits sans famille « à classer ». Compléments à proposer : extras
+// (V) disponibles, hors de ce pack, d'un groupe absent. Aucune donnée de client, aucun score.
+async function groupesDesPacks(req, res) {
+  try {
+    const [packs, produits, fiches] = await Promise.all([
+      listerPacks(),
+      Product.find({ deletedAt: null, type: { $in: TYPES_VENDUS } }).select('name unit type statut quantites cetteSemaine').sort({ reference: 1, name: 1 }).lean(),
+      FicheNutrition.find({ famille: { $ne: null } }).select('produitId famille').lean(),
+    ]);
+    const familleDe = new Map(fiches.map(f => [String(f.produitId), f.famille]));
+    const groupeDe = (p) => GROUPES_SCA.find(g => g.familles.includes(familleDe.get(String(p._id))))?.code ?? null;
+    const resultat = packs.filter(p => p.statut === 'actif').map(({ type, nom, bientotDisponible }) => {
+      const dansLePack = (p) => p.quantites?.[type] > 0;
+      const lignes = produits.filter(dansLePack);
+      const groupes = GROUPES_SCA
+        .map(g => ({ code: g.code, produits: lignes.filter(p => groupeDe(p) === g.code).map(p => ({ nom: p.name, quantite: p.quantites[type], unite: p.unit })) }))
+        .filter(g => g.produits.length);
+      const absents = GROUPES_SCA.filter(g => !groupes.some(x => x.code === g.code)).map(g => g.code);
+      const complements = absents
+        .map(code => ({ code, produits: produits.filter(p => p.type === 'extra' && !dansLePack(p) && p.statut !== 'indisponible' && groupeDe(p) === code).map(p => ({ nom: p.name, cetteSemaine: !!p.cetteSemaine })) }))
+        .filter(c => c.produits.length);
+      return {
+        type, nom, bientotDisponible, groupes, absents, complements,
+        condiments: lignes.filter(p => familleDe.get(String(p._id)) === 'divers').map(p => p.name),
+        aClasser: lignes.filter(p => !familleDe.has(String(p._id))).map(p => p.name),
+      };
+    });
+    return res.status(200).json({ groupes: GROUPES_SCA.map(({ code, nom, poids }) => ({ code, nom, poids })), packs: resultat });
+  } catch (error) {
+    console.error("Erreur groupesDesPacks (nutrition):", error);
+    return res.status(500).json({ message: "Erreur lors du calcul des groupes d'aliments des packs." });
+  }
+}
+
+module.exports = { groupesDesPacks, listerFiches, enregistrerFiche, validerFiche, importerFiches, lireReperes, enregistrerBrouillon, publierReperes, ouvrirClients, simuler };
