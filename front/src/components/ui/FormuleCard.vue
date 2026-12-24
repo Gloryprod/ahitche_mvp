@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import BaseButton from './BaseButton.vue'
 import { lienWhatsApp as lienWa } from '@/config/contact'
 import { formaterPrix, COULEURS_NIVEAU, type FormuleVitrine } from '@/config/formules'
+import { messageCommandeVitrine } from '@/services/messagesCommande'
 import { estTheme, type ThemeFormule } from '@/services/valeursSite'
 import { BLANC, contraste, couleurTexte } from '@/services/couleurs'
 
@@ -12,13 +13,11 @@ const props = defineProps<{
   conseillee?: boolean // Formule conseillée par le comparateur « taille du foyer »
   autreConseillee?: boolean // Une autre formule est conseillée : « Le plus choisi » s'efface
   enteteSeule?: boolean // Aperçu de l'admin sans prix connu : l'en-tête seulement
+  apercu?: boolean // Compte connecté : « Commander » ouvre l'aperçu du pack (événement apercu) au lieu de WhatsApp
 }>()
+const emit = defineEmits<{ apercu: [] }>()
 
-const lienWhatsApp = computed(() => {
-  const { nom, prix } = props.formule
-  const message = `Bonjour Ahitché ! Je souhaite commander la formule ${nom} (${formaterPrix(prix)} FCFA). Pouvez-vous me confirmer les détails ?`
-  return lienWa(message)
-})
+const lienWhatsApp = computed(() => lienWa(messageCommandeVitrine(props.formule)))
 
 // Prix barré seulement s'il dépasse le prix de vente
 const prixBarre = computed(() => (props.valeurEstimee && props.valeurEstimee > props.formule.prix ? props.valeurEstimee : null))
@@ -130,15 +129,20 @@ const theme = computed(() => (estTheme(props.formule.couleur) ? THEMES[props.for
           <span class="block text-sm text-gris mt-1">par mois</span>
         </div>
         <BaseButton
-          :href="lienWhatsApp"
-          :data-mesure="`formule-${formule.slug}`"
+          v-bind="apercu ? { 'aria-haspopup': 'dialog' } : { href: lienWhatsApp, external: true, 'data-mesure': `formule-${formule.slug}` }"
           :variant="enAvant ? 'primary' : 'secondary'"
-          external
           class="w-full"
+          @click="apercu && emit('apercu')"
         >
           <svg class="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.2.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.4-.2z"/></svg>
-          Commander<span class="sr-only"> {{ formule.nom }} sur WhatsApp</span>
+          Commander<span class="sr-only"> {{ formule.nom }}{{ apercu ? '' : ' sur WhatsApp' }}</span>
         </BaseButton>
+        <!-- Visiteur : le contenu du pack est réservé aux comptes ; retour sur l'aperçu après la connexion -->
+        <RouterLink
+          v-if="!apercu"
+          :to="{ path: '/login', query: { redirect: `/?apercu=${formule.slug}` } }"
+          class="mt-3 flex items-center justify-center min-h-11 text-sm font-semibold text-foret underline underline-offset-2 hover:text-savane"
+        >Voir le contenu du pack<span class="sr-only"> {{ formule.nom }}</span></RouterLink>
       </div>
     </div>
   </div>

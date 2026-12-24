@@ -1,4 +1,5 @@
 import { quantiteEtUnite } from '@/config/vip'
+import { formaterPrix } from '@/config/formules'
 
 // Messages WhatsApp pré-remplis des commandes de l'espace client : pack (« Commander rapidement »), achat libre VIP et
 // signalement d'un produit manquant ou abîmé.
@@ -36,6 +37,10 @@ export function messageCommandePack(commande: { formule: string; montant: number
   message += commande.reference ? `Référence de commande : *${commande.reference}*\n\n` : `\n`
   return message + texteLivraison(infos)
 }
+
+// Carte d'une formule sur l'accueil (bouton « Commander » ou aperçu du pack) : pas de commande enregistrée
+export const messageCommandeVitrine = (formule: { nom: string; prix: number }) =>
+  `Bonjour Ahitché ! Je souhaite commander la formule ${formule.nom} (${formaterPrix(formule.prix)} FCFA). Pouvez-vous me confirmer les détails ?`
 
 // Produit manquant ou abîmé à la livraison (garantie : remplacé à l'identique à la livraison suivante)
 export const messageSignalement = (reference: string) =>

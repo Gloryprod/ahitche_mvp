@@ -56,6 +56,7 @@ router.post('/conditions/lu', verifyToken, checkRole(['user']), userC.marquerCon
 
 // Formules
 router.get('/formules', verifyToken, formuleC.index);
+router.get('/formules/:slug/contenu', verifyToken, formuleC.contenuPack); // Aperçu du pack avant la commande
 router.put('/user/preference-formule', verifyToken, userC.updateFormulePreference);
 
 // Commandes 

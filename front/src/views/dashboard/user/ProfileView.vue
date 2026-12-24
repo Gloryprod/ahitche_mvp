@@ -41,6 +41,9 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const espace = fournirEspaceClient()
+const { apercuPack, confirmerApercu } = espace
+// Aperçu du pack avant la commande (« Commander » de l'Accueil et de « Mon compte »), chargé au premier clic
+const ApercuPack = defineAsyncComponent(() => import('@/components/packs/ApercuPack.vue'))
 
 // Onglet de l'adresse ; anciens liens : « Donnez votre avis » (#mon-avis) ouvre « Mon compte », #suivi « Alimentation »
 const ANCRES: Record<string, IdOnglet> = { '#mon-avis': 'compte', '#suivi': 'alimentation' }
@@ -145,6 +148,7 @@ onMounted(async () => {
           <component :is="ongletActif.composant" @ouvrir="ouvrir" />
         </KeepAlive>
       </div>
+      <ApercuPack v-if="apercuPack" :slug="apercuPack.slug" @confirmer="confirmerApercu" @fermer="apercuPack = null" />
     </div>
   </div>
 </template>

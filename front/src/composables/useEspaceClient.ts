@@ -126,6 +126,21 @@ function creerEspaceClient() {
     await charger()
   }
 
+  // --- Aperçu du pack avant la commande : « Commander » ouvre la liste des produits (ProfileView), « Confirmer sur
+  // WhatsApp » lance la commande. Formule introuvable (sans slug) : commande directe, comme avant l'aperçu ---
+  const apercuPack = ref<{ nom: string; slug: string } | null>(null)
+  function commander(choix?: { nom: string; slug?: string }) {
+    const nom = choix?.nom ?? clientInfos.value.formuleHabituelle
+    const slug = choix?.slug || formules.value.find(f => f.nom === nom)?.slug
+    if (slug) apercuPack.value = { nom, slug }
+    else lancerCommande(choix)
+  }
+  function confirmerApercu() {
+    const choix = apercuPack.value
+    apercuPack.value = null
+    if (choix) lancerCommande(choix) // Pendant le clic : l'onglet WhatsApp peut s'ouvrir
+  }
+
   // --- Annulation (statuts permis : ANNULABLES_PAR_CLIENT), puis message WhatsApp ---
   function lienAnnulation(commande: CommandeClient) {
     let message = `Bonjour Ahitché ! ❌\n\n`
@@ -196,6 +211,7 @@ function creerEspaceClient() {
   return {
     commandes, formules, zones, chargement, erreurChargement, clientInfos, infosLivraison, nomZone,
     charger, commandeEnCours, lancerCommande, annulerCommande, telechargerRecu,
+    apercuPack, commander, confirmerApercu,
   }
 }
 

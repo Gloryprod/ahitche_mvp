@@ -1,13 +1,34 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted, watch, defineAsyncComponent } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/stores/api'
+import { useAuthStore } from '@/stores/auth'
+import { lienWhatsApp } from '@/config/contact'
+import { messageCommandeVitrine } from '@/services/messagesCommande'
 import FormuleCard from '../ui/FormuleCard.vue'
 import ProduitsDeBase from './ProduitsDeBase.vue'
 import { vApparition } from '@/directives/apparition'
 import {
   FORMULES as formules, PRODUITS_INCLUS as produitsInclus,
-  TAILLES_FOYER, formaterPrix, type TailleFoyer,
+  TAILLES_FOYER, formaterPrix, type TailleFoyer, type FormuleVitrine,
 } from '@/config/formules'
+
+// Aperçu du pack (comptes connectés) : « Commander » ouvre la liste des produits avant WhatsApp. Le retour de la
+// connexion (« Voir le contenu du pack ») arrive sur /?apercu=<slug> et ouvre l'aperçu de ce pack.
+const ApercuPack = defineAsyncComponent(() => import('../packs/ApercuPack.vue'))
+const { isAuthenticated } = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+const apercu = ref<FormuleVitrine | null>(null)
+function ouvrirDepuisLien() {
+  const formule = isAuthenticated.value && formules.find(f => f.slug === route.query.apercu)
+  if (!formule) return
+  apercu.value = formule
+  router.replace({ query: { ...route.query, apercu: undefined } })
+  document.getElementById('formules')?.scrollIntoView() // Derrière la fenêtre, puis à sa fermeture : les cartes
+}
+onMounted(ouvrirDepuisLien)
+watch(isAuthenticated, ouvrirDepuisLien) // Session vérifiée après l'affichage de la page
 
 // Prix barrés (D-03) : valeur estimée de chaque pack, calculée par le serveur ; sans réponse, rien n'est barré
 const valeursEstimees = ref<Record<string, number | null>>({})
@@ -106,6 +127,8 @@ async function choisirFoyer(valeur: TailleFoyer) {
             :valeur-estimee="valeursEstimees[formule.slug] ?? null"
             :conseillee="conseillees.includes(formule)"
             :autre-conseillee="conseillees.length > 0 && !conseillees.includes(formule)"
+            :apercu="isAuthenticated"
+            @apercu="apercu = formule"
             class="w-full"
           />
         </div>
@@ -117,6 +140,13 @@ async function choisirFoyer(valeur: TailleFoyer) {
         <ProduitsDeBase />
       </div>
     </div>
+    <ApercuPack
+      v-if="apercu"
+      :slug="apercu.slug"
+      :lien="lienWhatsApp(messageCommandeVitrine(apercu))"
+      :mesure="`formule-${apercu.slug}`"
+      @fermer="apercu = null"
+    />
   </section>
 </template>
 

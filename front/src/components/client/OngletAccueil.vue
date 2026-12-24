@@ -21,7 +21,7 @@ const BandeauFiches = defineAsyncComponent(() => import('@/components/client/Ban
 const emit = defineEmits<{ ouvrir: [onglet: 'compte'] }>()
 
 const authStore = useAuthStore()
-const { commandes, formules, chargement, erreurChargement, charger, lancerCommande, commandeEnCours } = useEspaceClient()
+const { commandes, formules, chargement, erreurChargement, charger, commander, commandeEnCours } = useEspaceClient()
 
 const enCours = computed(() => commandesEnCours(commandes.value))
 const renouvellement = computed(() => prochainRenouvellement(commandes.value, formules.value))
@@ -117,7 +117,8 @@ const carte = 'bg-white rounded-2xl p-5 border border-creme2 shadow-sm'
             type="button"
             :disabled="commandeEnCours"
             class="cursor-pointer mt-4 inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-11 px-5 rounded-xl bg-foret text-white text-sm font-bold hover:bg-savane disabled:opacity-50"
-            @click="lancerCommande({ nom: renouvellement.formule, slug: renouvellement.formuleSlug })"
+            aria-haspopup="dialog"
+            @click="commander({ nom: renouvellement.formule, slug: renouvellement.formuleSlug })"
           >
             <MessageCircleIcon class="w-4 h-4" aria-hidden="true" />
             <span>{{ commandeEnCours ? 'Enregistrement…' : 'Commander' }}</span>

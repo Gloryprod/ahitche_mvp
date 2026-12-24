@@ -95,7 +95,7 @@ export const PRIX_D_APPEL = computed(() => Math.min(...FORMULES.map(f => f.prix)
 export const PRIX_D_APPEL_DU_CODE = Math.min(...FORMULES_DU_CODE.map(f => f.prix))
 
 // 17 produits de base, les mêmes dans les trois formules (référentiel v4 : le sel remplace l'huile de palme) ;
-// les quantités varient selon la formule et ne sont pas affichées
+// les quantités varient selon la formule ; seuls les comptes connectés les voient (aperçu du pack, components/packs/ApercuPack.vue)
 export const PRODUITS_INCLUS = [
   "Riz local", "Haricots", "Coquillettes", "Spaghetti",
   "Couscous", "Gari", "Tapioca", "Farine de maïs", "Huile végétale",
