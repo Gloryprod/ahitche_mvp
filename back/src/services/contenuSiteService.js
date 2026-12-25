@@ -245,6 +245,8 @@ const nomCarte = (slug, packs) => (Object.hasOwn(FORMULES_VITRINE, slug) ? FORMU
 
 // Carte voulue sur l'accueil : « afficher » publié ; sans ce champ, seulement les 3 cartes par défaut
 const afficherCarte = (publication, slug) => publication?.[slug]?.afficher ?? Object.hasOwn(FORMULES_VITRINE, slug);
+// Valeur estimée barrée sur la carte : oui, sauf réglage « false » publié (GET /api/public/formules/valeurs la tait alors)
+const valeurEstimeeAffichee = (publication, slug) => publication?.[slug]?.valeurEstimee !== false;
 
 /**
  * Cartes affichées sur l'accueil, règle unique de GET /api/public/site et de llms.txt : pack actif et carte voulue
@@ -283,7 +285,11 @@ function validerFormule(v, nom, publication) {
   if (!HEURES.test(heures)) refuser(`${nom} : heures, chiffres, tiret et « h » seulement (ex. 2–4h).`);
   if (!FOYERS.includes(v.foyer)) refuser(`${nom} : taille de foyer, 1, 2-3, 4-6 ou aucune.`);
   if (typeof v.recommandee !== 'boolean') refuser(`${nom} : recommandée, oui ou non.`);
-  return { ...carte, cible, accroche, repas, heures, foyer: v.foyer, recommandee: v.recommandee };
+  // Valeur estimée barrée (D-03) : affichée sauf « false » (offre dont la valeur doit d'abord être validée par un juriste,
+  // ex. AHI Étudiant) ; facultative, une publication sans ce réglage la garde affichée
+  if (v.valeurEstimee !== undefined && typeof v.valeurEstimee !== 'boolean') refuser(`${nom} : valeur estimée barrée, oui ou non.`);
+  const valeur = v.valeurEstimee === undefined ? {} : { valeurEstimee: v.valeurEstimee };
+  return { ...carte, cible, accroche, repas, heures, foyer: v.foyer, recommandee: v.recommandee, ...valeur };
 }
 
 // `packs` (chargés avant une publication) : seuls les packs de la base sont acceptés. Sans packs (relecture par le
@@ -309,6 +315,9 @@ function resumerFormules(avant, apres, packs) {
   const liste = slugs.map((slug) => {
     const champs = changements(avant?.[slug], apres[slug], CHAMPS_FORMULE);
     if (afficherCarte(avant, slug) !== afficherCarte(apres, slug)) champs.unshift(afficherCarte(apres, slug) ? 'affichée' : 'masquée');
+    if (valeurEstimeeAffichee(avant, slug) !== valeurEstimeeAffichee(apres, slug)) {
+      champs.push(valeurEstimeeAffichee(apres, slug) ? 'valeur estimée affichée' : 'valeur estimée masquée');
+    }
     return champs.length ? `${nomCarte(slug, packs)} (${champs.join(', ')})` : null;
   }).filter(Boolean);
   const recommandee = (valeurs) => Object.keys(objet(valeurs) ? valeurs : {})
@@ -634,4 +643,4 @@ const CLES = Object.keys(CONTENUS);
 // Définition d'une clé, ou null (jamais une propriété héritée comme « constructor » ou « __proto__ »)
 const contenu = (cle) => (typeof cle === 'string' && Object.hasOwn(CONTENUS, cle) ? CONTENUS[cle] : null);
 
-module.exports = { CONTENUS, CLES, contenu, bandeauVisible, jourCotonou, egal, SLUGS_VITRINE, cartesAffichees, VARIABLES, refusPhoto };
+module.exports = { CONTENUS, CLES, contenu, bandeauVisible, jourCotonou, egal, SLUGS_VITRINE, cartesAffichees, valeurEstimeeAffichee, VARIABLES, refusPhoto };

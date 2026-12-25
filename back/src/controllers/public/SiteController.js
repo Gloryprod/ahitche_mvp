@@ -72,4 +72,4 @@ async function llmsTxt(req, res) {
   }
 }
 
-module.exports = { contenusPublies, llmsTxt };
+module.exports = { contenusPublies, llmsTxt, lirePublies };

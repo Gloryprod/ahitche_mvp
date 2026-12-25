@@ -1,22 +1,27 @@
 const { calculerCompositionPack } = require('../../services/compositionService');
 const { listerPacks } = require('../../services/packService');
 const Parametres = require('../../models/parametres');
+const { valeurEstimeeAffichee } = require('../../services/contenuSiteService');
+const { lirePublies } = require('./SiteController');
 
 // Valeur estimée de chaque pack, affichée en prix barré sur l'accueil (D-03) :
 // matières aux prix du catalogue × coefficient opérationnel (1,23 dans le référentiel v4).
 // Aucune valeur de repli : sans coefficient ou avec un prix manquant, la valeur reste vide (rien n'est barré).
+// Carte réglée « valeur estimée masquée » dans « Site public » : vide aussi, la valeur ne sort pas du serveur.
 
 // GET /api/public/formules/valeurs -> { "ahi-essentiel": 17786, ... }
 async function valeursEstimees(req, res) {
   try {
-    const coefficient = (await Parametres.obtenir()).coefficient();
+    const [parametres, { formules }] = await Promise.all([Parametres.obtenir(), lirePublies(['formules'])]);
+    const coefficient = parametres.coefficient();
     const valeurs = {};
     // Packs actifs seulement (un pack créé puis désactivé n'est pas exposé)
     for (const { type } of (await listerPacks()).filter(p => p.statut === 'actif')) {
       const composition = await calculerCompositionPack(type);
       if (!composition) continue;
       const complete = composition.itemCount > 0 && composition.prixManquants === 0;
-      valeurs[composition.formule.slug] = coefficient !== null && complete ? Math.round(composition.prixCalcule * coefficient) : null;
+      const affichee = valeurEstimeeAffichee(formules, composition.formule.slug);
+      valeurs[composition.formule.slug] = coefficient !== null && complete && affichee ? Math.round(composition.prixCalcule * coefficient) : null;
     }
     res.set('Cache-Control', 'public, max-age=300'); // Mobile : une petite réponse, gardée 5 minutes
     return res.status(200).json(valeurs);
