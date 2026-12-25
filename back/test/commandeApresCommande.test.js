@@ -18,6 +18,7 @@ async function commander(cookie, formule = 'ahi-essentiel') {
   assert.strictEqual(r.statut, 201, JSON.stringify(r));
   return r.json.commande._id;
 }
+const modifiableDansLaListe = async (cookie, id) => (await ctx.appel(cookie, 'GET', '/api/auth/my-orders')).json.find(o => o._id === id)?.modifiable;
 // Tous les nombres d'une réponse (pas les chiffres des identifiants)
 const nombres = (v) => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(nombres) : []);
 
@@ -66,6 +67,7 @@ test('commande en attente : contenu actuel du pack sans prix du catalogue, compl
     ],
   });
   for (const prixCatalogue of [777, 333]) assert.ok(!nombres(r.json).includes(prixCatalogue), `prix du catalogue ${prixCatalogue} renvoyé`);
+  assert.strictEqual(await modifiableDansLaListe(c.user, commandeUser), true, 'la liste des commandes dit « modifiable »');
 });
 
 test('modification : autre pack et compléments, prix fixé par le serveur, compléments gardés dans le contenu', async () => {
@@ -137,6 +139,7 @@ test('commande déjà composée par l’équipe : plus modifiable par le client,
   assert.strictEqual(lu.json.modifiable, false);
   assert.deepStrictEqual(lu.json.complementsDisponibles, []);
   assert.deepStrictEqual(lu.json.lignes, [{ nom: 'Riz test', quantite: 5, unite: 'kg' }]);
+  assert.strictEqual(await modifiableDansLaListe(c.user, commandeUser), false, 'composée par l’équipe : plus « modifiable » dans la liste');
 });
 
 test('confirmation par l’équipe : la composition du pack s’ajoute aux compléments du client, puis la commande est figée', async () => {
@@ -158,6 +161,7 @@ test('confirmation par l’équipe : la composition du pack s’ajoute aux compl
   assert.deepStrictEqual(lu.json.lignes, [{ nom: 'Riz test', quantite: 2, unite: 'kg' }, { nom: 'Sucre test', quantite: 0.5, unite: 'kg' }]);
   assert.deepStrictEqual(lu.json.complements.map(x => [x.nom, x.quantite]), [['Fromage test', 1]]);
   assert.strictEqual(lu.json.modifiable, false);
+  assert.strictEqual(await modifiableDansLaListe(c.client3, id3), false);
 
   const refus = await modifier(c.client3, id3, { formule: 'ahi-equilibre' });
   assert.strictEqual(refus.statut, 409);

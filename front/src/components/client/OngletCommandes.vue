@@ -116,7 +116,7 @@ const boutonFiltre = (actif: boolean) => [
                       class="cursor-pointer min-h-11 px-3 rounded-xl border border-foret/30 text-foret text-xs font-bold hover:bg-foret/5 whitespace-nowrap"
                       @click="commandeOuverte = commande"
                     >
-                      {{ commande.statut === 'En attente' ? 'Contenu ou modifier' : 'Contenu' }}<span class="sr-only">, commande {{ referenceCommande(commande) }}</span>
+                      {{ commande.modifiable ? 'Contenu ou modifier' : 'Contenu' }}<span class="sr-only">, commande {{ referenceCommande(commande) }}</span>
                     </button>
                     <button
                       v-if="ANNULABLES_PAR_CLIENT.includes(commande.statut)"
@@ -197,7 +197,7 @@ const boutonFiltre = (actif: boolean) => [
             @click="commandeOuverte = commande"
           >
             <PackageIcon class="w-4 h-4" aria-hidden="true" />
-            <span>{{ commande.statut === 'En attente' ? 'Voir le contenu ou modifier' : 'Voir le contenu du pack' }}</span>
+            <span>{{ commande.modifiable ? 'Voir le contenu ou modifier' : 'Voir le contenu du pack' }}</span>
             <span class="sr-only">, commande {{ referenceCommande(commande) }}</span>
           </button>
 

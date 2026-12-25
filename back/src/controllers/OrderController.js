@@ -22,7 +22,8 @@ const CHAMPS_CLIENT = 'reference formule formuleSlug typeCommande total modePaie
 // Achat libre : ses lignes (au prix VIP, celui que paie le client) et ses demandes libres, sans le motif interne.
 // Reçu de livraison : la remise seulement validée (jamais son motif ni qui l'a demandée), la référence Mobile Money
 // seulement une fois payé.
-function versClient(o, lignes = []) {
+// Pack : modifiable dit si le client peut encore le changer lui-même (composee : lignes du pack posées par l'équipe).
+function versClient(o, lignes = [], composee = false) {
     const paye = o.paiement?.statut === 'Payé';
     const commande = {
         _id: o._id, reference: o.reference, formule: o.formule, formuleSlug: o.formuleSlug,
@@ -36,7 +37,7 @@ function versClient(o, lignes = []) {
         },
         createdAt: o.createdAt
     };
-    if (commande.typeCommande !== 'achat-libre') return commande;
+    if (commande.typeCommande !== 'achat-libre') return { ...commande, modifiable: modifiableParClient(o, composee) };
     return {
         ...commande,
         lignes: lignes.map(l => ({ nom: l.name, quantite: l.quantity, unite: l.unit, prixUnitaire: l.unitPrice, total: l.totalPrice })),
@@ -63,7 +64,12 @@ async function index(req, res){
                 lignesParCommande.get(cle).push(l);
             }
         }
-        res.status(200).json(orders.map(o => versClient(o, lignesParCommande.get(String(o._id)))));
+        // Packs « En attente » déjà composés par l'équipe (une requête) : plus modifiables par le client
+        const enAttente = orders.filter(o => o.typeCommande !== 'achat-libre' && o.statut === 'En attente').map(o => o._id);
+        const composees = new Set(enAttente.length
+            ? (await OrderProductSnapshot.distinct('orderId', { orderId: { $in: enAttente }, isExtra: false })).map(String)
+            : []);
+        res.status(200).json(orders.map(o => versClient(o, lignesParCommande.get(String(o._id)), composees.has(String(o._id)))));
     } catch (error) {
         console.error("Erreur index commandes client:", error);
         res.status(500).json({ message: "Erreur lors de la récupération des commandes" });

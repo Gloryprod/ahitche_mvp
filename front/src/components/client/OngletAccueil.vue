@@ -78,7 +78,7 @@ const carte = 'bg-white rounded-2xl p-5 border border-creme2 shadow-sm'
             </div>
 
             <p v-if="etapeAtteinte(c.statut) < 0" class="text-xs text-gris">
-              En attente de confirmation par Ahitché.<template v-if="!estAchatLibre(c)"> Vous pouvez encore changer de pack ou ajouter des compléments.</template>
+              En attente de confirmation par Ahitché.<template v-if="c.modifiable"> Vous pouvez encore changer de pack ou de compléments.</template>
             </p>
             <ol class="grid grid-cols-4 gap-1.5" :aria-label="`Suivi de la commande ${referenceCommande(c)}`">
               <li v-for="(etape, i) in ETAPES_SUIVI" :key="etape" :aria-current="i === etapeAtteinte(c.statut) ? 'step' : undefined">
@@ -108,7 +108,7 @@ const carte = 'bg-white rounded-2xl p-5 border border-creme2 shadow-sm'
               @click="commandeOuverte = c"
             >
               <PackageIcon class="w-4 h-4" aria-hidden="true" />
-              <span>{{ c.statut === 'En attente' ? 'Voir le contenu ou modifier' : 'Voir le contenu du pack' }}</span>
+              <span>{{ c.modifiable ? 'Voir le contenu ou modifier' : 'Voir le contenu du pack' }}</span>
               <span class="sr-only">, commande {{ referenceCommande(c) }}</span>
             </button>
           </li>

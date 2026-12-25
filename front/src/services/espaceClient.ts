@@ -20,6 +20,7 @@ export interface CommandeClient {
   dateLivraison?: string | null
   paiement?: { statut: string; date: string | null; reference: string }
   createdAt: string
+  modifiable?: boolean // Pack que le client peut encore changer lui-même (serveur : « En attente », pas encore composé)
   // Achat libre VIP : lignes au prix VIP et demandes libres (chiffrées, à chiffrer ou retirées)
   lignes?: LigneAchatLibre[]
   demandesLibres?: DemandeLibre[]

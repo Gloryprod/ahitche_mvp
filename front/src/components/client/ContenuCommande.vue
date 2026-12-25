@@ -213,7 +213,7 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center min-h-11 
           Tout produit manquant ou abîmé à la livraison est remplacé à l'identique à la livraison suivante.
         </p>
         <p v-if="contenu.modifiable" class="text-xs text-noir font-semibold">
-          Tant qu'Ahitché n'a pas confirmé votre commande, vous pouvez changer de pack ou ajouter des compléments de la semaine.
+          Tant que votre commande est « En attente », vous pouvez changer de pack, ajouter ou retirer des compléments de la semaine.
         </p>
       </template>
 
@@ -238,7 +238,7 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center min-h-11 
         <fieldset class="space-y-1">
           <legend class="font-bold text-noir mb-1">Compléments de la semaine</legend>
           <div v-for="p in contenu.complementsDisponibles" :key="p.produit" class="flex items-center justify-between gap-3 min-h-11">
-            <label :for="`quantite-${p.produit}`" class="min-w-0">
+            <label :for="`quantite-${p.produit}`" class="min-w-0 min-h-11 flex flex-col justify-center">
               <span class="block text-noir">{{ p.nom }}</span>
               <span class="block text-xs">{{ formaterFcfa(p.prix) }} · {{ p.unite }}</span>
             </label>
