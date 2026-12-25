@@ -229,7 +229,7 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
       <h2 id="suivi-alimentaire">Suivi alimentaire</h2>
       <p>Le suivi alimentaire est gratuit et facultatif. Il se trouve dans votre espace client.</p>
       <p>
-        Il ne recueille aucune information sur la santé ni sur la religion, et ne donne aucun avis médical.
+        Il ne vous demande aucune information sur la santé ni sur la religion, et ne donne aucun avis médical.
         Ces conseils ne remplacent pas l'avis d'un professionnel de santé.
       </p>
       <p>
@@ -238,6 +238,10 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
         achetez aussi ailleurs, elles sont signalées « complétées hors Ahitché » et ne donnent aucun repère « à compléter ».
       </p>
       <p>Les produits proposés à l'achat sont présentés à part et signalés comme des offres.</p>
+      <p>
+        Les entretiens avec la nutritionniste ne commencent qu'avec votre accord, donné à part. Vous pouvez retirer cet accord à tout moment
+        depuis votre espace : vos réponses sont alors effacées aussitôt.
+      </p>
       <p>Vous pouvez arrêter à tout moment. Refuser ou arrêter ne change ni vos commandes ni vos prix.</p>
     </section>
 

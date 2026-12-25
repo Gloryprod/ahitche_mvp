@@ -50,7 +50,7 @@ const complementsDuGroupe = (c: PackGroupes['complements'][number]) => c.produit
         <Info class="w-3.5 h-3.5 shrink-0 mt-0.5 text-savane" aria-hidden="true" />
         <span>
           Le SCA mesure ce qu'un foyer mange sur 7 jours : un pack n'a pas de score. Aucune donnée de client n'est utilisée.
-          Le questionnaire SCA d'un foyer et le rappel de 24 h ne sont pas proposés : ils demandent l'autorisation de l'APDP.
+          Le questionnaire SCA d'un foyer et le rappel de 24 h se font dans la fiche d'un client suivi (« Entretiens »), avec son accord.
         </span>
       </p>
     </div>

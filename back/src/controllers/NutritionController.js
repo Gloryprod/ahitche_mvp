@@ -6,13 +6,15 @@ const OrderProductSnapshot = require('../models/orderProductSnapshot');
 const Product = require('../models/product');
 const FicheNutrition = require('../models/ficheNutrition');
 const ReperesNutrition = require('../models/reperesNutrition');
-const { ProfilNutrition, SuiviNutrition, MenuType, TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, MENTION_SANTE } = require('../models/nutrition');
-const { CODES_FAMILLES } = require('../config/nutrition');
+const Parametres = require('../models/parametres');
+const { ProfilNutrition, SuiviNutrition, MenuType, EntretienNutrition, TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, VERSION_ENTRETIENS, MENTION_SANTE,
+  STATUTS_EN_COURS, MOMENTS_RAPPEL, MOYENS_ENTRETIEN, MAX_LIGNES_RAPPEL, CONSERVATION_ENTRETIENS_MS } = require('../models/nutrition');
+const { CODES_FAMILLES, GROUPES_SCA, motInterdit } = require('../config/nutrition');
 const { calculerReperes } = require('../services/reperesLivraisonsService');
 const { facteurUnite } = require('../services/referentielService');
 const { journaliser } = require('../services/journalService');
 const { listerPacks } = require('../services/packService');
-const { echapperRegex } = require('../utils/texte');
+const { echapperRegex, lireNombre } = require('../utils/texte');
 
 // ------------------------------------------------------------------
 // Analyse des livraisons (repères alimentaires, lot 2 ; concept : docs-internes/nutrition/CONCEPT-suivi-nutritionnel.md).
@@ -133,9 +135,9 @@ function fenetreReperes() {
 }
 
 /**
- * Effacement après 12 mois sans commande livrée : profil nutrition et journal de suivi des clients dont le profil a
- * été créé il y a plus de 12 mois et qui n'ont aucune commande livrée depuis (un profil plus récent n'est jamais
- * effacé). Trois requêtes au plus pour tous les clients. Commande livrée sans dateLivraison (anciennes commandes) :
+ * Effacement après 12 mois sans commande livrée : profil nutrition, journal de suivi et entretiens nutritionnels des
+ * clients dont le profil a été créé il y a plus de 12 mois et qui n'ont aucune commande livrée depuis (un profil plus
+ * récent n'est jamais effacé). Un nombre fixe de requêtes, quel que soit le nombre de clients. Commande livrée sans dateLivraison (anciennes commandes) :
  * sa date de création sert de borne basse, par prudence. Journal : nombre seulement, aucun nom.
  * N'interrompt jamais la page qui l'appelle : une erreur est seulement loguée. Renvoie le nombre de profils effacés.
  */
@@ -154,11 +156,15 @@ async function effacerSuivisInactifs(req) {
     // createdAt revérifié : un profil recréé entre-temps n'est pas touché
     const { deletedCount } = await ProfilNutrition.deleteMany({ userId: { $in: inactifs }, createdAt: { $lt: limite } });
     await SuiviNutrition.deleteMany({ userId: { $in: inactifs } });
+    // Entretiens nutritionnels : effacés avec le suivi (leur accord est dans le profil)
+    const { deletedCount: entretiens } = await EntretienNutrition.deleteMany({ userId: { $in: inactifs } });
     if (deletedCount) {
+      const s = (n) => (n > 1 ? 's' : '');
       await journaliser(req, {
         action: 'Suppression', entite: 'Suivi alimentaire',
-        resume: `Effacement automatique : ${deletedCount} suivi${deletedCount > 1 ? 's' : ''} alimentaire${deletedCount > 1 ? 's' : ''} sans commande livrée depuis 12 mois (questionnaire et journal de suivi)`,
-        apres: { nombre: deletedCount }
+        resume: `Effacement automatique : ${deletedCount} suivi${s(deletedCount)} alimentaire${s(deletedCount)} sans commande livrée depuis 12 mois (questionnaire et journal de suivi)`
+          + (entretiens ? `, ${entretiens} entretien${s(entretiens)} nutritionnel${s(entretiens)} effacé${s(entretiens)}` : ''),
+        apres: { nombre: deletedCount, ...(entretiens ? { entretiens } : {}) }
       });
     }
     return deletedCount;
@@ -254,7 +260,8 @@ async function supprimerMonSuivi(req, res) {
   try {
     await Promise.all([
       ProfilNutrition.deleteOne({ userId: req.user.id }),
-      SuiviNutrition.deleteMany({ userId: req.user.id })
+      SuiviNutrition.deleteMany({ userId: req.user.id }),
+      EntretienNutrition.deleteMany({ userId: req.user.id })
     ]);
     return res.status(200).json({ message: "Vos réponses et votre suivi alimentaire ont été supprimés." });
   } catch (error) {
@@ -443,6 +450,215 @@ async function retirerObjectif(req, res) {
 }
 
 // ------------------------------------------------------------------
+// Entretiens nutritionnels (étape 2) : questionnaire des 7 jours (SCA) et rappel de 24 h, avec un accord distinct
+// du client (profil.entretiens). Le client vient toujours de la session ; le client ne voit que ses réponses, jamais
+// un score. Journaux du serveur : le message de l'erreur seulement, jamais une réponse.
+// ------------------------------------------------------------------
+
+// Erreurs de validation de Mongoose : leur message peut citer la valeur refusée, donc leur nom seulement
+const messageErreur = (e) => (e instanceof mongoose.Error.ValidationError || e instanceof mongoose.Error.CastError ? e.name : e?.message);
+
+const vide = (v) => v === undefined || v === null || v === '';
+const SCORE_SCA_MAX = 7 * GROUPES_SCA.reduce((s, g) => s + g.poids, 0); // 7 jours × somme des poids = 112
+
+// Seuils du SCA réglés par la nutritionniste ou l'admin (rangés avec les paramètres des simulateurs) ; vides par défaut
+async function lireSeuils() {
+  const s = (await Parametres.findOne({ cle: 'general' }).select('seuilsSca').lean())?.seuilsSca;
+  return { seuil1: s?.seuil1 ?? null, seuil2: s?.seuil2 ?? null, source: s?.source ?? '' };
+}
+
+// Accord en vigueur = donné avec le texte d'information actuel (VERSION_ENTRETIENS)
+const accordDe = (profil) => ({
+  actif: profil?.entretiens?.actif === true && profil.entretiens.version === VERSION_ENTRETIENS,
+  date: profil?.entretiens?.date ?? null,
+  version: profil?.entretiens?.version ?? ''
+});
+
+// Routes des entretiens côté client : comptes clients seulement (checkRole(['user']) dans routes/auth.js)
+
+// POST /api/auth/nutrition/entretiens/accord  { consentement: true, version: VERSION_ENTRETIENS } -> { message, accord }
+//   409 sans suivi alimentaire (profil)
+async function accepterEntretiens(req, res) {
+  try {
+    const corps = objet(req.body) ? req.body : {};
+    if (corps.consentement !== true) return res.status(400).json({ message: "Cochez la case « J'accepte les entretiens nutritionnels » pour continuer." });
+    if (corps.version !== VERSION_ENTRETIENS) return res.status(400).json({ message: "Le texte d'information a changé : rechargez la page et relisez-le avant de donner votre accord." });
+    const profil = await ProfilNutrition.findOneAndUpdate({ userId: req.user.id },
+      { $set: { entretiens: { actif: true, date: new Date(), version: VERSION_ENTRETIENS } } },
+      { returnDocument: 'after' }).select('entretiens').lean();
+    if (!profil) return res.status(409).json({ message: "Remplissez d'abord votre suivi alimentaire." });
+    return res.status(200).json({ message: "Accord aux entretiens nutritionnels enregistré.", accord: accordDe(profil) });
+  } catch (error) {
+    console.error("Erreur accepterEntretiens:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors de l'enregistrement de votre accord." });
+  }
+}
+
+// DELETE /api/auth/nutrition/entretiens/accord -> { message } : accord retiré et tous les entretiens du client effacés
+//   (toujours possible, même sans suivi)
+async function retirerAccordEntretiens(req, res) {
+  try {
+    await ProfilNutrition.updateOne({ userId: req.user.id }, { $set: { entretiens: { actif: false, date: null, version: '' } } });
+    await EntretienNutrition.deleteMany({ userId: req.user.id });
+    return res.status(200).json({ message: "Accord retiré : vos entretiens nutritionnels sont effacés." });
+  } catch (error) {
+    console.error("Erreur retirerAccordEntretiens:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors du retrait de votre accord." });
+  }
+}
+
+// Saisie refusée : levée par les fonctions de lecture, renvoyée en 400 avec son message
+class Refus extends Error {}
+const refuser = (message) => { throw new Refus(message); };
+const ou = (liste) => liste.slice(0, -1).join(', ') + (liste.length > 1 ? ' ou ' : '') + liste.at(-1);
+
+// Jours de consommation (0 à 7, entier) de chacun des 8 groupes du SCA ; vide = sans réponse
+function lireSca(valeur) {
+  if (!objet(valeur)) refuser('Questionnaire des 7 jours invalide.');
+  return Object.fromEntries(GROUPES_SCA.map(g => {
+    const v = valeur[g.code];
+    if (vide(v) || (typeof v === 'string' && !v.trim())) return [g.code, null];
+    const n = typeof v === 'string' ? Number(v) : v;
+    if (!Number.isInteger(n) || n < 0 || n > 7) refuser(`${g.nom} : nombre de jours de 0 à 7.`);
+    return [g.code, n];
+  }));
+}
+
+// Lignes du rappel de 24 h { moment, aliment, quantite (mesure ménagère), famille } : la famille n'est lue que pour
+// l'équipe (le client ne classe pas) ; vocabulaire de santé refusé (le champ reste celui d'un aliment)
+function lireRappel(valeur, equipe) {
+  if (!Array.isArray(valeur) || valeur.length > MAX_LIGNES_RAPPEL) refuser(`Rappel de 24 h : ${MAX_LIGNES_RAPPEL} lignes au plus.`);
+  return valeur.map(l => {
+    if (!objet(l) || !MOMENTS_RAPPEL.includes(l.moment)) refuser(`Rappel de 24 h : choisissez le moment (${ou(MOMENTS_RAPPEL)}).`);
+    const aliment = typeof l.aliment === 'string' ? l.aliment.trim() : '';
+    if (!aliment || aliment.length > 80) refuser("Rappel de 24 h : aliment ou plat obligatoire, 80 caractères au plus.");
+    const quantite = vide(l.quantite) ? '' : l.quantite;
+    if (typeof quantite !== 'string' || quantite.trim().length > 40) refuser('Rappel de 24 h : quantité de 40 caractères au plus.');
+    const mot = motInterdit(aliment) ?? motInterdit(quantite);
+    if (mot) refuser(`Rappel de 24 h : « ${mot} » n'a pas sa place ici. Indiquez seulement l'aliment ou le plat et sa quantité.`);
+    const famille = equipe && !vide(l.famille) ? l.famille : null;
+    if (famille !== null && !CODES_FAMILLES.includes(famille)) refuser("Famille d'aliments inconnue.");
+    return { moment: l.moment, aliment, quantite: quantite.trim(), famille };
+  });
+}
+
+// Saisie d'un entretien, champs absents inchangés. Moments sans repas : la liste seule, sans aucun « pourquoi ». Le
+// client ne fixe ni la famille d'un aliment, ni le moyen, ni la date de l'entretien : champs ignorés, saisis par
+// l'équipe (date : aujourd'hui ou avant, un jour de marge pour les fuseaux horaires).
+function lireSaisie(corps, equipe) {
+  const saisie = {};
+  if (corps.sca !== undefined) saisie.sca = lireSca(corps.sca);
+  if (corps.rappel24h !== undefined) saisie.rappel24h = lireRappel(corps.rappel24h, equipe);
+  if (corps.momentsVides !== undefined) {
+    if (!Array.isArray(corps.momentsVides) || corps.momentsVides.some(m => !MOMENTS_RAPPEL.includes(m))) refuser(`Moments sans repas : ${ou(MOMENTS_RAPPEL)} seulement.`);
+    saisie.momentsVides = MOMENTS_RAPPEL.filter(m => corps.momentsVides.includes(m)); // Ordre de la journée, sans doublon
+  }
+  if (equipe && !vide(corps.moyen)) {
+    if (!MOYENS_ENTRETIEN.includes(corps.moyen)) refuser(`Moyen de l'entretien : ${ou(MOYENS_ENTRETIEN)}.`);
+    saisie.moyen = corps.moyen;
+  }
+  if (equipe && !vide(corps.dateEntretien)) {
+    const d = typeof corps.dateEntretien === 'string' ? new Date(corps.dateEntretien) : null;
+    if (!d || Number.isNaN(d.getTime()) || d.getTime() > Date.now() + JOUR_MS) refuser("Date de l'entretien invalide : aujourd'hui ou une date passée.");
+    saisie.dateEntretien = d;
+  }
+  return saisie;
+}
+
+// Applique une saisie à un entretien (document) et date ses réponses (conservation). Une ligne du rappel que le client
+// renvoie telle quelle garde la famille donnée par l'équipe. Refus si un moment « sans repas » a des aliments.
+const cleLigne = (l) => `${l.moment}|${l.aliment}|${l.quantite}`;
+function appliquerSaisie(entretien, saisie, equipe) {
+  if (!equipe && saisie.rappel24h) {
+    const familles = new Map(entretien.rappel24h.map(l => [cleLigne(l), l.famille]));
+    saisie.rappel24h = saisie.rappel24h.map(l => ({ ...l, famille: familles.get(cleLigne(l)) ?? null }));
+  }
+  entretien.set({ ...saisie, reponsesLe: new Date() });
+  const moment = entretien.momentsVides.find(m => entretien.rappel24h.some(l => l.moment === m));
+  if (moment) refuser(`Rappel de 24 h : « ${moment} » est noté sans repas alors que des aliments y sont indiqués.`);
+}
+
+// Conservation (décision du porteur) : les entretiens d'un client sont effacés un an après la plus récente de ces dates :
+// dernière date d'entretien ou dernières réponses (création ou modification, par le client ou l'équipe). Recalculée
+// pour tous ses entretiens après chaque création, modification, validation ou suppression ; effacement par l'index TTL.
+async function prolongerConservation(userId) {
+  const dates = await EntretienNutrition.find({ userId }).select('dateEntretien reponsesLe').lean();
+  if (!dates.length) return;
+  const plusRecente = Math.max(...dates.flatMap(e => [e.dateEntretien?.getTime() ?? 0, e.reponsesLe?.getTime() ?? 0]));
+  await EntretienNutrition.updateMany({ userId }, { $set: { supprimerLe: new Date(plusRecente + CONSERVATION_ENTRETIENS_MS) } }, { timestamps: false });
+}
+
+// Vues du client : ses réponses seulement (ni famille, ni moyen, ni score, ni position)
+const scaDe = (e) => Object.fromEntries(GROUPES_SCA.map(g => [g.code, e.sca?.[g.code] ?? null]));
+const reponsesDuRappel = (e) => e.rappel24h.map(({ moment, aliment, quantite }) => ({ moment, aliment, quantite }));
+const vueClient = (e) => ({ _id: e._id, statut: e.statut, sca: scaDe(e), rappel24h: reponsesDuRappel(e), momentsVides: [...e.momentsVides], updatedAt: e.updatedAt });
+const vueValide = (e) => ({ _id: e._id, dateEntretien: e.dateEntretien, sca: scaDe(e), rappel24h: reponsesDuRappel(e), momentsVides: [...e.momentsVides] });
+
+// GET /api/auth/nutrition/entretiens -> { accord, versionEntretiens, enCours, valides } : enCours = l'entretien non validé
+//   (vueClient) ou null ; valides = [vueValide], le plus récent d'abord
+async function mesEntretiens(req, res) {
+  try {
+    const [profil, entretiens] = await Promise.all([
+      ProfilNutrition.findOne({ userId: req.user.id }).select('entretiens').lean(),
+      EntretienNutrition.find({ userId: req.user.id }).sort({ dateEntretien: -1, createdAt: -1 }).lean()
+    ]);
+    const enCours = entretiens.find(e => e.statut !== 'Validé');
+    res.set('Cache-Control', 'no-store');
+    return res.status(200).json({
+      accord: accordDe(profil), versionEntretiens: VERSION_ENTRETIENS,
+      enCours: enCours ? vueClient(enCours) : null,
+      valides: entretiens.filter(e => e.statut === 'Validé').map(vueValide)
+    });
+  } catch (error) {
+    console.error("Erreur mesEntretiens:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors du chargement de vos entretiens." });
+  }
+}
+
+// PUT /api/auth/nutrition/entretiens/en-cours  { sca?, rappel24h?: [{ moment, aliment, quantite }], momentsVides?,
+//   envoyer? } -> 201 (créé) ou 200 { message, enCours } : crée ou complète l'unique entretien non validé (un entretien
+//   validé ne se modifie plus) ; envoyer: true le passe « Envoyé », sinon son statut reste. Accord obligatoire (409).
+async function enregistrerMonEntretien(req, res) {
+  try {
+    const corps = objet(req.body) ? req.body : {};
+    if (corps.envoyer !== undefined && typeof corps.envoyer !== 'boolean') return res.status(400).json({ message: "Envoi : oui ou non." });
+    const saisie = lireSaisie(corps, false);
+    const profil = await ProfilNutrition.findOne({ userId: req.user.id }).select('entretiens').lean();
+    if (!accordDe(profil).actif) return res.status(409).json({ message: "Donnez d'abord votre accord aux entretiens nutritionnels." });
+    const entretien = await EntretienNutrition.findOne({ userId: req.user.id, statut: { $in: STATUTS_EN_COURS } })
+      ?? new EntretienNutrition({ userId: req.user.id });
+    const nouveau = entretien.isNew;
+    appliquerSaisie(entretien, saisie, false);
+    if (corps.envoyer === true) entretien.statut = 'Envoyé';
+    await entretien.save();
+    await prolongerConservation(req.user.id);
+    return res.status(nouveau ? 201 : 200).json({
+      message: corps.envoyer === true ? "Vos réponses sont envoyées à notre nutritionniste." : "Vos réponses sont enregistrées.",
+      enCours: vueClient(entretien)
+    });
+  } catch (error) {
+    if (error instanceof Refus) return res.status(400).json({ message: error.message });
+    // Deux enregistrements en même temps, ou entretien validé entre-temps
+    if (error.code === 11000 || error.name === 'VersionError') return res.status(409).json({ message: "Vos réponses viennent d'être modifiées : rechargez la page." });
+    console.error("Erreur enregistrerMonEntretien:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors de l'enregistrement de vos réponses." });
+  }
+}
+
+// DELETE /api/auth/nutrition/entretiens/en-cours -> { message } ; 404 sans entretien en cours (les validés restent)
+async function supprimerMonEntretien(req, res) {
+  try {
+    const { deletedCount } = await EntretienNutrition.deleteOne({ userId: req.user.id, statut: { $in: STATUTS_EN_COURS } });
+    if (!deletedCount) return res.status(404).json({ message: "Aucune réponse en cours." });
+    await prolongerConservation(req.user.id);
+    return res.status(200).json({ message: "Vos réponses en cours sont supprimées." });
+  } catch (error) {
+    console.error("Erreur supprimerMonEntretien:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors de la suppression de vos réponses." });
+  }
+}
+
+// ------------------------------------------------------------------
 // Back-office : clients suivis, fiche, journal
 // ------------------------------------------------------------------
 
@@ -451,6 +667,8 @@ async function retirerObjectif(req, res) {
 //   reperes: { famillesPresentes, aCompleter, fruitsLegumesGParPersonneJour, livraisons } sur les 90 derniers jours,
 //   mêmes chiffres que GET /api/auth/nutrition/reperes (aucune livraison : livraisons 0, aCompleter 0, autres valeurs null).
 // tri=alertes : le plus de repères à compléter d'abord, puis le prochain point le plus proche ; sinon par prochain point.
+// Entretiens : entretienEnvoye (un questionnaire envoyé attend la nutritionniste) et dernierEntretien (date du dernier
+//   entretien validé, null sans entretien validé).
 async function listerClientsSuivis(req, res) {
   try {
     await effacerSuivisInactifs(req);
@@ -460,11 +678,18 @@ async function listerClientsSuivis(req, res) {
     ]);
     const recherche = typeof req.query.search === 'string' && req.query.search.trim() ? new RegExp(echapperRegex(req.query.search.trim()), 'i') : null;
 
-    const derniersSuivis = await SuiviNutrition.aggregate([
-      { $sort: { createdAt: -1 } },
-      { $group: { _id: '$userId', date: { $first: '$createdAt' }, type: { $first: '$type' } } }
+    const [derniersSuivis, entretiens] = await Promise.all([
+      SuiviNutrition.aggregate([
+        { $sort: { createdAt: -1 } },
+        { $group: { _id: '$userId', date: { $first: '$createdAt' }, type: { $first: '$type' } } }
+      ]),
+      // Qui rappeler : questionnaire envoyé, date du dernier entretien validé (section nutrition seulement)
+      EntretienNutrition.aggregate([
+        { $group: { _id: '$userId', envoye: { $max: { $eq: ['$statut', 'Envoyé'] } }, dernier: { $max: { $cond: [{ $eq: ['$statut', 'Validé'] }, '$dateEntretien', null] } } } }
+      ])
     ]);
     const dernierParClient = new Map(derniersSuivis.map(s => [String(s._id), s]));
+    const entretiensParClient = new Map(entretiens.map(e => [String(e._id), e]));
 
     const suivis = profils.filter(p => p.userId && (!recherche || recherche.test(p.userId.username) || recherche.test(p.userId.telephone || '')));
     // Une seule série de lectures pour tous les clients dont l'analyse tourne
@@ -496,6 +721,8 @@ async function listerClientsSuivis(req, res) {
         personnes: TRANCHES_AGE.reduce((s, t) => s + (p.foyer?.[t] || 0), 0),
         prochainPoint: p.prochainPoint,
         dernierSuivi: dernierParClient.get(String(p.userId._id)) || null,
+        entretienEnvoye: entretiensParClient.get(String(p.userId._id))?.envoye === true,
+        dernierEntretien: entretiensParClient.get(String(p.userId._id))?.dernier ?? null,
         analyseActive: analyseActive(p),
         reperes: visible ? reperesListe(p) : null,
         objectifDuMois: visible ? objectifEnCours(p) : null
@@ -573,6 +800,208 @@ async function ajouterSuivi(req, res) {
   } catch (error) {
     console.error("Erreur ajouterSuivi:", error);
     return res.status(500).json({ message: "Erreur lors de l'enregistrement du suivi." });
+  }
+}
+
+// ------------------------------------------------------------------
+// Back-office : entretiens nutritionnels et seuils du SCA (section « nutrition » : admin et nutritionniste)
+// ------------------------------------------------------------------
+
+// Scores, calculés à la lecture et jamais enregistrés : SCA = Σ jours × poids (null tant qu'un groupe est sans réponse) ;
+// diversité du rappel = familles distinctes classées, hors « divers » ; position par rapport aux seuils (null sans
+// seuils). Un score égal à un seuil reste dans la tranche du dessous, comme au PAM (21 : première tranche).
+function scoresDe(e, seuils) {
+  const sca = GROUPES_SCA.some(g => e.sca?.[g.code] == null) ? null : GROUPES_SCA.reduce((s, g) => s + e.sca[g.code] * g.poids, 0);
+  const position = sca === null || seuils.seuil1 === null || seuils.seuil2 === null ? null
+    : sca <= seuils.seuil1 ? 'sous-seuil-1' : sca <= seuils.seuil2 ? 'entre-seuils' : 'au-dessus-seuil-2';
+  return { sca, diversite: new Set(e.rappel24h.map(l => l.famille).filter(f => f && f !== 'divers')).size, position };
+}
+
+// Vue de l'équipe : réponses, classement, moyen, dates, validation et scores
+const vueEquipe = (e, seuils) => ({
+  _id: e._id, statut: e.statut, sca: scaDe(e),
+  rappel24h: e.rappel24h.map(({ moment, aliment, quantite, famille }) => ({ moment, aliment, quantite, famille: famille ?? null })),
+  momentsVides: e.momentsVides, moyen: e.moyen ?? null, dateEntretien: e.dateEntretien, reponsesLe: e.reponsesLe,
+  validePar: e.validePar ?? null, valideLe: e.valideLe, supprimerLe: e.supprimerLe, createdAt: e.createdAt, updatedAt: e.updatedAt,
+  scores: scoresDe(e, seuils)
+});
+async function entretienEquipe(id) {
+  const [e, seuils] = await Promise.all([EntretienNutrition.findById(id).populate('validePar', 'username').lean(), lireSeuils()]);
+  return vueEquipe(e, seuils);
+}
+
+// Journal (gardé 10 ans, lu par le comptable, le coordinateur et l'auditeur) : l'action seulement ; ni identifiant, ni
+// réponse, ni score, ni nom de client
+const journaliserEntretien = (req, action, resume) => journaliser(req, { action, entite: 'Entretien nutritionnel', resume });
+
+// Accord en vigueur du client d'un entretien ; sinon envoie le 409 et renvoie false
+async function accordDuClient(userId, res) {
+  if (accordDe(await ProfilNutrition.findOne({ userId }).select('entretiens').lean()).actif) return true;
+  res.status(409).json({ message: "Ce client n'a pas donné son accord aux entretiens nutritionnels." });
+  return false;
+}
+
+// Ce qui manque pour valider (8 groupes renseignés, chaque aliment du rappel classé, moyen et date), ou null
+function manquesAvantValidation(e) {
+  const groupes = GROUPES_SCA.filter(g => e.sca?.[g.code] == null).length;
+  const aClasser = e.rappel24h.filter(l => !l.famille).length;
+  const manques = [
+    groupes && `répondez à ${groupes} groupe${groupes > 1 ? 's' : ''} d'aliments`,
+    aClasser && `classez ${aClasser} aliment${aClasser > 1 ? 's' : ''} du rappel de 24 h`,
+    !e.moyen && "indiquez le moyen de l'entretien",
+    !e.dateEntretien && "indiquez la date de l'entretien"
+  ].filter(Boolean);
+  return manques.length ? manques.slice(0, -1).join(', ') + (manques.length > 1 ? ' et ' : '') + manques.at(-1) : null;
+}
+
+// GET /api/admin/nutrition/clients/:userId/entretiens -> { accord, seuils, entretiens: [vueEquipe] } (le plus récent
+//   d'abord) ; 404 sans suivi alimentaire. Non journalisé.
+async function entretiensClient(req, res) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.userId)) return res.status(404).json({ message: "Client introuvable." });
+    const [profil, entretiens, seuils] = await Promise.all([
+      ProfilNutrition.findOne({ userId: req.params.userId }).select('entretiens').lean(),
+      EntretienNutrition.find({ userId: req.params.userId }).populate('validePar', 'username').sort({ createdAt: -1 }).lean(),
+      lireSeuils()
+    ]);
+    if (!profil) return res.status(404).json({ message: "Ce client n'a pas rempli le questionnaire de suivi." });
+    res.set('Cache-Control', 'no-store');
+    return res.status(200).json({ accord: accordDe(profil), seuils, entretiens: entretiens.map(e => vueEquipe(e, seuils)) });
+  } catch (error) {
+    console.error("Erreur entretiensClient:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors du chargement des entretiens." });
+  }
+}
+
+// POST /api/admin/nutrition/clients/:userId/entretiens (sans corps : la saisie passe par le PUT) -> 201 { message,
+//   entretien } ; s'il existe déjà un entretien non validé : 200 avec celui-ci, jamais un second. 404 sans suivi
+//   alimentaire, 409 sans accord.
+async function ouvrirEntretien(req, res) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.userId)) return res.status(404).json({ message: "Client introuvable." });
+    const profil = await ProfilNutrition.findOne({ userId: req.params.userId }).select('userId entretiens').lean();
+    if (!profil) return res.status(404).json({ message: "Ce client n'a pas rempli le questionnaire de suivi." });
+    if (!accordDe(profil).actif) return res.status(409).json({ message: "Ce client n'a pas donné son accord aux entretiens nutritionnels." });
+    const existant = await EntretienNutrition.findOne({ userId: profil.userId, statut: { $in: STATUTS_EN_COURS } }).select('_id').lean();
+    if (existant) return res.status(200).json({ message: "Un entretien est déjà en cours : il est repris.", entretien: await entretienEquipe(existant._id) });
+    const cree = await EntretienNutrition.create({ userId: profil.userId });
+    await prolongerConservation(profil.userId);
+    await journaliserEntretien(req, 'Création', 'Entretien nutritionnel ouvert');
+    return res.status(201).json({ message: "Entretien ouvert.", entretien: await entretienEquipe(cree._id) });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: "Un entretien vient d'être ouvert pour ce client : rechargez la fiche." });
+    console.error("Erreur ouvrirEntretien:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors de l'ouverture de l'entretien." });
+  }
+}
+
+// PUT /api/admin/nutrition/entretiens/:id  { sca?, rappel24h?: [{ moment, aliment, quantite, famille }], momentsVides?,
+//   moyen?, dateEntretien? } -> { message, entretien } : complément ou correction, champs absents inchangés ; un entretien
+//   validé le reste et doit rester complet. Accord du client obligatoire (409).
+async function modifierEntretien(req, res) {
+  try {
+    const saisie = lireSaisie(objet(req.body) ? req.body : {}, true);
+    const entretien = mongoose.isValidObjectId(req.params.id) ? await EntretienNutrition.findById(req.params.id) : null;
+    if (!entretien) return res.status(404).json({ message: "Entretien introuvable." });
+    if (!(await accordDuClient(entretien.userId, res))) return;
+    appliquerSaisie(entretien, saisie, true);
+    const manque = entretien.statut === 'Validé' ? manquesAvantValidation(entretien) : null;
+    if (manque) return res.status(400).json({ message: `Un entretien validé doit rester complet : ${manque}.` });
+    await entretien.save();
+    await prolongerConservation(entretien.userId);
+    await journaliserEntretien(req, 'Modification', 'Entretien nutritionnel modifié');
+    return res.status(200).json({ message: "Entretien enregistré.", entretien: await entretienEquipe(entretien._id) });
+  } catch (error) {
+    if (error instanceof Refus) return res.status(400).json({ message: error.message });
+    if (error.name === 'VersionError') return res.status(409).json({ message: "L'entretien vient d'être modifié : rechargez la fiche." });
+    console.error("Erreur modifierEntretien:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors de l'enregistrement de l'entretien." });
+  }
+}
+
+// POST /api/admin/nutrition/entretiens/:id/validation  { dateEntretien?, moyen? } -> { message, entretien } : 8 groupes
+//   renseignés, chaque aliment du rappel classé, moyen et date (donnés ici ou déjà saisis) ; 409 si déjà validé ou sans
+//   accord du client
+async function validerEntretien(req, res) {
+  try {
+    const corps = objet(req.body) ? req.body : {};
+    const saisie = lireSaisie({ moyen: corps.moyen, dateEntretien: corps.dateEntretien }, true);
+    const entretien = mongoose.isValidObjectId(req.params.id) ? await EntretienNutrition.findById(req.params.id) : null;
+    if (!entretien) return res.status(404).json({ message: "Entretien introuvable." });
+    if (entretien.statut === 'Validé') return res.status(409).json({ message: "Cet entretien est déjà validé." });
+    if (!(await accordDuClient(entretien.userId, res))) return;
+    entretien.set(saisie);
+    const manque = manquesAvantValidation(entretien);
+    if (manque) return res.status(400).json({ message: `Avant de valider : ${manque}.` });
+    entretien.set({ statut: 'Validé', validePar: req.user.id, valideLe: new Date() });
+    await entretien.save();
+    await prolongerConservation(entretien.userId);
+    await journaliserEntretien(req, 'Validation', 'Entretien nutritionnel validé');
+    return res.status(200).json({ message: "Entretien validé.", entretien: await entretienEquipe(entretien._id) });
+  } catch (error) {
+    if (error instanceof Refus) return res.status(400).json({ message: error.message });
+    if (error.name === 'VersionError') return res.status(409).json({ message: "L'entretien vient d'être modifié : rechargez la fiche." });
+    console.error("Erreur validerEntretien:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors de la validation de l'entretien." });
+  }
+}
+
+// DELETE /api/admin/nutrition/entretiens/:id -> { message }
+async function supprimerEntretien(req, res) {
+  try {
+    const entretien = mongoose.isValidObjectId(req.params.id) ? await EntretienNutrition.findByIdAndDelete(req.params.id).select('userId').lean() : null;
+    if (!entretien) return res.status(404).json({ message: "Entretien introuvable." });
+    await prolongerConservation(entretien.userId);
+    await journaliserEntretien(req, 'Suppression', 'Entretien nutritionnel supprimé');
+    return res.status(200).json({ message: "Entretien supprimé." });
+  } catch (error) {
+    console.error("Erreur supprimerEntretien:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors de la suppression de l'entretien." });
+  }
+}
+
+// GET /api/admin/nutrition/seuils-sca -> { seuil1, seuil2, source } (null, null et '' tant qu'ils ne sont pas réglés)
+async function obtenirSeuilsSca(req, res) {
+  try {
+    return res.status(200).json(await lireSeuils());
+  } catch (error) {
+    console.error("Erreur obtenirSeuilsSca:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors du chargement des seuils." });
+  }
+}
+
+// PUT /api/admin/nutrition/seuils-sca  { seuil1, seuil2, source } -> { message, seuils } : les trois vides retirent les
+//   seuils ; sinon 0 ≤ seuil1 < seuil2 ≤ 112 (nombres, « 21,5 » accepté) et source obligatoire (3 à 200 caractères).
+//   Journalisé (valeurs et source : aucune donnée de client).
+async function enregistrerSeuilsSca(req, res) {
+  try {
+    const corps = objet(req.body) ? req.body : {};
+    let seuils = { seuil1: null, seuil2: null, source: '' };
+    if (![corps.seuil1, corps.seuil2, corps.source].every(vide)) {
+      const seuil1 = lireNombre(corps.seuil1);
+      const seuil2 = lireNombre(corps.seuil2);
+      const source = typeof corps.source === 'string' ? corps.source.trim() : '';
+      if (!(seuil1 >= 0 && seuil1 < seuil2 && seuil2 <= SCORE_SCA_MAX)) {
+        return res.status(400).json({ message: `Seuils : deux nombres de 0 à ${SCORE_SCA_MAX}, le premier plus petit que le second.` });
+      }
+      if (source.length < 3 || source.length > 200) return res.status(400).json({ message: "Citez la source des seuils (3 à 200 caractères)." });
+      seuils = { seuil1, seuil2, source };
+    }
+    const p = await Parametres.obtenir();
+    const avant = { seuil1: p.seuilsSca?.seuil1 ?? null, seuil2: p.seuilsSca?.seuil2 ?? null, source: p.seuilsSca?.source ?? '' };
+    if (JSON.stringify(avant) === JSON.stringify(seuils)) return res.status(200).json({ message: "Aucun changement.", seuils });
+    p.seuilsSca = seuils;
+    await p.save();
+    const nombre = (n) => String(n).replace('.', ',');
+    await journaliser(req, {
+      action: 'Modification', entite: 'Seuils du SCA', entiteId: p._id,
+      resume: seuils.seuil1 === null ? 'Seuils du SCA retirés' : `Seuils du SCA : ${nombre(seuils.seuil1)} et ${nombre(seuils.seuil2)} (source : ${seuils.source})`,
+      avant, apres: seuils
+    });
+    return res.status(200).json({ message: "Seuils enregistrés.", seuils });
+  } catch (error) {
+    console.error("Erreur enregistrerSeuilsSca:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors de l'enregistrement des seuils." });
   }
 }
 
@@ -681,6 +1110,8 @@ async function deciderMenu(req, res) {
 module.exports = {
   monSuivi, enregistrerProfil, supprimerMonSuivi,
   activerAnalyse, modifierAnalyse, desactiverAnalyse, mesReperes, monHistorique, choisirObjectif, retirerObjectif, effacerSuivisInactifs,
+  accepterEntretiens, retirerAccordEntretiens, mesEntretiens, enregistrerMonEntretien, supprimerMonEntretien,
   listerClientsSuivis, ficheClient, reperesClient, ajouterSuivi,
+  entretiensClient, ouvrirEntretien, modifierEntretien, validerEntretien, supprimerEntretien, obtenirSeuilsSca, enregistrerSeuilsSca,
   listerMenus, creerMenu, modifierMenu, supprimerMenu, deciderMenu
 };

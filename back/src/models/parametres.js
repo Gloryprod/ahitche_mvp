@@ -18,7 +18,14 @@ const parametresSchema = new mongoose.Schema({
   finObjectif: { type: Date, default: null },
   // Méthode du référentiel v4 : coût réel = matières × (1 + parts) ; prix = coût réel ÷ (1 − marge)
   parts: { emballage: pourcentage, transformation: pourcentage, logistique: pourcentage, pertes: pourcentage },
-  margeCiblePct: { type: Number, default: null, min: 0, max: 95 }
+  margeCiblePct: { type: Number, default: null, min: 0, max: 95 },
+  // Seuils du score de consommation alimentaire (entretiens nutritionnels), source obligatoire : section nutrition
+  // seulement (GET et PUT /api/admin/nutrition/seuils-sca), jamais renvoyés par GET /api/admin/parametres
+  seuilsSca: {
+    seuil1: { type: Number, default: null, min: 0, max: 112 },
+    seuil2: { type: Number, default: null, min: 0, max: 112 },
+    source: { type: String, default: '', maxlength: 200 }
+  }
 }, { timestamps: true });
 
 // Coefficient opérationnel déduit des parts (1,23 = 1 + 8 % + 5 % + 7 % + 3 %) ; null tant qu'une part manque

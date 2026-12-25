@@ -17,6 +17,7 @@ const lire = (objet, chemin) => chemin.split('.').reduce((o, c) => (o == null ? 
 function versJson(p) {
   const o = p.toObject();
   delete o._id; delete o.__v; delete o.cle;
+  delete o.seuilsSca; // Seuils du SCA : section nutrition seulement
   return { ...o, coefficient: p.coefficient() };
 }
 

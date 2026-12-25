@@ -96,7 +96,7 @@ const USAGES: Usage[] = [
       ]],
       ['Pour quoi faire', 'vous proposer des idées de repas et des conseils adaptés à votre pack. Les conseils visibles dans votre espace peuvent aussi vous être envoyés sur WhatsApp, depuis le numéro d\'Ahitché, si vous avez coché la case « Je souhaite aussi recevoir ces repères et idées sur WhatsApp » en activant l\'analyse de vos livraisons.'],
       ['Base', 'votre accord.'],
-      ['Durée', 'jusqu\'à ce que vous supprimiez vos réponses (bouton « Supprimer mes réponses »). Le suivi est aussi effacé automatiquement s\'il a plus de 12 mois et que vous n\'avez reçu aucune commande depuis 12 mois. Effacé quand votre compte est supprimé.'],
+      ['Durée', 'jusqu\'à ce que vous supprimiez vos réponses (bouton « Supprimer mes réponses »). Le suivi est aussi effacé automatiquement s\'il a plus de 12 mois et que vous n\'avez reçu aucune commande depuis 12 mois. Effacé quand votre compte est supprimé. Vos entretiens avec la nutritionniste sont effacés en même temps que votre suivi.'],
       ['Qui les voit', 'vous (sauf les notes internes de la nutritionniste), la nutritionniste et l\'administrateur.'],
     ],
   },
@@ -108,6 +108,23 @@ const USAGES: Usage[] = [
       ['Base', 'votre accord, distinct de celui du suivi.'],
       ['Durée', 'tant que l\'option est active. Si vous la désactivez, vos accords, vos familles achetées ailleurs et votre objectif du mois sont effacés.'],
       ['Qui les voit', 'vous, la nutritionniste et l\'administrateur.'],
+    ],
+  },
+  {
+    id: 'usage-entretiens', titre: 'Les entretiens avec la nutritionniste (seulement si vous les acceptez)', points: [
+      ['Données', [
+        'pour votre foyer : le nombre de jours où il a mangé chacun des 8 groupes d\'aliments, sur les 7 derniers jours ;',
+        'pour vous seulement : ce que vous avez mangé pendant 24 heures, repas par repas, avec l\'aliment et la quantité (louche, cuillère, boule…), sans nom ni âge ;',
+        'les corrections et compléments de la nutritionniste, la famille d\'aliments de chaque réponse et les calculs qu\'elle en tire ;',
+        'la date et la version de votre accord, la date et le moyen de chaque entretien (téléphone, WhatsApp ou visite).',
+      ]],
+      ['Pour quoi faire', 'connaître les habitudes de repas de votre foyer, pour préparer avec vous des conseils et des idées de repas adaptés à votre foyer.'],
+      ['Comment', 'vous répondez dans votre espace. Pendant un entretien sur rendez-vous, la nutritionniste revoit vos réponses avec vous, les corrige ou les complète, puis les valide. Ses calculs (variété et fréquence des repas du foyer, variété de votre journée) restent dans son outil : ils ne s\'affichent pas dans votre espace. Nous ne vous demandons rien sur votre santé ni sur votre religion.'],
+      ['Base', 'votre accord, distinct de celui du suivi alimentaire et de l\'analyse de vos livraisons, et l\'autorisation de l\'APDP n° [À COMPLÉTER] du [À COMPLÉTER].'],
+      ['Durée', 'effacement automatique un an après votre dernier entretien ou, s\'il n\'y en a pas eu, un an après vos dernières réponses. Effacement immédiat si vous retirez votre accord, si votre suivi alimentaire est effacé ou si votre compte est supprimé. Une copie chiffrée peut rester 35 jours au plus dans nos sauvegardes.'],
+      ['Qui les voit', 'vous (vos réponses), la nutritionniste et l\'administrateur. Personne d\'autre dans l\'équipe. Elles ne sont ni vendues ni cédées.'],
+      ['Vos droits', 'vos réponses sont dans votre espace. Sur WhatsApp, vous pouvez demander à voir aussi les calculs de la nutritionniste, et faire corriger ou supprimer vos données. Vous pouvez retirer votre accord à tout moment depuis votre espace. En cas de difficulté, vous pouvez saisir l\'APDP.'],
+      ['Hébergement', 'vos réponses sont enregistrées dans notre base de données MongoDB Atlas, hébergée [À COMPLÉTER : pays ou région du cluster], donc hors du Bénin. Si un entretien se fait par WhatsApp, nos messages restent dans WhatsApp ; nous les effaçons à votre demande.'],
     ],
   },
   {
@@ -146,9 +163,9 @@ const USAGES: Usage[] = [
     <section>
       <h2 id="en-bref">En bref</h2>
       <ul>
-        <li>Nous utilisons le strict nécessaire pour préparer, livrer et renouveler vos commandes, et pour votre suivi alimentaire si vous le demandez.</li>
+        <li>Nous utilisons le strict nécessaire pour préparer, livrer et renouveler vos commandes et, si vous le demandez, pour votre suivi alimentaire et vos entretiens avec la nutritionniste.</li>
         <li>Nous ne vendons ni ne cédons vos données.</li>
-        <li>Nous ne recueillons aucune information sur votre santé ni sur votre religion.</li>
+        <li>Nous ne vous demandons aucune information sur votre santé ni sur votre religion.</li>
         <li>Pas de cookie publicitaire. Notre mesure d'audience n'utilise ni cookie ni identifiant.</li>
         <li>Un clic ou STOP suffit pour ne plus recevoir nos offres.</li>
         <li>Vous pouvez demander à tout moment à voir, corriger ou supprimer vos données.</li>
@@ -192,8 +209,9 @@ const USAGES: Usage[] = [
       <h2 id="non-recueilli">Ce que nous ne recueillons pas</h2>
       <ul>
         <li>
-          <strong>Santé et religion :</strong> aucune information sur la santé (maladie, allergie, traitement, grossesse, poids…) ni sur la religion.
-          N'en écrivez pas dans vos notes, vos demandes, votre avis, l'enquête ou vos messages WhatsApp.
+          <strong>Santé et religion :</strong> nous ne vous demandons aucune information sur la santé (maladie, allergie, traitement, grossesse, poids…) ni sur la religion.
+          N'en écrivez pas dans vos notes, vos demandes, votre avis, l'enquête, vos réponses aux entretiens ou vos messages WhatsApp.
+          Si vos réponses aux entretiens en contiennent, la nutritionniste les efface.
         </li>
         <li>
           <strong>Carte bancaire :</strong> aucune donnée de carte. Le paiement Mobile Money se fait chez votre opérateur (MTN, Moov).
@@ -212,9 +230,9 @@ const USAGES: Usage[] = [
         <li><strong>Comptable :</strong> liste des clients, commandes, livraisons et finances, y compris le journal des modifications.</li>
         <li>
           <strong>Coordinateur :</strong> lecture des clients, des commandes, des avis, des bonus, des statuts VIP, de l'enquête et des finances ; envoi des messages groupés.
-          Il n'a pas accès au suivi alimentaire.
+          Il n'a accès ni au suivi alimentaire ni aux entretiens avec la nutritionniste.
         </li>
-        <li><strong>Nutritionniste :</strong> suivi alimentaire des clients qui l'ont rempli, et liste des clients en lecture.</li>
+        <li><strong>Nutritionniste :</strong> suivi alimentaire des clients qui l'ont rempli, entretiens des clients qui les ont acceptés, et liste des clients en lecture.</li>
         <li><strong>Auditeur :</strong> finances et stock en lecture, y compris le journal des modifications.</li>
       </ul>
       <p>Les comptes de l'équipe sont déconnectés après 1 heure sans activité, sauf celui de l'administrateur principal.</p>
@@ -303,6 +321,7 @@ const USAGES: Usage[] = [
             <li>supprimer vos réponses au suivi alimentaire ;</li>
             <li>désactiver l'analyse de vos livraisons ;</li>
             <li>retirer votre accord WhatsApp (repères, idées et conseils de la nutritionniste) ;</li>
+            <li>retirer votre accord aux entretiens avec la nutritionniste (vos réponses et ses calculs sont effacés aussitôt) ;</li>
             <li>modifier ou supprimer votre avis.</li>
           </ul>
         </li>
@@ -329,7 +348,7 @@ const USAGES: Usage[] = [
         <li>vous ne pouvez plus vous connecter ;</li>
         <li>vos commandes restent, sans votre nom ni vos coordonnées, pour nos comptes, notre stock et nos finances : produits, demandes libres, prix, paiement, zone et dates de livraison.</li>
       </ul>
-      <p><strong>Dans les deux cas :</strong> votre suivi alimentaire, votre avis et vos bonus sont effacés.</p>
+      <p><strong>Dans les deux cas :</strong> votre suivi alimentaire, vos entretiens avec la nutritionniste, votre avis et vos bonus sont effacés.</p>
       <p><strong>Ce qui reste :</strong></p>
       <ul>
         <li>Le journal des modifications garde la trace de la suppression, sans votre nom. Les lignes plus anciennes qui vous citent restent telles quelles.</li>

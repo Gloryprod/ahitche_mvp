@@ -22,6 +22,7 @@ const CLIENTS = [
   {
     userId: 'q1', nom: 'Client Questionnaire', telephone: '22997000002', quartier: 'Akpakpa', formule: 'AHI ESSENTIEL', personnes: 2,
     prochainPoint: null, dernierSuivi: null, reperes: null, objectifDuMois: null,
+    entretienEnvoye: true, dernierEntretien: '2026-12-03T10:00:00.000Z',
   },
 ]
 const FICHE = {
@@ -48,6 +49,9 @@ function repondre(reperes: () => Promise<{ data: unknown }> = async () => ({ dat
     if (url === '/api/admin/nutrition/clients') return { data: CLIENTS }
     if (/^\/api\/admin\/nutrition\/clients\/\w+$/.test(url)) return { data: FICHE }
     if (/^\/api\/admin\/nutrition\/clients\/\w+\/reperes$/.test(url)) return reperes()
+    if (/^\/api\/admin\/nutrition\/clients\/\w+\/entretiens$/.test(url)) {
+      return { data: { accord: { actif: false, date: null, version: '' }, seuils: { seuil1: null, seuil2: null, source: '' }, entretiens: [] } }
+    }
     throw new Error(`Adresse inattendue : ${url}`)
   })
 }
@@ -79,6 +83,24 @@ describe('Nutrition : clients suivis (repères, lot 3)', () => {
     const seul = carte(vue, 'Client Questionnaire').text()
     expect(seul).toContain('Questionnaire seul')
     expect(seul).not.toContain('/12')
+  })
+
+  it('liste : « Réponses d’entretien envoyées » et date du dernier entretien', async () => {
+    repondre()
+    const vue = await monter()
+    const envoye = carte(vue, 'Client Questionnaire').text()
+    expect(envoye).toContain('Réponses d’entretien envoyées')
+    expect(envoye).toContain('Dernier entretien : 3 déc. 2026')
+    expect(carte(vue, 'Cliente Active').text()).not.toMatch(/Réponses d’entretien envoyées|Dernier entretien/)
+  })
+
+  it('fiche : section « Entretiens » à part, chargée à l’ouverture', async () => {
+    repondre()
+    const vue = await monter()
+    await carte(vue, 'Client Questionnaire').trigger('click')
+    await flushPromises()
+    await vi.waitFor(() => expect(vue.text()).toContain("Le client n'a pas donné son accord aux entretiens"))
+    expect(get).toHaveBeenCalledWith('/api/admin/nutrition/clients/q1/entretiens')
   })
 
   it('« Les repères à compléter d’abord » demande ?tri=alertes, puis revient à l’ordre habituel', async () => {
