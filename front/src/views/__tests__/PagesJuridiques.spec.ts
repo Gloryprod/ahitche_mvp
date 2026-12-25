@@ -60,6 +60,14 @@ describe('éditeur et responsables (« Site public »)', () => {
     }
   })
 
+  it('entretiens avec la nutritionniste : section visée par « En savoir plus » de l’espace client', async () => {
+    const pc = await monter(ConfidentialiteView, '/confidentialite')
+    expect(pc.get('h3#usage-entretiens').text()).toBe('Les entretiens avec la nutritionniste (seulement si vous les acceptez)')
+    expect(pc.text()).toContain('Il n\'a accès ni au suivi alimentaire ni aux entretiens avec la nutritionniste.')
+    expect((await monter(ConditionsGeneralesView, '/conditions-generales')).text())
+      .toContain("Les entretiens avec la nutritionniste ne commencent qu'avec votre accord, donné à part.")
+  })
+
   it('pages avec les valeurs publiées', async () => {
     appliquerInfos({ ...INFOS_PAR_DEFAUT, editeur: 'Awa K.', responsablePublication: 'Awa K., porteuse du projet', responsableDonnees: 'Awa K.' })
     const ml = (await monter(MentionsLegalesView, '/mentions-legales')).text()

@@ -83,7 +83,7 @@ async function enregistrer() {
 async function supprimer() {
   const choix = await Swal.fire({
     title: 'Supprimer vos réponses ?',
-    text: 'Votre questionnaire et l\'historique de votre suivi alimentaire seront effacés.',
+    text: 'Votre questionnaire, l\'historique de votre suivi alimentaire et vos entretiens avec la nutritionniste seront effacés.',
     icon: 'warning', showCancelButton: true, confirmButtonColor: '#1A5C38',
     confirmButtonText: 'Oui, supprimer', cancelButtonText: 'Annuler', customClass: { popup: 'rounded-2xl font-body' }
   })
