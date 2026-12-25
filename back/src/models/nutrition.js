@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { CODES_FAMILLES } = require('../config/nutrition');
+const { CODES_FAMILLES, GROUPES_SCA } = require('../config/nutrition');
 
 // Suivi alimentaire (docs/conception-menu-admin.md, Nutrition et point 4.2).
 // v1 : uniquement des données NON sensibles. Aucune donnée de santé (maladies, allergies, objectifs médicaux)
@@ -86,9 +86,58 @@ const menuSchema = new mongoose.Schema({
   remarque: { type: String, trim: true, maxlength: 500, default: '' } // Motif d'un renvoi en brouillon
 }, { timestamps: true });
 
+// Entretiens nutritionnels (étape 2), avec l'accord distinct du client : score de consommation alimentaire (SCA) du PAM
+// sur 7 jours (jours de consommation de chacun des 8 groupes ; null = sans réponse) et rappel de 24 h du répondant.
+// Remplis par le client (Brouillon, Envoyé) ou par la nutritionniste pendant l'entretien, validés par elle. Données
+// nominatives : autorisation de l'APDP déclarée par le porteur le 24/12/2026. Aucun texte libre sur la santé, aucun
+// « pourquoi » d'un moment sans repas (un jeûne révélerait une religion) ; scores calculés à la lecture, jamais
+// enregistrés. Un seul entretien non validé par client. Effacement : supprimerLe (index TTL), recalculé pour tous les
+// entretiens du client à chaque écriture (controllers/NutritionController.js, prolongerConservation).
+const STATUTS_ENTRETIEN = ['Brouillon', 'Envoyé', 'Validé'];
+const STATUTS_EN_COURS = ['Brouillon', 'Envoyé'];
+const MOMENTS_RAPPEL = ['Matin', 'Midi', 'Soir', 'Entre les repas'];
+const MOYENS_ENTRETIEN = ['Téléphone', 'WhatsApp', 'Visite'];
+const MAX_LIGNES_RAPPEL = 40;
+const CONSERVATION_ENTRETIENS_MS = 365 * 86400 * 1000; // Un an (décision du porteur)
+
+// Messages sans la valeur refusée : une erreur de validation ne doit jamais recopier une réponse dans les journaux
+const joursSca = {
+  type: Number, default: null, min: [0, 'Jours de 0 à 7.'], max: [7, 'Jours de 0 à 7.'],
+  validate: { validator: (v) => v === null || Number.isInteger(v), message: 'Nombre de jours entier attendu.' }
+};
+const ligneRappelSchema = new mongoose.Schema({
+  moment: { type: String, enum: { values: MOMENTS_RAPPEL, message: 'Moment inconnu.' }, required: true },
+  aliment: { type: String, required: true, trim: true, maxlength: [80, 'Aliment trop long.'] },
+  quantite: { type: String, trim: true, maxlength: [40, 'Quantité trop longue.'], default: '' }, // Mesure ménagère
+  famille: { type: String, enum: { values: CODES_FAMILLES, message: 'Famille inconnue.' }, default: null } // Classée par l'équipe
+}, { _id: false });
+
+const entretienSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  statut: { type: String, enum: STATUTS_ENTRETIEN, default: 'Brouillon' },
+  sca: Object.fromEntries(GROUPES_SCA.map(g => [g.code, joursSca])),
+  rappel24h: {
+    type: [ligneRappelSchema], default: [],
+    validate: { validator: (v) => v.length <= MAX_LIGNES_RAPPEL, message: `${MAX_LIGNES_RAPPEL} lignes au plus.` }
+  },
+  momentsVides: [{ type: String, enum: { values: MOMENTS_RAPPEL, message: 'Moment inconnu.' } }], // Rien mangé à ce moment
+  moyen: { type: String, enum: { values: MOYENS_ENTRETIEN, message: 'Moyen inconnu.' }, default: null }, // Saisi par l'équipe
+  dateEntretien: { type: Date, default: null },
+  reponsesLe: { type: Date, default: Date.now }, // Dernières réponses : création ou modification (client ou équipe)
+  validePar: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  valideLe: { type: Date, default: null },
+  supprimerLe: { type: Date, required: true, default: () => new Date(Date.now() + CONSERVATION_ENTRETIENS_MS) }
+}, { timestamps: true, optimisticConcurrency: true }); // Deux saisies en même temps : la seconde est refusée (VersionError)
+
+entretienSchema.index({ userId: 1, dateEntretien: -1 });
+entretienSchema.index({ userId: 1 }, { unique: true, partialFilterExpression: { statut: { $in: STATUTS_EN_COURS } }, name: 'un_entretien_en_cours_par_client' });
+entretienSchema.index({ supprimerLe: 1 }, { expireAfterSeconds: 0, name: 'effacement_un_an_apres_le_dernier_entretien' });
+
 module.exports = {
   ProfilNutrition: mongoose.model('ProfilNutrition', profilSchema),
   SuiviNutrition: mongoose.model('SuiviNutrition', suiviSchema),
   MenuType: mongoose.model('MenuType', menuSchema),
-  TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, STATUTS_IDEE, MENTION_SANTE
+  EntretienNutrition: mongoose.model('EntretienNutrition', entretienSchema),
+  TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, STATUTS_IDEE, MENTION_SANTE,
+  STATUTS_ENTRETIEN, STATUTS_EN_COURS, MOMENTS_RAPPEL, MOYENS_ENTRETIEN, MAX_LIGNES_RAPPEL, CONSERVATION_ENTRETIENS_MS
 };
