@@ -15,6 +15,8 @@ import ReperesRegles from '@/components/admin/nutrition/ReperesRegles.vue?raw'
 import SimulationReperes from '@/components/admin/nutrition/SimulationReperes.vue?raw'
 import NavigationNutrition from '@/components/admin/nutrition/NavigationNutrition.vue?raw'
 import GroupesPacks from '@/components/admin/nutrition/GroupesPacks.vue?raw'
+import EntretiensClient from '@/components/admin/nutrition/EntretiensClient.vue?raw'
+import EntretiensNutrition from '@/components/client/EntretiensNutrition.vue?raw'
 import ObjectifDuMois from '@/components/client/ObjectifDuMois.vue?raw'
 import HistoriqueReperes from '@/components/nutrition/HistoriqueReperes.vue?raw'
 import servicesReperes from '@/services/reperesNutrition.ts?raw'
@@ -74,6 +76,8 @@ describe('vocabulaire des écrans des repères', () => {
     ['SimulationReperes.vue', SimulationReperes],
     ['NavigationNutrition.vue', NavigationNutrition],
     ['GroupesPacks.vue', GroupesPacks],
+    ['EntretiensClient.vue', EntretiensClient],
+    ['EntretiensNutrition.vue', EntretiensNutrition],
     ['services/reperesNutrition.ts', servicesReperes],
     ['OngletAlimentation.vue', OngletAlimentation],
     ['ObjectifDuMois.vue', ObjectifDuMois],
