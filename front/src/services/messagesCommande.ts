@@ -1,8 +1,7 @@
 import { quantiteEtUnite } from '@/config/vip'
-import { formaterPrix } from '@/config/formules'
 
-// Messages WhatsApp pré-remplis des commandes de l'espace client : pack (« Commander rapidement »), achat libre VIP et
-// signalement d'un produit manquant ou abîmé.
+// Messages WhatsApp pré-remplis des commandes de l'espace client : pack (« Commander rapidement »), commande modifiée
+// ou demande de changement après la commande, achat libre VIP et signalement d'un produit manquant ou abîmé.
 // Le montant et la référence viennent de la commande enregistrée par le serveur quand elle existe.
 
 export interface InfosLivraison {
@@ -38,9 +37,28 @@ export function messageCommandePack(commande: { formule: string; montant: number
   return message + texteLivraison(infos)
 }
 
-// Carte d'une formule sur l'accueil (bouton « Commander » ou aperçu du pack) : pas de commande enregistrée
-export const messageCommandeVitrine = (formule: { nom: string; prix: number }) =>
-  `Bonjour Ahitché ! Je souhaite commander la formule ${formule.nom} (${formaterPrix(formule.prix)} FCFA). Pouvez-vous me confirmer les détails ?`
+// Commande de pack modifiée par le client (pack ou compléments de la semaine, « En attente ») : Ahitché est prévenu
+// avant de la confirmer. Total fixé par le serveur.
+export function messageModificationCommande(commande: {
+  reference: string
+  formule: string
+  total: number
+  complements: { nom: string; quantite: number; unite: string }[]
+}): string {
+  let message = `Bonjour Ahitché ! ✏️\n\n`
+  message += `J'ai modifié ma commande *${commande.reference}* :\n`
+  message += `- *Pack :* ${commande.formule}\n`
+  if (commande.complements.length) {
+    message += `- *Compléments :*\n`
+    for (const c of commande.complements) message += `  • ${c.nom} : ${quantiteEtUnite(c.quantite, c.unite)}\n`
+  }
+  message += `- *Nouveau total :* ${fcfa(commande.total)}\n\n`
+  return `${message}Merci de me confirmer la commande.`
+}
+
+// Changement fait par l'équipe dans l'admin (retirer ou remplacer un produit…) : le client le précise sur WhatsApp
+export const messageDemandeChangement = (commande: { reference: string; formule: string }) =>
+  `Bonjour Ahitché ! Je souhaite un changement dans ma commande ${commande.reference} (${commande.formule}) : …`
 
 // Produit manquant ou abîmé à la livraison (garantie : remplacé à l'identique à la livraison suivante)
 export const messageSignalement = (reference: string) =>

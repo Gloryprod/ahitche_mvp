@@ -15,7 +15,7 @@ import AccordOffres from '@/components/client/AccordOffres.vue'
 // avis. Blocs repris tels quels de l'ancienne page de l'espace client ; le suivi alimentaire est dans l'onglet « Alimentation ».
 
 const toast = useToast()
-const { clientInfos, zones, formules, chargement, nomZone, infosLivraison, charger, commander, commandeEnCours } = useEspaceClient()
+const { clientInfos, zones, formules, chargement, nomZone, infosLivraison, charger, lancerCommande, commandeEnCours } = useEspaceClient()
 
 // --- Infos de livraison ---
 const AUTRE_QUARTIER = '__autre__'
@@ -255,8 +255,7 @@ const etiquette = 'block text-xs font-bold uppercase tracking-wider text-gris mb
           type="button"
           :disabled="commandeEnCours"
           class="cursor-pointer inline-flex items-center justify-center gap-2 w-full min-h-11 px-5 py-3.5 bg-foret text-white font-bold rounded-xl hover:bg-savane shadow-sm transition-colors text-sm disabled:opacity-50"
-          aria-haspopup="dialog"
-          @click="commander()"
+          @click="lancerCommande()"
         >
           <span>{{ commandeEnCours ? 'Enregistrement...' : 'Confirmer et commander' }}</span>
           <ArrowRightIcon class="w-4 h-4" aria-hidden="true" />

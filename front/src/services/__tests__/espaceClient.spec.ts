@@ -3,7 +3,7 @@ import {
   commandesEnCours, etapeAtteinte, filtrerCommandes, jourMois, listeBonus, prochainRenouvellement, resumeClient, texteCreneau,
   type BonusClient, type CommandeClient, type FormuleClient,
 } from '../espaceClient'
-import { messageCommandePack, messageSignalement } from '../messagesCommande'
+import { messageCommandePack, messageDemandeChangement, messageModificationCommande, messageSignalement } from '../messagesCommande'
 import { infosCommandeRecu, lignesTableauRecu, recapitulatifRecu, type RecuData } from '../pdfRecuCommande'
 
 const espaces = (texte: string) => texte.replace(/\s/g, ' ') // Séparateurs de milliers insécables -> espaces
@@ -166,6 +166,23 @@ describe('messages WhatsApp', () => {
     expect(message).toContain('Référence de commande : *CMD-0043*')
     expect(message).toContain('*Quartier :* Akpakpa')
     expect(messageCommandePack({ formule: 'AHI Confort', montant: null }, infos)).toContain('*AHI Confort*.\n\n')
+  })
+
+  it('prévient Ahitché d’une commande modifiée : pack, compléments et nouveau total', () => {
+    const message = espaces(messageModificationCommande({
+      reference: 'CMD-0044', formule: 'AHI Confort', total: 31000,
+      complements: [{ nom: 'Fromage', quantite: 2, unite: 'paquet de 500 g' }],
+    }))
+    expect(message).toContain("J'ai modifié ma commande *CMD-0044* :")
+    expect(message).toContain('- *Pack :* AHI Confort')
+    expect(message).toContain('• Fromage : 2 paquets de 500 g')
+    expect(message).toContain('- *Nouveau total :* 31 000 FCFA')
+    expect(messageModificationCommande({ reference: 'CMD-0045', formule: 'AHI Essentiel', total: 9000, complements: [] })).not.toContain('Compléments')
+  })
+
+  it('demande un changement avec la référence et le pack', () => {
+    expect(messageDemandeChangement({ reference: 'CMD-0046', formule: 'AHI Équilibré' }))
+      .toBe('Bonjour Ahitché ! Je souhaite un changement dans ma commande CMD-0046 (AHI Équilibré) : …')
   })
 })
 
