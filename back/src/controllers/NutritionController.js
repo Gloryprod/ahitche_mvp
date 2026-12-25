@@ -135,9 +135,9 @@ function fenetreReperes() {
 }
 
 /**
- * Effacement après 12 mois sans commande livrée : profil nutrition et journal de suivi des clients dont le profil a
- * été créé il y a plus de 12 mois et qui n'ont aucune commande livrée depuis (un profil plus récent n'est jamais
- * effacé). Trois requêtes au plus pour tous les clients. Commande livrée sans dateLivraison (anciennes commandes) :
+ * Effacement après 12 mois sans commande livrée : profil nutrition, journal de suivi et entretiens nutritionnels des
+ * clients dont le profil a été créé il y a plus de 12 mois et qui n'ont aucune commande livrée depuis (un profil plus
+ * récent n'est jamais effacé). Un nombre fixe de requêtes, quel que soit le nombre de clients. Commande livrée sans dateLivraison (anciennes commandes) :
  * sa date de création sert de borne basse, par prudence. Journal : nombre seulement, aucun nom.
  * N'interrompt jamais la page qui l'appelle : une erreur est seulement loguée. Renvoie le nombre de profils effacés.
  */
@@ -156,11 +156,15 @@ async function effacerSuivisInactifs(req) {
     // createdAt revérifié : un profil recréé entre-temps n'est pas touché
     const { deletedCount } = await ProfilNutrition.deleteMany({ userId: { $in: inactifs }, createdAt: { $lt: limite } });
     await SuiviNutrition.deleteMany({ userId: { $in: inactifs } });
+    // Entretiens nutritionnels : effacés avec le suivi (leur accord est dans le profil)
+    const { deletedCount: entretiens } = await EntretienNutrition.deleteMany({ userId: { $in: inactifs } });
     if (deletedCount) {
+      const s = (n) => (n > 1 ? 's' : '');
       await journaliser(req, {
         action: 'Suppression', entite: 'Suivi alimentaire',
-        resume: `Effacement automatique : ${deletedCount} suivi${deletedCount > 1 ? 's' : ''} alimentaire${deletedCount > 1 ? 's' : ''} sans commande livrée depuis 12 mois (questionnaire et journal de suivi)`,
-        apres: { nombre: deletedCount }
+        resume: `Effacement automatique : ${deletedCount} suivi${s(deletedCount)} alimentaire${s(deletedCount)} sans commande livrée depuis 12 mois (questionnaire et journal de suivi)`
+          + (entretiens ? `, ${entretiens} entretien${s(entretiens)} nutritionnel${s(entretiens)} effacé${s(entretiens)}` : ''),
+        apres: { nombre: deletedCount, ...(entretiens ? { entretiens } : {}) }
       });
     }
     return deletedCount;

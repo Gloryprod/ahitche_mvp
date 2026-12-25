@@ -4,7 +4,7 @@ const crypto = require("crypto")
 const User = require("../../models/user")
 const Order = require("../../models/order")
 const { STATUTS } = require("../../models/order")
-const { ProfilNutrition, SuiviNutrition } = require("../../models/nutrition")
+const { ProfilNutrition, SuiviNutrition, EntretienNutrition } = require("../../models/nutrition")
 const { Avis } = require("../../models/avis")
 const { Bonus } = require("../../models/bonus")
 const { TRANSITIONS } = require("../../services/commandeService")
@@ -249,7 +249,9 @@ async function supprimerCompte(req, res) {
       return res.status(409).json({ message: `${plusieurs ? "Commandes" : "Commande"} en cours : ${commandesEnCours.join(", ")}. ${plusieurs ? "Livrez-les ou annulez-les" : "Livrez-la ou annulez-la"} d'abord.` });
     }
 
-    for (const Modele of [ProfilNutrition, SuiviNutrition, Avis, Bonus]) await Modele.deleteMany({ userId }, { session });
+    // Suppression comme anonymisation : entretiens nutritionnels compris (jamais cités dans l'aperçu, lu hors de la
+    // section nutrition)
+    for (const Modele of [ProfilNutrition, SuiviNutrition, EntretienNutrition, Avis, Bonus]) await Modele.deleteMany({ userId }, { session });
     if (commandes === 0) {
       await User.deleteOne({ _id: userId }, { session });
     } else {
