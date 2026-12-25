@@ -138,7 +138,7 @@ const lienWhatsApp = (telephone: string, nom: string, texte: string) =>
 
     <div class="bg-white p-4 rounded-2xl space-y-2">
       <h1 class="font-display font-bold text-xl flex items-center gap-2"><Scale class="w-5 h-5 text-foret" /> Nutrition</h1>
-      <p class="text-xs text-gris flex items-start gap-1.5"><ShieldCheck class="w-3.5 h-3.5 shrink-0 mt-0.5 text-savane" /> Seuls les clients qui ont rempli le questionnaire et donné leur accord apparaissent ici. Aucune donnée de santé n'est collectée tant que l'autorisation de l'APDP n'est pas obtenue.</p>
+      <p class="text-xs text-gris flex items-start gap-1.5"><ShieldCheck class="w-3.5 h-3.5 shrink-0 mt-0.5 text-savane" /> Seuls les clients qui ont rempli le questionnaire et donné leur accord apparaissent ici. Aucune information sur la santé ni sur la religion n'est demandée ; les entretiens ne se font qu'avec l'accord distinct du client.</p>
     </div>
 
     <NavigationNutrition :nombre-clients="clients?.length ?? 0" />

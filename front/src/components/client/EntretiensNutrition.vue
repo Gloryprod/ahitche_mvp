@@ -231,7 +231,7 @@ const lienEffacer = 'cursor-pointer min-h-11 text-sm font-bold text-red-700 hove
           <fieldset v-for="code in CODES_GROUPES_SCA" :key="code" class="min-w-0 border-t border-creme2 pt-3">
             <legend class="text-sm font-semibold">{{ LIBELLES_GROUPES_SCA[code].libelle }}</legend>
             <p class="text-xs text-gris">{{ LIBELLES_GROUPES_SCA[code].exemples }}</p>
-            <div class="mt-2 grid grid-cols-8 gap-1 max-w-md">
+            <div class="mt-2 grid grid-cols-4 sm:grid-cols-8 gap-1 max-w-md">
               <label v-for="n in 8" :key="n">
                 <input v-model="sca[code]" type="radio" :name="`sca-${code}`" :value="n - 1" :aria-label="jours(n - 1)" class="peer sr-only" />
                 <span aria-hidden="true" class="flex items-center justify-center min-h-11 rounded-lg border border-creme2 text-sm font-bold cursor-pointer peer-checked:bg-foret peer-checked:border-foret peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-savane">{{ n - 1 }}</span>
