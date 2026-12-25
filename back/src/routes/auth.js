@@ -62,6 +62,9 @@ router.put('/user/preference-formule', verifyToken, userC.updateFormulePreferenc
 router.post('/save/orders', verifyToken, limiteCommandes, orderC.saveOrder);
 router.get('/my-orders', verifyToken, orderC.index);
 router.delete('/delete/order/:id', verifyToken, orderC.deleteOrder);
+// Après la commande : contenu du pack, puis changement de pack ou compléments de la semaine tant qu'elle est « En attente »
+router.get('/orders/:id/contenu', verifyToken, orderC.contenuCommande);
+router.put('/orders/:id', verifyToken, limiteCommandes, orderC.modifierCommande);
 
 // Suivi alimentaire (questionnaire, recommandations, menus ; suppression à la demande)
 router.route('/nutrition')

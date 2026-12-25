@@ -126,6 +126,10 @@ function creerEspaceClient() {
     await charger()
   }
 
+  // --- Contenu d'une commande de pack, après la commande : ouvert depuis l'Accueil ou l'onglet Commandes, affiché par
+  // ProfileView (ContenuCommande : produits et quantités, changement de pack ou compléments tant qu'elle est « En attente ») ---
+  const commandeOuverte = ref<CommandeClient | null>(null)
+
   // --- Annulation (statuts permis : ANNULABLES_PAR_CLIENT), puis message WhatsApp ---
   function lienAnnulation(commande: CommandeClient) {
     let message = `Bonjour Ahitché ! ❌\n\n`
@@ -195,7 +199,7 @@ function creerEspaceClient() {
 
   return {
     commandes, formules, zones, chargement, erreurChargement, clientInfos, infosLivraison, nomZone,
-    charger, commandeEnCours, lancerCommande, annulerCommande, telechargerRecu,
+    charger, commandeEnCours, lancerCommande, annulerCommande, telechargerRecu, commandeOuverte,
   }
 }
 

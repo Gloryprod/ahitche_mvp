@@ -121,8 +121,10 @@ const { data: packDetails, isLoading: isLoadingPack } = useQuery({
 // Initialise le panier modifiable uniquement à la sélection d'un pack en mode création et edition
 watch(packDetails, (newDetails) => {
   if ((props.mode === 'create' || props.mode === 'edit') && newDetails && newDetails.items) {
-    // Composition du pack (catalogue) : prix unitaire du catalogue, vide s'il est à renseigner
-    adjustedItems.value = newDetails.items.map((item: ProductItem) => {
+    // Composition du pack (catalogue) : prix unitaire du catalogue, vide s'il est à renseigner. Les lignes
+    // « Hors-Pack » restent (compléments ajoutés par le client avant la confirmation, extras déjà saisis)
+    const horsPack = adjustedItems.value.filter(i => i.isExtra)
+    adjustedItems.value = [...newDetails.items.map((item: ProductItem) => {
       const uPrice = item.priceUnit
       return {
         productId: item.productId,
@@ -133,9 +135,9 @@ watch(packDetails, (newDetails) => {
         totalPrice: item.totalPrice,
         isExtra: false
       }
-    })
+    }), ...horsPack]
   }
-}, { deep: true })  
+}, { deep: true })
 
 // Aperçu du prix (le serveur le recalcule) : prix de la formule + extras − remise validée
 const prixFormule = computed<number | null>(() => {

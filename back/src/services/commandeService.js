@@ -27,13 +27,15 @@ function dateDuCreneau(jour) {
 
 /**
  * Commande passée par le client (sans détail des produits) : à la confirmation, on lui attribue
- * la composition actuelle de son pack pour la préparation et la sortie de stock.
+ * la composition actuelle de son pack pour la préparation et la sortie de stock. Les compléments de la semaine
+ * qu'il a ajoutés avant la confirmation (lignes « extra ») sont gardés : le pack s'ajoute à côté.
  * Un achat libre VIP n'est jamais un pack : ses lignes sont enregistrées dès la commande (ou il n'a que des
  * demandes libres, qui ne sortent pas du stock).
  */
 async function genererCompositionSiAbsente(commande, session) {
   if (commande.typeCommande === 'achat-libre') return false;
-  if (commande.productsSnapshot?.length) return false;
+  const existantes = commande.productsSnapshot || [];
+  if (existantes.length && await OrderProductSnapshot.exists({ _id: { $in: existantes }, isExtra: false }).session(session ?? null)) return false;
 
   const composition = await calculerCompositionPack(typeDepuisSlug(commande.formuleSlug));
   const lignes = (composition?.items || []).filter(item => item.quantity > 0);
@@ -49,7 +51,7 @@ async function genererCompositionSiAbsente(commande, session) {
     totalPrice: item.totalPrice,
     isExtra: false
   })), { session });
-  commande.productsSnapshot = snapshots.map(s => s._id);
+  commande.productsSnapshot = [...existantes, ...snapshots.map(s => s._id)];
   return true;
 }
 

@@ -3,10 +3,13 @@ const Product = require('../../models/product');
 // Compléments affichés sur l'accueil, section « Disponible cette semaine » : seulement les extras cochés
 // « cette semaine », disponibles et avec un prix. Rien d'autre du catalogue n'est exposé (pas de coût, pas de stock).
 
+// Mêmes critères pour les compléments qu'un client ajoute à sa commande de pack (OrderController.modifierCommande)
+const CRITERES_COMPLEMENTS = { type: 'extra', cetteSemaine: true, statut: 'disponible', deletedAt: null, priceUnit: { $gt: 0 } };
+
 // GET /api/public/complements -> [{ id, nom, prix, unite, description, photo }]
 async function complementsDeLaSemaine(req, res) {
   try {
-    const produits = await Product.find({ type: 'extra', cetteSemaine: true, statut: 'disponible', deletedAt: null, priceUnit: { $gt: 0 } })
+    const produits = await Product.find(CRITERES_COMPLEMENTS)
       .select('name priceUnit unit description photo')
       .sort({ name: 1 })
       .lean();
@@ -20,4 +23,4 @@ async function complementsDeLaSemaine(req, res) {
   }
 }
 
-module.exports = { complementsDeLaSemaine };
+module.exports = { CRITERES_COMPLEMENTS, complementsDeLaSemaine };

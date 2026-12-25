@@ -41,6 +41,9 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const espace = fournirEspaceClient()
+const { commandeOuverte } = espace
+// Contenu d'une commande (Accueil et Commandes), chargé au premier clic sur « Voir le contenu du pack »
+const ContenuCommande = defineAsyncComponent(() => import('@/components/client/ContenuCommande.vue'))
 
 // Onglet de l'adresse ; anciens liens : « Donnez votre avis » (#mon-avis) ouvre « Mon compte », #suivi « Alimentation »
 const ANCRES: Record<string, IdOnglet> = { '#mon-avis': 'compte', '#suivi': 'alimentation' }
@@ -145,6 +148,7 @@ onMounted(async () => {
           <component :is="ongletActif.composant" @ouvrir="ouvrir" />
         </KeepAlive>
       </div>
+      <ContenuCommande v-if="commandeOuverte" :commande="commandeOuverte" @fermer="commandeOuverte = null" />
     </div>
   </div>
 </template>

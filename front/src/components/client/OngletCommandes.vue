@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { HistoryIcon, XIcon, DownloadIcon } from 'lucide-vue-next'
+import { HistoryIcon, XIcon, DownloadIcon, PackageIcon } from 'lucide-vue-next'
 import { useEspaceClient } from '@/composables/useEspaceClient'
 import { ANNULABLES_PAR_CLIENT, classeStatut } from '@/config/commandes'
 import { estAchatLibre, formaterFcfa, nombreAChiffrer } from '@/config/vip'
@@ -9,9 +9,10 @@ import LignesAchatLibre from '@/components/client/LignesAchatLibre.vue'
 import SignalerProbleme from '@/components/client/SignalerProbleme.vue'
 
 // Onglet « Commandes » : historique filtré (en cours, livrées, annulées ou échouées, toutes) ; tableau sur ordinateur,
-// cartes sur téléphone ; annulation, reçu, signalement et détail des achats libres VIP
+// cartes sur téléphone ; contenu d'un pack (et modification tant qu'il est « En attente »), annulation, reçu,
+// signalement et détail des achats libres VIP
 
-const { commandes, chargement, erreurChargement, charger, annulerCommande, telechargerRecu } = useEspaceClient()
+const { commandes, chargement, erreurChargement, charger, annulerCommande, telechargerRecu, commandeOuverte } = useEspaceClient()
 
 const filtre = ref<FiltreCommandes>('toutes')
 const filtrees = computed(() => filtrerCommandes(commandes.value, filtre.value))
@@ -107,18 +108,29 @@ const boutonFiltre = (actif: boolean) => [
                   </span>
                 </td>
                 <td class="py-4 text-right">
-                  <button
-                    v-if="ANNULABLES_PAR_CLIENT.includes(commande.statut)"
-                    type="button"
-                    :aria-label="`Annuler la commande ${referenceCommande(commande)}`"
-                    title="Annuler la commande"
-                    class="cursor-pointer min-h-11 min-w-11 bg-red-50 text-red-800 rounded-xl hover:bg-red-600 hover:text-white transition-colors inline-flex items-center justify-center border border-red-100"
-                    @click="annulerCommande(commande)"
-                  >
-                    <XIcon class="w-4 h-4" aria-hidden="true" />
-                  </button>
+                  <div class="inline-flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      v-if="!estAchatLibre(commande)"
+                      type="button"
+                      aria-haspopup="dialog"
+                      class="cursor-pointer min-h-11 px-3 rounded-xl border border-foret/30 text-foret text-xs font-bold hover:bg-foret/5 whitespace-nowrap"
+                      @click="commandeOuverte = commande"
+                    >
+                      {{ commande.modifiable ? 'Contenu ou modifier' : 'Contenu' }}<span class="sr-only">, commande {{ referenceCommande(commande) }}</span>
+                    </button>
+                    <button
+                      v-if="ANNULABLES_PAR_CLIENT.includes(commande.statut)"
+                      type="button"
+                      :aria-label="`Annuler la commande ${referenceCommande(commande)}`"
+                      title="Annuler la commande"
+                      class="cursor-pointer min-h-11 min-w-11 bg-red-50 text-red-800 rounded-xl hover:bg-red-600 hover:text-white transition-colors inline-flex items-center justify-center border border-red-100"
+                      @click="annulerCommande(commande)"
+                    >
+                      <XIcon class="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
 
-                  <div v-if="commande.statut === 'Livrée'" class="flex flex-col items-end gap-2 max-w-60 ml-auto text-left">
+                  <div v-if="commande.statut === 'Livrée'" class="mt-2 flex flex-col items-end gap-2 max-w-60 ml-auto text-left">
                     <button
                       type="button"
                       class="cursor-pointer min-h-11 px-3 bg-foret/10 text-foret rounded-xl hover:bg-foret hover:text-white transition-colors inline-flex items-center justify-center border border-foret/20 text-xs font-bold gap-1.5"
@@ -176,6 +188,18 @@ const boutonFiltre = (actif: boolean) => [
               <LignesAchatLibre :lignes="commande.lignes" :demandes="commande.demandesLibres" />
             </div>
           </details>
+
+          <button
+            v-if="!estAchatLibre(commande)"
+            type="button"
+            aria-haspopup="dialog"
+            class="cursor-pointer flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl border border-foret/30 text-foret text-sm font-bold hover:bg-foret/5"
+            @click="commandeOuverte = commande"
+          >
+            <PackageIcon class="w-4 h-4" aria-hidden="true" />
+            <span>{{ commande.modifiable ? 'Voir le contenu ou modifier' : 'Voir le contenu du pack' }}</span>
+            <span class="sr-only">, commande {{ referenceCommande(commande) }}</span>
+          </button>
 
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="text-gris font-medium">{{ dateCourte(commande.createdAt) }}</span>
