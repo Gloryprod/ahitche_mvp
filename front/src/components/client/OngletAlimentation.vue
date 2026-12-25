@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import Swal from 'sweetalert2'
 import { useToast } from 'vue-toastification'
 import { ChartColumn, RotateCw } from 'lucide-vue-next'
@@ -21,6 +21,8 @@ import SuiviAlimentaire from './SuiviAlimentaire.vue'
 //  - activée : repères des 90 derniers jours, objectif du mois (lot 3), historique sur 6 mois, réglages et désactivation.
 // Le questionnaire (SuiviAlimentaire) reste en bas dans tous les cas : il charge GET /api/auth/nutrition et nous en
 // passe la réponse. Rien n'est enregistré : repères et historique sont recalculés par le serveur à chaque consultation.
+// Sous le questionnaire, les entretiens avec la nutritionniste (étape 2, accord à part), chargés à la demande.
+const EntretiensNutrition = defineAsyncComponent(() => import('./EntretiensNutrition.vue'))
 
 const toast = useToast()
 const suivi = ref<SuiviClient | null>(null)
@@ -281,5 +283,8 @@ const boutonPrincipal = 'cursor-pointer inline-flex items-center justify-center 
 
     <!-- QUESTIONNAIRE, CONSEILS ET IDÉES DE REPAS (toujours présents) -->
     <SuiviAlimentaire @charge="suivi = $event" />
+
+    <!-- ENTRETIENS AVEC LA NUTRITIONNISTE (une fois le suivi connu : l'accord exige un suivi rempli) -->
+    <EntretiensNutrition v-if="suivi" :suivi-rempli="!!suivi.profil" />
   </div>
 </template>

@@ -33,6 +33,7 @@ function repondre(donnees: ReturnType<typeof suivi>) {
     if (url === '/api/auth/nutrition') return { data: donnees }
     if (url === '/api/auth/nutrition/reperes') return { data: resultat }
     if (url === '/api/auth/nutrition/historique') return { data: { mois: [{ mois: '2026-12', livraisons: 1, famillesPresentes: 6, fruitsLegumesGParPersonneJour: 40, joursRepas: 25 }] } }
+    if (url === '/api/auth/nutrition/entretiens') return { data: { accord: { actif: false, date: null, version: '' }, versionEntretiens: '2026-12-v1', enCours: null, valides: [] } }
     throw new Error(`Adresse inattendue : ${url}`)
   })
 }
@@ -98,5 +99,19 @@ describe('onglet « Alimentation »', () => {
   it('analyse inactive : pas de bloc objectif, même avec des objectifs publiés', async () => {
     repondre(suivi({ objectifsDuMois: ['Ajouter des légumes à 3 repas par semaine'] }))
     expect((await monter()).text()).not.toContain('Mon objectif du mois')
+  })
+
+  it('entretiens avec la nutritionniste : sous le suivi, chargés à la demande ; sans suivi, la phrase seule', async () => {
+    repondre(suivi({ profil: null }))
+    const sansSuivi = await monter()
+    await vi.waitFor(() => expect(sansSuivi.text()).toContain('Entretiens avec la nutritionniste'))
+    expect(sansSuivi.text()).toContain("Remplissez d'abord votre suivi alimentaire, juste au-dessus")
+    expect(get).not.toHaveBeenCalledWith('/api/auth/nutrition/entretiens')
+
+    repondre(suivi())
+    const avecSuivi = await monter()
+    await vi.waitFor(() => expect(avecSuivi.text()).toContain('Accepter les entretiens avec la nutritionniste'))
+    expect(get).toHaveBeenCalledWith('/api/auth/nutrition/entretiens')
+    expect(avecSuivi.text().indexOf('Mon suivi alimentaire')).toBeLessThan(avecSuivi.text().indexOf('Entretiens avec la nutritionniste'))
   })
 })
