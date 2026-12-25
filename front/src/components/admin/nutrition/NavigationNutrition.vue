@@ -8,6 +8,7 @@ const route = useRoute()
 const ECRANS = [
   { chemin: '/dashboard/admin/nutrition', nom: 'Clients suivis' },
   { chemin: '/dashboard/admin/valeurs-nutritionnelles', nom: 'Valeurs nutritionnelles' },
+  { chemin: '/dashboard/admin/groupes-packs', nom: 'Groupes des packs' },
   { chemin: '/dashboard/admin/reperes-alimentaires', nom: 'Repères et règles' },
   { chemin: '/dashboard/admin/idees-repas', nom: 'Idées de repas' },
 ]

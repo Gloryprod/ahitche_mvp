@@ -10,6 +10,7 @@ import ImportFichesMarkdown from '@/components/admin/nutrition/ImportFichesMarkd
 import ReperesRegles from '@/components/admin/nutrition/ReperesRegles.vue?raw'
 import SimulationReperes from '@/components/admin/nutrition/SimulationReperes.vue?raw'
 import NavigationNutrition from '@/components/admin/nutrition/NavigationNutrition.vue?raw'
+import GroupesPacks from '@/components/admin/nutrition/GroupesPacks.vue?raw'
 import ObjectifDuMois from '@/components/client/ObjectifDuMois.vue?raw'
 import HistoriqueReperes from '@/components/nutrition/HistoriqueReperes.vue?raw'
 import servicesReperes from '@/services/reperesNutrition.ts?raw'
@@ -22,7 +23,7 @@ describe('constantes des repères alimentaires (miroir de back/src/config/nutrit
     expect(SOURCES).toEqual(['USDA FoodData Central', 'Ciqual (ANSES)', 'Étiquette du produit', 'Autre'])
     expect(TRANCHES_COMPTEES).not.toContain('0-5')
     expect(INDICATEURS).toEqual(['fruitsLegumes', 'lipides', 'familles', 'familleAbsente'])
-    expect(MOTS_INTERDITS).toHaveLength(29)
+    expect(MOTS_INTERDITS).toHaveLength(37)
   })
 })
 
@@ -60,6 +61,7 @@ describe('vocabulaire des écrans des repères', () => {
     ['ReperesRegles.vue', ReperesRegles],
     ['SimulationReperes.vue', SimulationReperes],
     ['NavigationNutrition.vue', NavigationNutrition],
+    ['GroupesPacks.vue', GroupesPacks],
     ['services/reperesNutrition.ts', servicesReperes],
     ['OngletAlimentation.vue', OngletAlimentation],
     ['ObjectifDuMois.vue', ObjectifDuMois],

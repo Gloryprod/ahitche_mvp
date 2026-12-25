@@ -298,6 +298,7 @@ router.get('/nutrition/clients/:userId/reperes', nutritionC.reperesClient); // L
 router.post('/nutrition/clients/:userId/suivi', nutritionC.ajouterSuivi);
 // Repères alimentaires (lot 1) : fiches nutritionnelles, repères et règles, simulation d'un foyer fictif
 router.get('/nutrition/fiches', reperesC.listerFiches);
+router.get('/nutrition/groupes-packs', reperesC.groupesDesPacks); // Groupes du SCA couverts par chaque pack (aucun client)
 router.put('/nutrition/fiches/:produitId', reperesC.enregistrerFiche);
 router.post('/nutrition/fiches/:produitId/validation', reperesC.validerFiche);
 // Import Markdown des fiches (200 lignes au plus) : vérifier puis enregistrer, 60 appels par compte en 10 minutes

@@ -268,6 +268,12 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/components/admin/nutrition/ValeursNutritionnelles.vue')
       },
       {
+        path: 'groupes-packs',
+        name: 'groupes-packs-page',
+        meta: { roles: ACCES.nutrition.lecture },
+        component: () => import('@/components/admin/nutrition/GroupesPacks.vue')
+      },
+      {
         path: 'reperes-alimentaires',
         name: 'reperes-alimentaires-page',
         meta: { roles: ACCES.nutrition.lecture },
