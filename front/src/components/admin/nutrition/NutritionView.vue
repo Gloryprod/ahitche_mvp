@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch, nextTick } from 'vue'
+import { ref, reactive, computed, watch, nextTick, defineAsyncComponent } from 'vue'
 import axios from 'axios'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { Scale, Search, MessageCircle, X, ShieldCheck, ArrowDownWideNarrow, RotateCw } from 'lucide-vue-next'
@@ -11,6 +11,8 @@ import { formaterPeriode, nomMois, type ObjectifDuMois, type ReperesFicheClient,
 import ReperesLivraisons from '@/components/nutrition/ReperesLivraisons.vue'
 import HistoriqueReperes from '@/components/nutrition/HistoriqueReperes.vue'
 import NavigationNutrition from './NavigationNutrition.vue'
+// Entretiens nutritionnels (étape 2, accord du client) : section à part, chargée à l'ouverture d'une fiche
+const EntretiensClient = defineAsyncComponent(() => import('./EntretiensClient.vue'))
 
 // Suivi alimentaire : clients ayant rempli le questionnaire (avec leur accord) et journal.
 // Les idées de repas ont leur propre écran (IdeesRepas.vue).
@@ -21,6 +23,7 @@ import NavigationNutrition from './NavigationNutrition.vue'
 interface ClientSuivi {
   userId: string; nom: string; telephone: string; quartier: string; formule: string; personnes: number; prochainPoint: string | null
   dernierSuivi: { date: string; type: string } | null; reperes?: ResumeReperes | null; objectifDuMois?: ObjectifDuMois | null
+  entretienEnvoye?: boolean; dernierEntretien?: string | null // Questionnaire des entretiens envoyé, dernier entretien validé
 }
 interface Fiche {
   client: { username: string; telephone: string; quartier: string; adresse: string; formuleHabituelle: string }
@@ -61,6 +64,7 @@ const pointAFaire = (c: ClientSuivi) => !!c.prochainPoint && new Date(c.prochain
 const ligneSuivi = (c: ClientSuivi) => [
   c.prochainPoint ? `Prochain point : ${dateFr(c.prochainPoint)}` : '',
   c.dernierSuivi ? `Dernier suivi : ${c.dernierSuivi.type.toLowerCase()} du ${dateFr(c.dernierSuivi.date)}` : 'Aucun suivi pour le moment',
+  c.dernierEntretien ? `Dernier entretien : ${dateFr(c.dernierEntretien)}` : '',
 ].filter(Boolean).join(' · ')
 
 const clientOuvert = ref<string | null>(null)
@@ -158,6 +162,7 @@ const lienWhatsApp = (telephone: string, nom: string, texte: string) =>
             <span class="font-bold">{{ c.nom }}</span>
             <span class="flex flex-wrap gap-1">
               <span v-if="!c.reperes" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-creme text-gris">Questionnaire seul</span>
+              <span v-if="c.entretienEnvoye" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-or/20">Questionnaire envoyé</span>
               <span v-if="pointAFaire(c)" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-or/20">Point à faire</span>
             </span>
           </span>
@@ -228,6 +233,8 @@ const lienWhatsApp = (telephone: string, nom: string, texte: string) =>
             </div>
           </template>
         </section>
+
+        <EntretiensClient :key="clientOuvert" :user-id="clientOuvert" :ecriture="ecriture" class="pt-3 border-t border-creme2" />
 
         <form v-if="ecriture" @submit.prevent="ajouterSuivi" class="space-y-2 rounded-xl border border-creme2 p-3">
           <div class="flex flex-wrap gap-2 items-center">
