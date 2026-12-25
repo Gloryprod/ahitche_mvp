@@ -90,6 +90,11 @@ router.route('/nutrition/objectif')
 router.route('/nutrition/entretiens/accord')
   .post(verifyToken, checkRole(['user']), limiteEntretiens, nutritionC.accepterEntretiens)
   .delete(verifyToken, checkRole(['user']), nutritionC.retirerAccordEntretiens);
+// Réponses du client seulement (jamais un score) ; un entretien non validé à la fois, accord obligatoire pour écrire
+router.get('/nutrition/entretiens', verifyToken, checkRole(['user']), nutritionC.mesEntretiens);
+router.route('/nutrition/entretiens/en-cours')
+  .put(verifyToken, checkRole(['user']), limiteEntretiens, nutritionC.enregistrerMonEntretien)
+  .delete(verifyToken, checkRole(['user']), nutritionC.supprimerMonEntretien);
 
 // Mon avis (publié sur l'accueil après validation de l'admin ; un avis par client)
 router.route('/avis')
