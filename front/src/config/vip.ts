@@ -78,6 +78,10 @@ export function quantiteEtUnite(quantite: number, unite: string): string {
   const u = (unite || '').trim()
   if (!u) return q
   if (/^\d/.test(u)) return `${q} × ${u}`
-  if (SYMBOLES.includes(u.toLowerCase()) || quantite < 2 || /[sx]$/i.test(u)) return `${q} ${u}`
-  return `${q} ${u}s`
+  // Unité de plusieurs mots (« paquet de 500 g ») : seul le premier mot prend le pluriel (« 2 paquets de 500 g »)
+  const espace = u.indexOf(' ')
+  const mot = espace < 0 ? u : u.slice(0, espace)
+  const suite = espace < 0 ? '' : u.slice(espace)
+  if (SYMBOLES.includes(mot.toLowerCase()) || quantite < 2 || /[sx]$/i.test(mot)) return `${q} ${u}`
+  return `${q} ${mot}s${suite}`
 }
