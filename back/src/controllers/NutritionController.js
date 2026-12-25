@@ -6,13 +6,14 @@ const OrderProductSnapshot = require('../models/orderProductSnapshot');
 const Product = require('../models/product');
 const FicheNutrition = require('../models/ficheNutrition');
 const ReperesNutrition = require('../models/reperesNutrition');
+const Parametres = require('../models/parametres');
 const { ProfilNutrition, SuiviNutrition, MenuType, EntretienNutrition, TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, VERSION_ENTRETIENS, MENTION_SANTE } = require('../models/nutrition');
-const { CODES_FAMILLES } = require('../config/nutrition');
+const { CODES_FAMILLES, GROUPES_SCA } = require('../config/nutrition');
 const { calculerReperes } = require('../services/reperesLivraisonsService');
 const { facteurUnite } = require('../services/referentielService');
 const { journaliser } = require('../services/journalService');
 const { listerPacks } = require('../services/packService');
-const { echapperRegex } = require('../utils/texte');
+const { echapperRegex, lireNombre } = require('../utils/texte');
 
 // ------------------------------------------------------------------
 // Analyse des livraisons (repères alimentaires, lot 2 ; concept : docs-internes/nutrition/CONCEPT-suivi-nutritionnel.md).
@@ -452,6 +453,15 @@ async function retirerObjectif(req, res) {
 // Erreurs de validation de Mongoose : leur message peut citer la valeur refusée, donc leur nom seulement
 const messageErreur = (e) => (e instanceof mongoose.Error.ValidationError || e instanceof mongoose.Error.CastError ? e.name : e?.message);
 
+const vide = (v) => v === undefined || v === null || v === '';
+const SCORE_SCA_MAX = 7 * GROUPES_SCA.reduce((s, g) => s + g.poids, 0); // 7 jours × somme des poids = 112
+
+// Seuils du SCA réglés par la nutritionniste ou l'admin (rangés avec les paramètres des simulateurs) ; vides par défaut
+async function lireSeuils() {
+  const s = (await Parametres.findOne({ cle: 'general' }).select('seuilsSca').lean())?.seuilsSca;
+  return { seuil1: s?.seuil1 ?? null, seuil2: s?.seuil2 ?? null, source: s?.source ?? '' };
+}
+
 // Accord en vigueur = donné avec le texte d'information actuel (VERSION_ENTRETIENS)
 const accordDe = (profil) => ({
   actif: profil?.entretiens?.actif === true && profil.entretiens.version === VERSION_ENTRETIENS,
@@ -627,6 +637,55 @@ async function ajouterSuivi(req, res) {
 }
 
 // ------------------------------------------------------------------
+// Back-office : entretiens nutritionnels et seuils du SCA (section « nutrition » : admin et nutritionniste)
+// ------------------------------------------------------------------
+
+// GET /api/admin/nutrition/seuils-sca -> { seuil1, seuil2, source } (null, null et '' tant qu'ils ne sont pas réglés)
+async function obtenirSeuilsSca(req, res) {
+  try {
+    return res.status(200).json(await lireSeuils());
+  } catch (error) {
+    console.error("Erreur obtenirSeuilsSca:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors du chargement des seuils." });
+  }
+}
+
+// PUT /api/admin/nutrition/seuils-sca  { seuil1, seuil2, source } -> { message, seuils } : les trois vides retirent les
+//   seuils ; sinon 0 ≤ seuil1 < seuil2 ≤ 112 (nombres, « 21,5 » accepté) et source obligatoire (3 à 200 caractères).
+//   Journalisé (valeurs et source : aucune donnée de client).
+async function enregistrerSeuilsSca(req, res) {
+  try {
+    const corps = objet(req.body) ? req.body : {};
+    let seuils = { seuil1: null, seuil2: null, source: '' };
+    if (![corps.seuil1, corps.seuil2, corps.source].every(vide)) {
+      const seuil1 = lireNombre(corps.seuil1);
+      const seuil2 = lireNombre(corps.seuil2);
+      const source = typeof corps.source === 'string' ? corps.source.trim() : '';
+      if (!(seuil1 >= 0 && seuil1 < seuil2 && seuil2 <= SCORE_SCA_MAX)) {
+        return res.status(400).json({ message: `Seuils : deux nombres de 0 à ${SCORE_SCA_MAX}, le premier plus petit que le second.` });
+      }
+      if (source.length < 3 || source.length > 200) return res.status(400).json({ message: "Citez la source des seuils (3 à 200 caractères)." });
+      seuils = { seuil1, seuil2, source };
+    }
+    const p = await Parametres.obtenir();
+    const avant = { seuil1: p.seuilsSca?.seuil1 ?? null, seuil2: p.seuilsSca?.seuil2 ?? null, source: p.seuilsSca?.source ?? '' };
+    if (JSON.stringify(avant) === JSON.stringify(seuils)) return res.status(200).json({ message: "Aucun changement.", seuils });
+    p.seuilsSca = seuils;
+    await p.save();
+    const nombre = (n) => String(n).replace('.', ',');
+    await journaliser(req, {
+      action: 'Modification', entite: 'Seuils du SCA', entiteId: p._id,
+      resume: seuils.seuil1 === null ? 'Seuils du SCA retirés' : `Seuils du SCA : ${nombre(seuils.seuil1)} et ${nombre(seuils.seuil2)} (source : ${seuils.source})`,
+      avant, apres: seuils
+    });
+    return res.status(200).json({ message: "Seuils enregistrés.", seuils });
+  } catch (error) {
+    console.error("Erreur enregistrerSeuilsSca:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors de l'enregistrement des seuils." });
+  }
+}
+
+// ------------------------------------------------------------------
 // Idées de repas par formule (D-18) : section « repas » (admin, gestionnaire, nutritionniste)
 // ------------------------------------------------------------------
 
@@ -733,5 +792,6 @@ module.exports = {
   activerAnalyse, modifierAnalyse, desactiverAnalyse, mesReperes, monHistorique, choisirObjectif, retirerObjectif, effacerSuivisInactifs,
   accepterEntretiens, retirerAccordEntretiens,
   listerClientsSuivis, ficheClient, reperesClient, ajouterSuivi,
+  obtenirSeuilsSca, enregistrerSeuilsSca,
   listerMenus, creerMenu, modifierMenu, supprimerMenu, deciderMenu
 };

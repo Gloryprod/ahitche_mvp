@@ -296,6 +296,10 @@ router.get('/nutrition/clients', nutritionC.listerClientsSuivis);
 router.get('/nutrition/clients/:userId', nutritionC.ficheClient);
 router.get('/nutrition/clients/:userId/reperes', nutritionC.reperesClient); // Lot 3 : seulement si l'analyse du client est active
 router.post('/nutrition/clients/:userId/suivi', nutritionC.ajouterSuivi);
+// Seuils du score de consommation alimentaire (source obligatoire, journalisés)
+router.route('/nutrition/seuils-sca')
+  .get(nutritionC.obtenirSeuilsSca)
+  .put(nutritionC.enregistrerSeuilsSca);
 // Repères alimentaires (lot 1) : fiches nutritionnelles, repères et règles, simulation d'un foyer fictif
 router.get('/nutrition/fiches', reperesC.listerFiches);
 router.get('/nutrition/groupes-packs', reperesC.groupesDesPacks); // Groupes du SCA couverts par chaque pack (aucun client)
