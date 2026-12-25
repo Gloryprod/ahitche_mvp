@@ -52,6 +52,7 @@ export const FORMULES_DU_CODE: readonly Readonly<FormuleVitrine>[] = [
 export const TEXTES_FORMULES_DU_CODE: TextesFormules = Object.fromEntries(FORMULES_DU_CODE.map(f => [f.slug, {
   afficher: true, ordre: f.ordre, emoji: f.emoji, couleur: f.couleur, niveau: f.niveau,
   cible: f.cible, accroche: f.accroche, repas: f.repas, heures: f.heures, foyer: f.foyer, recommandee: !!f.recommandee,
+  valeurEstimee: true,
 } satisfies TexteFormule]))
 export const SLUGS_VITRINE = FORMULES_DU_CODE.map(f => f.slug)
 

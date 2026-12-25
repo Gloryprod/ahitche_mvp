@@ -195,6 +195,17 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
             </RouterLink>
           </div>
 
+          <!-- Valeur estimée barrée (D-03) : à masquer pour une offre dont la valeur doit d'abord être validée par un juriste -->
+          <label :for="idChamp(`${slug}.valeurEstimee`)" class="flex items-center gap-3 min-h-11 p-3 rounded-xl border border-creme2 bg-white cursor-pointer text-sm font-semibold text-noir">
+            <input :id="idChamp(`${slug}.valeurEstimee`)" v-model="textes[slug]!.valeurEstimee" type="checkbox" class="w-5 h-5 accent-foret" v-bind="attributsErreur(`${slug}.valeurEstimee`, `aide-valeur-${slug}`)" />
+            Afficher la valeur estimée barrée
+          </label>
+          <p :id="`aide-valeur-${slug}`" class="text-xs -mt-1">
+            Montant barré au-dessus du prix, calculé par le serveur quand il est connu. Décochez pour une offre dont la valeur
+            doit d'abord être validée par un juriste (par exemple un prix de lancement bien plus bas que la valeur).
+          </p>
+          <p v-if="erreurDe(`${slug}.valeurEstimee`)" :id="`${idChamp(`${slug}.valeurEstimee`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.valeurEstimee`) }}</p>
+
           <div class="grid grid-cols-2 gap-3">
             <div class="min-w-0">
               <label :for="idChamp(`${slug}.emoji`)" :class="etiquette">Emoji *</label>

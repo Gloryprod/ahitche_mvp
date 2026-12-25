@@ -140,6 +140,7 @@ export function champsFormules(packs: readonly Pack[] = PACKS_DU_CODE): Champ<Te
         { id: `${p.slug}.repas`, libelle: `${court} : repas`, lire: v => lireTexte(r(v).repas, ' repas possibles') },
         { id: `${p.slug}.heures`, libelle: `${court} : heures`, lire: v => lireTexte(r(v).heures, ' économisées') },
         { id: `${p.slug}.foyer`, libelle: `${court} : taille de foyer`, lire: v => libelleFoyer(r(v).foyer) },
+        { id: `${p.slug}.valeurEstimee`, libelle: `${court} : valeur estimée barrée`, lire: v => (r(v).valeurEstimee ? 'affichée' : 'masquée') },
       ]
     }),
     { id: 'recommandee', libelle: 'Formule recommandée', lire: v => nomRecommandee(v, packs) },
@@ -150,6 +151,7 @@ export function champsFormules(packs: readonly Pack[] = PACKS_DU_CODE): Champ<Te
 const CHAMPS_ERREUR_FORMULE: [string, string][] = [
   ['afficher', 'afficher'], ['ordre', 'ordre'], ['emoji', 'emoji'], ['couleur', 'couleur'], ['niveau', 'niveau'],
   ['cible', 'cible'], ['accroche', 'accroche'], ['repas', 'repas'], ['heures', 'heures'], ['taille de foyer', 'foyer'],
+  ['valeur estimée', 'valeurEstimee'],
 ]
 // Le serveur nomme une carte du code par son nom court (« Essentiel ») et les autres par le nom du pack
 // (« AHI Étudiant ») : les deux sont reconnus, sans tenir compte des majuscules
@@ -266,7 +268,7 @@ export function formulesAEnvoyer(f: TextesFormules): TextesFormules {
     return [slug, {
       afficher: t.afficher, ordre, emoji: t.emoji.trim(), couleur: (estTheme(t.couleur) ? t.couleur : t.couleur.toUpperCase()) as CouleurFormule,
       niveau: t.niveau, cible: nettoyer(t.cible), accroche: nettoyer(t.accroche), repas: nettoyer(t.repas), heures: nettoyer(t.heures),
-      foyer: t.foyer, recommandee: t.recommandee && t.afficher,
+      foyer: t.foyer, recommandee: t.recommandee && t.afficher, valeurEstimee: t.valeurEstimee,
     } satisfies TexteFormule]
   }))
 }

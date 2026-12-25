@@ -164,6 +164,19 @@ describe('onglet Formules de l’admin', () => {
     expect(champDeLErreur('formules', 'Essentiel : heures, chiffres, tiret et « h » seulement (ex. 2–4h).')).toBe('ahi-essentiel.heures')
     expect(champDeLErreur('formules', 'Équilibré : taille de foyer, 1, 2-3 ou 4-6.')).toBe('ahi-equilibre.foyer')
     expect(champDeLErreur('formules', 'Formule recommandée : une seule au plus.')).toBe('recommandee')
+    expect(champDeLErreur('formules', 'Confort : valeur estimée barrée, oui ou non.')).toBe('ahi-confort.valeurEstimee')
+  })
+
+  it('valeur estimée barrée : affichée par défaut, masquable par carte, envoyée et annoncée à la confirmation', () => {
+    expect(fusionnerTextesFormules(TEXTES_FORMULES_DU_CODE, publies())['ahi-essentiel']!.valeurEstimee).toBe(true)
+    const masquee = { ...publies(), 'ahi-essentiel': { ...publies()['ahi-essentiel']!, valeurEstimee: false } }
+    const lues = fusionnerTextesFormules(TEXTES_FORMULES_DU_CODE, masquee)
+    expect(lues['ahi-essentiel']!.valeurEstimee).toBe(false)
+    expect(lues['ahi-confort']!.valeurEstimee).toBe(true)
+    expect(formulesAEnvoyer(lues)['ahi-essentiel']!.valeurEstimee).toBe(false)
+    const ligne = champsFormules().find(c => c.id === 'ahi-essentiel.valeurEstimee')!
+    expect(ligne.libelle).toBe('Essentiel : valeur estimée barrée')
+    expect([ligne.lire(TEXTES_FORMULES_DU_CODE), ligne.lire(lues)]).toEqual(['affichée', 'masquée'])
   })
 })
 

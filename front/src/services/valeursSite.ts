@@ -182,6 +182,7 @@ export interface TexteFormule {
   heures: string // « 2–4h »
   foyer: FoyerCarte
   recommandee: boolean
+  valeurEstimee: boolean // Valeur estimée barrée (D-03) ; false : le serveur la tait, rien n'est barré sur la carte
 }
 export type TextesFormules = Record<string, TexteFormule> // Par slug de pack
 export type PrixSite = Record<string, number | null> // Prix de vente de la base par slug ; null : celui du code
@@ -189,7 +190,7 @@ export type PrixSite = Record<string, number | null> // Prix de vente de la base
 // Réglages de départ d'une carte sans publication (pack créé dans l'admin) : masquée, textes à remplir avant de l'afficher
 export const CARTE_NOUVELLE: Readonly<TexteFormule> = {
   afficher: false, ordre: 99, emoji: '🌾', couleur: 'savane', niveau: 1,
-  cible: '', accroche: '', repas: '', heures: '', foyer: '', recommandee: false,
+  cible: '', accroche: '', repas: '', heures: '', foyer: '', recommandee: false, valeurEstimee: true,
 }
 export const REGLES_EMOJI = { min: 1, max: 8 } as const
 export const emojiValide = (v: unknown): v is string => {
@@ -240,6 +241,7 @@ export function fusionnerTextesFormules(defaut: TextesFormules, recu: unknown, s
       heures: champ('heures'),
       foyer: v.foyer === '' || TAILLES_FOYER_VALIDES.includes(v.foyer as Foyer) ? v.foyer as FoyerCarte : d.foyer,
       recommandee: typeof v.recommandee === 'boolean' ? v.recommandee : d.recommandee,
+      valeurEstimee: typeof v.valeurEstimee === 'boolean' ? v.valeurEstimee : d.valeurEstimee,
     }
   }
   if (Object.values(resultat).filter(t => t.afficher && t.recommandee).length > 1) {

@@ -118,3 +118,25 @@ test('publication ancienne (textes des 3 cartes seulement, sans migration) : tou
   assert.match(texte, /- AHI Essentiel : 1 personne, 10 800 FCFA par mois\./);
   assert.doesNotMatch(texte, /Étudiant/);
 });
+
+test('valeur estimée masquée sur une carte : GET /api/public/formules/valeurs la tait, journal, retour à l’affichage', async () => {
+  // Coefficient 1,5 (parts fictives) : Riz test 100 F × 1 → 150 pour l'Essentiel et les packs créés depuis lui
+  await col('parametres').updateOne({ cle: 'general' }, { $set: { parts: { emballage: 10, transformation: 10, logistique: 15, pertes: 15 } } }, { upsert: true });
+  const valeurs = async () => (await ctx.appel(null, 'GET', '/api/public/formules/valeurs')).json;
+  assert.strictEqual((await publier(admin, PUBLICATION)).statut, 200);
+  assert.strictEqual((await valeurs())['ahi-etudiant'], 150);
+
+  assert.strictEqual((await publier(admin, avec('ahi-etudiant', { valeurEstimee: 'non' }))).statut, 400);
+  const r = await publier(admin, avec('ahi-etudiant', { valeurEstimee: false }));
+  assert.strictEqual(r.statut, 200, JSON.stringify(r));
+  assert.strictEqual(r.json.contenu.valeurs['ahi-etudiant'].valeurEstimee, false);
+  const apres = await valeurs();
+  assert.strictEqual(apres['ahi-etudiant'], null, 'valeur tue pour la carte masquée');
+  assert.strictEqual(apres['ahi-essentiel'], 150, 'les autres cartes gardent leur valeur');
+  const journal = await col('auditlogs').find({ entite: 'Site public', entiteId: 'formules' }).sort({ _id: -1 }).limit(1).next();
+  assert.match(journal?.resume ?? '', /AHI Étudiant test \(valeur estimée masquée\)/, journal?.resume);
+
+  // Publication sans le réglage : la valeur revient
+  assert.strictEqual((await publier(admin, PUBLICATION)).statut, 200);
+  assert.strictEqual((await valeurs())['ahi-etudiant'], 150);
+});
