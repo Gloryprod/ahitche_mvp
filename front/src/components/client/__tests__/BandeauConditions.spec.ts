@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import api from '@/stores/api'
-import { VERSION_CONDITIONS } from '@/config/conditions'
+import { DATE_EN_VIGUEUR, VERSION_CONDITIONS } from '@/config/conditions'
 import BandeauConditions from '../BandeauConditions.vue'
 
 type Requete = (url: string, corps?: unknown) => Promise<{ data: unknown }>
@@ -52,7 +52,7 @@ describe('bandeau des conditions générales (espace client)', () => {
   it('« J’ai lu » enregistre la version lue et retire le bandeau', async () => {
     utilisateur.value = { role: 'user', conditionsAJour: false }
     const vue = await monter()
-    expect(vue.text()).toContain('Version 1, en vigueur depuis le 16 décembre 2026.')
+    expect(vue.text()).toContain(`Version ${VERSION_CONDITIONS}, en vigueur depuis le ${DATE_EN_VIGUEUR}.`)
     expect(vue.findAll('a').map(a => a.attributes('href'))).toEqual(['/conditions-generales', '/confidentialite'])
 
     post.mockResolvedValueOnce({ data: { conditionsAJour: true } })

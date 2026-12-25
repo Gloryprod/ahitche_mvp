@@ -65,11 +65,23 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
 
     <section>
       <h2 id="packs">Nos packs</h2>
-      <p>Nous proposons trois packs : AHI Essentiel, AHI Équilibré et AHI Confort. Chaque pack couvre un mois. Le site indique pour chacun la taille de foyer conseillée.</p>
+      <p>Nos packs, leurs noms et leurs prix sont ceux affichés sur le site au moment de votre commande. Chaque pack couvre un mois. Le site indique pour chacun la taille de foyer conseillée.</p>
       <p>Chaque pack contient les mêmes {{ PRODUITS_INCLUS.length }} produits de base (riz local, gari, haricots, huile, tomates, oignons…), en quantités adaptées au pack.</p>
-      <p>Le contenu exact peut varier selon les saisons.</p>
+      <p>
+        Après votre commande, votre espace client affiche la liste des produits de votre pack et leurs quantités.
+        Sur WhatsApp, avec ou sans compte, nous vous l'envoyons à votre demande, même avant de commander.
+      </p>
+      <p>
+        Selon la saison, un produit peut être remplacé par un produit de même usage : nous vous le disons sur WhatsApp
+        avant de confirmer votre commande, et vous pouvez alors l'annuler sans frais.
+      </p>
       <p>Les packs marqués « Bientôt disponible » ne peuvent pas encore être commandés.</p>
       <p>Compléments de la semaine : vous pouvez ajouter des produits, au prix affiché. Ils sont livrés avec votre pack.</p>
+      <p>
+        Tant que votre commande est « En attente », vous pouvez, dans votre espace client, changer de pack, ajouter ou retirer
+        des compléments de la semaine. Si notre équipe a déjà composé votre pack ou vous a accordé une remise, ou si votre pack
+        n'est plus proposé, demandez le changement sur WhatsApp.
+      </p>
     </section>
 
     <section>
@@ -77,8 +89,8 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
       <p>Les prix sont en francs CFA (FCFA), toutes taxes comprises, par mois. Ce sont ceux affichés sur le site au moment de votre commande.</p>
       <p>Le prix de votre commande est fixé par notre système au moment où elle est enregistrée.</p>
       <p>
-        Si vous changez de pack ou ajoutez des compléments ensuite, le total est recalculé au tarif du jour.
-        Vous le voyez dans votre espace client, ou nous vous le donnons sur WhatsApp.
+        Si vous changez de pack, ajoutez ou retirez des compléments ensuite, le total est recalculé au tarif du jour.
+        Vous le voyez dans votre espace client avant d'enregistrer, ou nous vous le donnons sur WhatsApp.
       </p>
       <p>
         Le montant barré « valeur estimée » est une estimation, faite par Ahitché, de la valeur des produits du pack.
@@ -86,6 +98,10 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
       </p>
       <p>Une remise peut être accordée par Ahitché au cas par cas. Elle ne compte qu'une fois validée par notre équipe.</p>
       <p>Une offre spéciale (par exemple « clients fondateurs ») s'applique selon les conditions annoncées avec elle.</p>
+      <p>
+        Une offre limitée dans le temps vaut pour les commandes passées jusqu'à sa date de fin incluse, annoncée avec elle.
+        Une commande modifiée après cette date est recalculée au tarif du jour, sans l'offre.
+      </p>
     </section>
 
     <section>
@@ -145,7 +161,7 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
     <section>
       <h2 id="renouvellement">Renouvellement</h2>
       <p>Il n'y a pas d'abonnement : chaque pack est une commande à part.</p>
-      <p>Avant la fin de votre pack, nous vous recontactons sur WhatsApp pour vous proposer de le renouveler. Vous restez libre de le faire ou non.</p>
+      <p>Avant la fin de votre pack, nous vous recontactons sur WhatsApp pour vous proposer de le renouveler, ou de choisir un autre pack si le vôtre n'est plus proposé. Vous restez libre de le faire ou non.</p>
       <p>Vous ne voulez plus de ces messages ? Dites-le-nous sur WhatsApp : nous arrêtons.</p>
     </section>
 

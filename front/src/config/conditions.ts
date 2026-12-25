@@ -4,8 +4,8 @@
 // et une nouvelle date : le bandeau « J'ai lu » revient alors dans l'espace client.
 import type { InfosSite } from '@/services/valeursSite'
 
-export const VERSION_CONDITIONS = '1'
-export const EN_VIGUEUR_LE = '2026-12-16' // AAAA-MM-JJ : jour de la mise en ligne
+export const VERSION_CONDITIONS = '2' // 2 : packs du site, contenu après la commande, modification « En attente », offre datée
+export const EN_VIGUEUR_LE = '2026-12-25' // AAAA-MM-JJ : jour de la mise en ligne (à caler sur le jour de la fusion)
 export const EMAIL_CONTACT = 'contact@ahitchebj.com'
 
 // « 16 décembre 2026 »

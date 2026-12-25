@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, type RouteComponent } from 'vue-router'
 import { INFOS_PAR_DEFAUT, appliquerInfos } from '@/config/contact'
-import { DATE_EN_VIGUEUR, lignesEditeur } from '@/config/conditions'
+import { DATE_EN_VIGUEUR, lignesEditeur, VERSION_CONDITIONS } from '@/config/conditions'
 import { fusionnerInfos } from '@/services/valeursSite'
 import ConditionsGeneralesView from '../ConditionsGeneralesView.vue'
 import ConfidentialiteView from '../ConfidentialiteView.vue'
@@ -49,7 +49,7 @@ describe('éditeur et responsables (« Site public »)', () => {
 
     const cg = (await monter(ConditionsGeneralesView, '/conditions-generales')).text()
     expect(cg).not.toContain('est édité par')
-    expect(cg).toContain(`Version 1 — en vigueur depuis le ${DATE_EN_VIGUEUR}`)
+    expect(cg).toContain(`Version ${VERSION_CONDITIONS} — en vigueur depuis le ${DATE_EN_VIGUEUR}`)
 
     const pc = (await monter(ConfidentialiteView, '/confidentialite')).text()
     expect(pc).not.toContain('Responsable de vos données')
