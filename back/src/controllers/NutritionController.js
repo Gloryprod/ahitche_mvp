@@ -6,7 +6,7 @@ const OrderProductSnapshot = require('../models/orderProductSnapshot');
 const Product = require('../models/product');
 const FicheNutrition = require('../models/ficheNutrition');
 const ReperesNutrition = require('../models/reperesNutrition');
-const { ProfilNutrition, SuiviNutrition, MenuType, TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, MENTION_SANTE } = require('../models/nutrition');
+const { ProfilNutrition, SuiviNutrition, MenuType, EntretienNutrition, TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, VERSION_ENTRETIENS, MENTION_SANTE } = require('../models/nutrition');
 const { CODES_FAMILLES } = require('../config/nutrition');
 const { calculerReperes } = require('../services/reperesLivraisonsService');
 const { facteurUnite } = require('../services/referentielService');
@@ -254,7 +254,8 @@ async function supprimerMonSuivi(req, res) {
   try {
     await Promise.all([
       ProfilNutrition.deleteOne({ userId: req.user.id }),
-      SuiviNutrition.deleteMany({ userId: req.user.id })
+      SuiviNutrition.deleteMany({ userId: req.user.id }),
+      EntretienNutrition.deleteMany({ userId: req.user.id })
     ]);
     return res.status(200).json({ message: "Vos réponses et votre suivi alimentaire ont été supprimés." });
   } catch (error) {
@@ -439,6 +440,55 @@ async function retirerObjectif(req, res) {
   } catch (error) {
     console.error("Erreur retirerObjectif:", error);
     return res.status(500).json({ message: "Erreur lors du retrait de votre objectif." });
+  }
+}
+
+// ------------------------------------------------------------------
+// Entretiens nutritionnels (étape 2) : questionnaire des 7 jours (SCA) et rappel de 24 h, avec un accord distinct
+// du client (profil.entretiens). Le client vient toujours de la session ; le client ne voit que ses réponses, jamais
+// un score. Journaux du serveur : le message de l'erreur seulement, jamais une réponse.
+// ------------------------------------------------------------------
+
+// Erreurs de validation de Mongoose : leur message peut citer la valeur refusée, donc leur nom seulement
+const messageErreur = (e) => (e instanceof mongoose.Error.ValidationError || e instanceof mongoose.Error.CastError ? e.name : e?.message);
+
+// Accord en vigueur = donné avec le texte d'information actuel (VERSION_ENTRETIENS)
+const accordDe = (profil) => ({
+  actif: profil?.entretiens?.actif === true && profil.entretiens.version === VERSION_ENTRETIENS,
+  date: profil?.entretiens?.date ?? null,
+  version: profil?.entretiens?.version ?? ''
+});
+
+// Routes des entretiens côté client : comptes clients seulement (checkRole(['user']) dans routes/auth.js)
+
+// POST /api/auth/nutrition/entretiens/accord  { consentement: true, version: VERSION_ENTRETIENS } -> { message, accord }
+//   409 sans suivi alimentaire (profil)
+async function accepterEntretiens(req, res) {
+  try {
+    const corps = objet(req.body) ? req.body : {};
+    if (corps.consentement !== true) return res.status(400).json({ message: "Cochez la case « J'accepte les entretiens nutritionnels » pour continuer." });
+    if (corps.version !== VERSION_ENTRETIENS) return res.status(400).json({ message: "Le texte d'information a changé : rechargez la page et relisez-le avant de donner votre accord." });
+    const profil = await ProfilNutrition.findOneAndUpdate({ userId: req.user.id },
+      { $set: { entretiens: { actif: true, date: new Date(), version: VERSION_ENTRETIENS } } },
+      { returnDocument: 'after' }).select('entretiens').lean();
+    if (!profil) return res.status(409).json({ message: "Remplissez d'abord votre suivi alimentaire." });
+    return res.status(200).json({ message: "Accord aux entretiens nutritionnels enregistré.", accord: accordDe(profil) });
+  } catch (error) {
+    console.error("Erreur accepterEntretiens:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors de l'enregistrement de votre accord." });
+  }
+}
+
+// DELETE /api/auth/nutrition/entretiens/accord -> { message } : accord retiré et tous les entretiens du client effacés
+//   (toujours possible, même sans suivi)
+async function retirerAccordEntretiens(req, res) {
+  try {
+    await ProfilNutrition.updateOne({ userId: req.user.id }, { $set: { entretiens: { actif: false, date: null, version: '' } } });
+    await EntretienNutrition.deleteMany({ userId: req.user.id });
+    return res.status(200).json({ message: "Accord retiré : vos entretiens nutritionnels sont effacés." });
+  } catch (error) {
+    console.error("Erreur retirerAccordEntretiens:", messageErreur(error));
+    return res.status(500).json({ message: "Erreur lors du retrait de votre accord." });
   }
 }
 
@@ -681,6 +731,7 @@ async function deciderMenu(req, res) {
 module.exports = {
   monSuivi, enregistrerProfil, supprimerMonSuivi,
   activerAnalyse, modifierAnalyse, desactiverAnalyse, mesReperes, monHistorique, choisirObjectif, retirerObjectif, effacerSuivisInactifs,
+  accepterEntretiens, retirerAccordEntretiens,
   listerClientsSuivis, ficheClient, reperesClient, ajouterSuivi,
   listerMenus, creerMenu, modifierMenu, supprimerMenu, deciderMenu
 };

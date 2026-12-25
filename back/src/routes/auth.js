@@ -37,6 +37,13 @@ const limiteCodeVip = limiteTentatives({
   compteDe: (req) => (req.user?.id ? String(req.user.id) : ''),
   message: 'Trop de codes refusés : vérifiez votre code ou écrivez-nous sur WhatsApp.'
 });
+// Entretiens nutritionnels : 60 enregistrements par compte en 10 minutes, 120 par adresse IP (les retraits et
+// suppressions ne sont jamais limités)
+const limiteEntretiens = limiteTentatives({
+  nom: 'entretiens', minutes: 10, maxParCompte: 60, maxParIp: 120,
+  compteDe: (req) => (req.user?.id ? String(req.user.id) : ''),
+  message: "Trop d'enregistrements en peu de temps."
+});
 
 // Authentification
 router.post('/register', limiteInscription, authC.register);
@@ -79,6 +86,10 @@ router.get('/nutrition/historique', verifyToken, checkRole(['user']), nutritionC
 router.route('/nutrition/objectif')
   .put(verifyToken, checkRole(['user']), nutritionC.choisirObjectif)
   .delete(verifyToken, checkRole(['user']), nutritionC.retirerObjectif);
+// Entretiens nutritionnels (étape 2) : accord distinct et révocable (son retrait efface les entretiens)
+router.route('/nutrition/entretiens/accord')
+  .post(verifyToken, checkRole(['user']), limiteEntretiens, nutritionC.accepterEntretiens)
+  .delete(verifyToken, checkRole(['user']), nutritionC.retirerAccordEntretiens);
 
 // Mon avis (publié sur l'accueil après validation de l'admin ; un avis par client)
 router.route('/avis')

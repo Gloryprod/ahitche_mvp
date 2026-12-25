@@ -11,6 +11,8 @@ const OBJECTIFS = ['Manger plus équilibré', 'Varier les repas', 'Cuisiner plus
 const VERSION_CONSENTEMENT = '2026-10-v1';
 // Consentement distinct à l'analyse des livraisons (repères alimentaires, lot 2 ; texte : concept, section 5.1)
 const VERSION_ANALYSE = '2026-12-v2';
+// Accord distinct aux entretiens nutritionnels (étape 2) : un nouveau texte d'information demande un nouvel accord
+const VERSION_ENTRETIENS = '2026-12-v1';
 
 // Profil du foyer, rempli par le client dans son espace
 const profilSchema = new mongoose.Schema({
@@ -41,6 +43,12 @@ const profilSchema = new mongoose.Schema({
   accordWhatsApp: {
     actif: { type: Boolean, default: false },
     date: { type: Date, default: null }
+  },
+  // Entretiens nutritionnels (étape 2) : accord donné et retiré par le client seul ; le retrait efface ses entretiens
+  entretiens: {
+    actif: { type: Boolean, default: false },
+    date: { type: Date, default: null },
+    version: { type: String, default: '' }
   },
   // Objectif du mois (lot 3) : un des objectifs publiés, mot pour mot (liste fermée) ; ne vaut que pour son mois
   // (heure de Cotonou). Effacé avec l'analyse.
@@ -138,6 +146,6 @@ module.exports = {
   SuiviNutrition: mongoose.model('SuiviNutrition', suiviSchema),
   MenuType: mongoose.model('MenuType', menuSchema),
   EntretienNutrition: mongoose.model('EntretienNutrition', entretienSchema),
-  TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, STATUTS_IDEE, MENTION_SANTE,
+  TRANCHES_AGE, OBJECTIFS, JOURS, VERSION_CONSENTEMENT, VERSION_ANALYSE, VERSION_ENTRETIENS, STATUTS_IDEE, MENTION_SANTE,
   STATUTS_ENTRETIEN, STATUTS_EN_COURS, MOMENTS_RAPPEL, MOYENS_ENTRETIEN, MAX_LIGNES_RAPPEL, CONSERVATION_ENTRETIENS_MS
 };
