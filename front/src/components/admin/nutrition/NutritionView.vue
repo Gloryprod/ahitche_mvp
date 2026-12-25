@@ -162,7 +162,7 @@ const lienWhatsApp = (telephone: string, nom: string, texte: string) =>
             <span class="font-bold">{{ c.nom }}</span>
             <span class="flex flex-wrap gap-1">
               <span v-if="!c.reperes" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-creme text-gris">Questionnaire seul</span>
-              <span v-if="c.entretienEnvoye" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-or/20">Questionnaire envoyé</span>
+              <span v-if="c.entretienEnvoye" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-or/20">Réponses d’entretien envoyées</span>
               <span v-if="pointAFaire(c)" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-or/20">Point à faire</span>
             </span>
           </span>

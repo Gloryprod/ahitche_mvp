@@ -61,9 +61,11 @@ function ligneScore(e: Entretien) {
     ? `Score ${nombre(e.scores.sca)} · ${POSITIONS_SCA[e.scores.position]} (${nombre(s.seuil1)} et ${nombre(s.seuil2)} · source : ${s.source})`
     : `Score ${nombre(e.scores.sca)} · ${SANS_SEUILS}`
 }
+// Diversité : familles distinctes du rappel, « Divers » (condiments, sel, boissons) non comptée, comme au serveur
+const FAMILLES_COMPTEES = FAMILLES.filter(f => f.code !== 'divers').length
 function ligneDiversite(e: Entretien) {
   const aClasser = e.rappel24h.filter(l => !l.famille).length
-  return `${e.scores.diversite} famille${e.scores.diversite > 1 ? 's' : ''} sur ${FAMILLES.length}`
+  return `${e.scores.diversite} famille${e.scores.diversite > 1 ? 's' : ''} sur ${FAMILLES_COMPTEES}`
     + (aClasser ? ` · ${aClasser} aliment${aClasser > 1 ? 's' : ''} à classer` : '')
 }
 const lignesDates = (e: Entretien) => [

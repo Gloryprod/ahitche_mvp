@@ -85,13 +85,13 @@ describe('Nutrition : clients suivis (repères, lot 3)', () => {
     expect(seul).not.toContain('/12')
   })
 
-  it('liste : « Questionnaire envoyé » et date du dernier entretien', async () => {
+  it('liste : « Réponses d’entretien envoyées » et date du dernier entretien', async () => {
     repondre()
     const vue = await monter()
     const envoye = carte(vue, 'Client Questionnaire').text()
-    expect(envoye).toContain('Questionnaire envoyé')
+    expect(envoye).toContain('Réponses d’entretien envoyées')
     expect(envoye).toContain('Dernier entretien : 3 déc. 2026')
-    expect(carte(vue, 'Cliente Active').text()).not.toMatch(/Questionnaire envoyé|Dernier entretien/)
+    expect(carte(vue, 'Cliente Active').text()).not.toMatch(/Réponses d’entretien envoyées|Dernier entretien/)
   })
 
   it('fiche : section « Entretiens » à part, chargée à l’ouverture', async () => {
