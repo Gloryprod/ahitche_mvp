@@ -68,7 +68,7 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
       <p>Nos packs, leurs noms et leurs prix sont ceux affichés sur le site au moment de votre commande. Chaque pack couvre un mois. Le site indique pour chacun la taille de foyer conseillée.</p>
       <p>Chaque pack contient les mêmes {{ PRODUITS_INCLUS.length }} produits de base (riz local, gari, haricots, huile, tomates, oignons…), en quantités adaptées au pack.</p>
       <p>
-        Après votre commande, votre espace client affiche la liste des produits de votre pack et leurs quantités.
+        Après votre commande, votre espace client affiche la liste des produits de votre pack et leurs quantités, dans l'unité de chaque produit (kg, litre, sachet, lot…).
         Sur WhatsApp, avec ou sans compte, nous vous l'envoyons à votre demande, même avant de commander.
       </p>
       <p>

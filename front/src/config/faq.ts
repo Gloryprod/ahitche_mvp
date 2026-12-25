@@ -43,7 +43,7 @@ export const FAQ_PAR_DEFAUT: readonly QuestionFaq[] = [
   {
     id: 'contenu-pack',
     question: 'Que contient un pack ?',
-    reponse: 'Les {nb_produits} produits de base (riz local, gari, haricots, huile, tomates, oignons…), en quantités adaptées à la formule et à la taille de votre foyer. Après votre commande, votre espace client affiche la liste des produits et leurs quantités ; sur WhatsApp, nous vous l\'envoyons à votre demande, même avant de commander. Tant que la commande est « En attente », vous pouvez en général changer de pack ou de compléments depuis votre espace. Selon la saison, un produit peut être remplacé par un produit de même usage : nous vous le disons sur WhatsApp avant de confirmer, et vous pouvez alors annuler sans frais.',
+    reponse: 'Les {nb_produits} produits de base (riz local, gari, haricots, huile, tomates, oignons…), en quantités adaptées à la formule et à la taille de votre foyer. Après votre commande, votre espace client affiche la liste des produits et leurs quantités, dans l\'unité de chaque produit (kg, litre, sachet, lot…) ; sur WhatsApp, nous vous l\'envoyons à votre demande, même avant de commander. Tant que la commande est « En attente », vous pouvez en général changer de pack ou de compléments depuis votre espace. Selon la saison, un produit peut être remplacé par un produit de même usage : nous vous le disons sur WhatsApp avant de confirmer, et vous pouvez alors annuler sans frais.',
     visible: true,
     lien: null,
   },
