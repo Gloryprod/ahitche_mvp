@@ -413,6 +413,35 @@ async function detailsPacks() {
   return (await Formule.find({}).select(CHAMPS_PACK).lean()).filter((f) => TYPE_PACK.test(typeDepuisSlug(f.slug)));
 }
 
+// Textes de la carte saisis sur un pack : champ reçu → champ de Formule ; fourchettes : [maximum, libellé, exemple]
+const CHAMPS_TEXTES_PACK = { emoji: 'emoji', cible: 'cible', accroche: 'phraseAccroche', repas: 'estimationRepas', heures: 'heuresEconomisees' };
+const BORNES_PACK = { repas: [999, 'repas par mois', 'ex. 20 et 30'], heures: [99, 'heures gagnées par mois', 'ex. 2 et 4'] };
+const sansValeur = (x) => x === undefined || x === null;
+// Champ laissé vide dans un formulaire : texte blanc, fourchette sans borne
+const laisseVide = (x) => sansValeur(x) || (typeof x === 'string' && !x.trim()) || (objet(x) && [x.min, x.max].every((b) => sansValeur(b) || b === ''));
+
+/**
+ * Textes de la carte saisis sur un pack dans l'admin (création du pack, PATCH /api/admin/formulas/:type/carte), aux règles
+ * de la carte : une valeur acceptée ne rend jamais la carte incomplète. Champs : emoji, cible, accroche, repas { min, max }
+ * et heures { min, max } (entiers, min ≤ max, de 1 à 999 et de 1 à 99). Absent ou null : non fourni ; à la création
+ * (`creation`), un champ laissé vide aussi.
+ * @returns {{ valeurs: object } | { erreur: string }} valeurs : champs de Formule à écrire, fournis seulement, nettoyés
+ */
+const validerTextesPack = valider((v, { nom, creation }) => {
+  const champs = {};
+  for (const [champ, cle] of Object.entries(CHAMPS_TEXTES_PACK)) {
+    if (creation ? laisseVide(v[champ]) : sansValeur(v[champ])) continue;
+    if (champ === 'emoji') { champs[cle] = emojiCarte(v[champ], nom); continue; }
+    if (!BORNES_PACK[champ]) { champs[cle] = texteCarte(v[champ], champ, nom); continue; }
+    const [max, libelle, exemple] = BORNES_PACK[champ];
+    const { min: a, max: b } = objet(v[champ]) ? v[champ] : {};
+    const borne = (n) => Number.isInteger(n) && n >= 1 && n <= max;
+    if (!borne(a) || !borne(b) || a > b) refuser(`${nom} : ${libelle}, deux nombres entiers de 1 à ${max}, le minimum au plus égal au maximum (${exemple}).`);
+    champs[cle] = { min: a, max: b };
+  }
+  return champs;
+});
+
 // ------------------------------------------------------------------
 // Questions fréquentes et actualités (lot C, docs-internes/admin/CONTRAT-site-public-C.md)
 // ------------------------------------------------------------------
@@ -729,5 +758,5 @@ const contenu = (cle) => (typeof cle === 'string' && Object.hasOwn(CONTENUS, cle
 
 module.exports = {
   CONTENUS, CLES, contenu, bandeauVisible, jourCotonou, egal, SLUGS_VITRINE, cartesAffichees, valeurEstimeeAffichee, VARIABLES, refusPhoto,
-  cartesAutomatiques, publicationEffective, etatCarte, detailsPacks,
+  cartesAutomatiques, publicationEffective, etatCarte, detailsPacks, carteAutomatique, validerTextesPack,
 };

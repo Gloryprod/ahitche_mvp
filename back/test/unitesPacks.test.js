@@ -281,7 +281,7 @@ test('création avec « depuis » : copie exacte dans la transaction, journal, c
   const produits = await col('products').find({}).toArray();
   const copies = produits.filter((p) => p.quantites?.etudiant !== undefined);
   assert.deepStrictEqual(copies.map((p) => [p.reference, p.quantites.etudiant]).sort(), [['P01', 5], ['P02', 0.5], ['P03', 1]], 'P et V non supprimés, quantités identiques');
-  assert.ok(await col('auditlogs').findOne({ entite: 'Formule', action: 'Création', resume: 'Pack AHI Étudiant test (ahi-etudiant) créé : prix 5000, cycle 30 jours, bientôt disponible ; quantités copiées depuis AHI essentiel : 3 produits' }));
+  assert.ok(await col('auditlogs').findOne({ entite: 'Formule', action: 'Création', resume: 'Pack AHI Étudiant test (ahi-etudiant) créé : prix 5000, cycle 30 jours, bientôt disponible, textes de la carte à compléter (accroche, repas, heures) ; quantités copiées depuis AHI essentiel : 3 produits' }));
 
   // Créé déjà ouvert : même garde-fou que « Ouvrir à la commande », contrôlé après la copie (annulée en cas de refus)
   const OUVERT = { type: 'ouvert', nom: 'AHI Ouvert test', cible: 'test', bientotDisponible: false };
