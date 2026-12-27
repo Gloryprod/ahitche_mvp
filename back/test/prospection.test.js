@@ -248,6 +248,7 @@ test('D. Merci, puis OUI, puis offre : un seul de chaque ; durées comptées dep
   awa = await prospect('22997000001');
   verif(r.statut === 200 && r.json.statut === 'interesse' && awa.interesseLe && awa.besoins === ''
     && awa.derniereActionLe.getTime() === awa.interesseLe.getTime() && awa.supprimerLe.getTime() === awa.interesseLe.getTime() + UN_AN, 'OUI : besoins vidés, effacement un an après le OUI', awa);
+  verif(String(awa.interessePar) === String(ctx.comptes.coordinateur._id), 'OUI : membre de l’équipe qui l’a noté gardé (preuve)', awa);
   await new Promise((ok) => setTimeout(ok, 20));
   await statut(cCoord, '22997000001', 'interesse');
   verif((await prospect('22997000001')).supprimerLe.getTime() === awa.supprimerLe.getTime(), 'un second clic ne prolonge pas');
@@ -270,7 +271,7 @@ test('D. Merci, puis OUI, puis offre : un seul de chaque ; durées comptées dep
   verif(r.statut === 409 && r.json.message === 'Ce participant a déjà commandé : il ne reçoit plus de message de prospection.', 'client : plus de message', r);
   r = await statut(cCoord, '22997000001', 'a_contacter');
   awa = await prospect('22997000001');
-  verif(r.statut === 200 && awa.statut === 'a_contacter' && !awa.interesseLe && !awa.clientLe && awa.derniereActionLe === null
+  verif(r.statut === 200 && awa.statut === 'a_contacter' && !awa.interesseLe && !awa.interessePar && !awa.clientLe && awa.derniereActionLe === null
     && awa.supprimerLe.getTime() === awa.enqueteLe.getTime() + UN_AN && awa.messagesEnvoyes.length === 2, 'correction : de nouveau un an après l’enquête, messages gardés', awa);
   r = await message(cCoord, '22997000001');
   verif(r.statut === 409 && r.json.message === merciDeja, 'remis à contacter : toujours un seul merci', r);

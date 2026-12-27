@@ -251,11 +251,11 @@ async function changerStatut(req, res) {
     const maintenant = new Date();
     if (statut === 'interesse') {
       if (!p.messagesEnvoyes.some(m => m.type === 'merci')) return res.status(409).json({ message: "Le OUI se note seulement après l'envoi du merci." });
-      Object.assign(p, { interesseLe: p.interesseLe ?? maintenant, clientLe: null });
+      Object.assign(p, { interesseLe: p.interesseLe ?? maintenant, interessePar: p.interessePar ?? req.user.id, clientLe: null });
     }
     if (statut === 'client') p.clientLe ??= maintenant;
     if (statut === 'a_contacter') {
-      Object.assign(p, { interesseLe: null, clientLe: null, derniereActionLe: null, supprimerLe: echeance(p.enqueteLe) });
+      Object.assign(p, { interesseLe: null, interessePar: null, clientLe: null, derniereActionLe: null, supprimerLe: echeance(p.enqueteLe) });
     } else {
       const le = statut === 'interesse' ? p.interesseLe : p.clientLe; // Un second clic ne prolonge pas le dossier
       Object.assign(p, { besoins: '', derniereActionLe: le, supprimerLe: echeance(le) });

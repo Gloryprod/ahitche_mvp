@@ -42,6 +42,7 @@ const prospectSchema = new mongoose.Schema({
   enqueteLe: { type: Date, required: true }, // Date de la réponse (enquête du site) ou de la collecte (import)
   contacteLe: { type: Date, default: null },
   interesseLe: { type: Date, default: null }, // Preuve du OUI
+  interessePar: { type: ObjectId, ref: 'User', default: null }, // Membre de l'équipe qui a noté le OUI (preuve, avis du 27/12)
   clientLe: { type: Date, default: null },
   // Dernière action de la personne (OUI, commande) ; jamais un envoi de l'équipe
   derniereActionLe: { type: Date, default: null },
