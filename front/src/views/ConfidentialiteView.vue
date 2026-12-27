@@ -140,8 +140,8 @@ const USAGES: Usage[] = [
   {
     id: 'usage-prospection', titre: 'Les suites de nos enquêtes', points: [
       ['Données', 'prénom, numéro, nom de l\'enquête, ce que vous souhaitiez, dates de nos messages, votre OUI, NON ou STOP et sa date.'],
-      ['Pour quoi faire', 'vous remercier, vous dire ce que vos réponses ont changé et, après un OUI, vous envoyer nos offres sur WhatsApp.'],
-      ['Base', 'votre accord pour être recontacté ; pour les offres, votre OUI.'],
+      ['Pour quoi faire', 'vous remercier, vous dire ce que vos réponses ont changé et vous envoyer nos offres sur WhatsApp : après votre OUI, ou d\'emblée si vous les aviez acceptées sur le formulaire.'],
+      ['Base', 'votre accord pour être recontacté ; pour les offres, votre OUI ou l\'accord donné sur le formulaire.'],
       ['Durée', 'sans réponse, effacement un an au plus après l\'enquête ; après un OUI, un an après votre dernière réponse ou commande ; après un NON ou un STOP, seuls le numéro et la date restent, pour ne plus vous écrire.'],
       ['Qui les voit', 'l\'administrateur et le coordinateur.'],
     ],
