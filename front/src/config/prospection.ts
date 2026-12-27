@@ -137,7 +137,8 @@ export const OFFRE_EXEMPLE: OffreProspection = {
     'Ce n\'est pas vous ? Dites-le-nous : nous effaçons ce numéro. Vos données : ahitchebj.com/confidentialite',
   ].join('\n'),
   messageOffre: [
-    'Bonjour {prenom}, merci pour votre OUI. Voici l\'offre d\'Ahitché réservée aux participants de notre enquête : {avantage} sur le prix affiché d\'un pack, pour une commande passée jusqu\'au {date_fin} inclus.',
+    // Ouverture de l'avis pour une source dont l'accord couvre les offres : elle convient aussi après un OUI (une seule offre pour tous)
+    'Bonjour {prenom}, ici Ahitché. Merci d\'avoir répondu à notre enquête ! Voici l\'offre réservée à ses participants : {avantage} sur le prix affiché d\'un pack, pour une commande passée jusqu\'au {date_fin} inclus.',
     'Conditions : {conditions}.',
     'Livraison dans nos zones de Cotonou et d\'Abomey-Calavi, paiement à la livraison. Pour commander, répondez à ce message : notre équipe applique la remise en confirmant votre commande.',
   ].join('\n'),
