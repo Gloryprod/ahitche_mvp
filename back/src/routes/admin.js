@@ -29,6 +29,7 @@ const referentielC = require('../controllers/admin/ReferentielController');
 const bonusC = require('../controllers/admin/BonusController');
 const enqueteC = require('../controllers/admin/EnqueteController');
 const messageC = require('../controllers/admin/MessageController');
+const prospectionC = require('../controllers/admin/ProspectionController');
 const { verifyToken, checkRole, acces } = require('../middlewares/auth');
 const { EQUIPE, ACCES } = require('../config/roles');
 const { limiteTentatives } = require('../middlewares/limiteTentatives');
@@ -63,6 +64,7 @@ router.use('/referentiel', acces(ACCES.referentiel));
 router.use('/bonus', acces(ACCES.bonus));
 router.use('/enquete', acces(ACCES.enquete));
 router.use('/messages', acces(ACCES.messages));
+router.use('/prospection', acces(ACCES.prospection));
 
 // Compteurs du menu admin (pastilles) : lecture pour toute l'équipe, aucune écriture. Ce n'est pas une section :
 // chaque clé de la réponse n'est donnée qu'aux rôles qui lisent sa section (commandes, avis), voir le contrôleur.
@@ -349,6 +351,26 @@ router.post('/messages', messageC.envoyer);
 router.post('/messages/desinscription/:userId', messageC.desinscrireClient); // Réponse « STOP » (pas de réinscription par l'équipe)
 router.get('/messages/:id', messageC.detailEnvoi);
 router.patch('/messages/:id/whatsapp/:userId', messageC.marquerWhatsapp); // { fait }
+
+// Prospection des participants aux enquêtes (docs-internes/prospection/CONTRAT.md) ; offre, sources, import et
+// suppression d'un participant : admin seulement (contrôlé dans le contrôleur)
+router.get('/prospection/resume', prospectionC.resume);
+router.get('/prospection/prospects', prospectionC.listerProspects); // ?statut=&source=&q=&page=
+router.post('/prospection/synchroniser', limiteTentatives({
+  nom: 'synchroniserProspection', minutes: 10, maxParCompte: 20, maxParIp: 40, compteDe: (req) => String(req.user?.id ?? ''), message: 'Trop de mises à jour à la suite.'
+}), prospectionC.synchroniser);
+router.get('/prospection/prospects/:id/message', prospectionC.message);
+router.post('/prospection/prospects/:id/contacte', prospectionC.marquerContacte); // { type: 'merci' | 'offre' }
+router.patch('/prospection/prospects/:id/statut', prospectionC.changerStatut); // { statut: 'interesse' | 'client' | 'a_contacter' }
+router.post('/prospection/prospects/:id/refus', prospectionC.enregistrerRefus); // Réponse STOP : opposition, participant supprimé
+router.delete('/prospection/prospects/:id', prospectionC.supprimerProspect); // Droit à l'effacement, sans opposition
+router.route('/prospection/offre')
+  .get(prospectionC.lireOffre)
+  .put(prospectionC.enregistrerOffre);
+router.route('/prospection/sources')
+  .get(prospectionC.listerSources)
+  .post(prospectionC.creerSource);
+router.put('/prospection/sources/:id', prospectionC.modifierSource);
 
 module.exports = router;
         

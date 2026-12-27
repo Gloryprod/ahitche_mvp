@@ -15,6 +15,8 @@
 //  Site public (infos pratiques, bandeau d'annonce…) : publié par l'admin seulement, coordinateur en lecture
 //  Enquête de satisfaction : réponses lues par l'admin et le coordinateur, supprimées par l'admin seulement
 //  Messages groupés (e-mail et file WhatsApp) : envoyés par l'admin et le coordinateur
+//  Prospection des participants aux enquêtes : admin et coordinateur ; offre, sources, import et suppression réservés
+//  à l'admin (contrôlés dans le contrôleur)
 
 const ROLES = ['user', 'admin', 'gestionnaire', 'comptable', 'nutritionniste', 'coordinateur', 'auditeur'];
 const EQUIPE = ['admin', 'gestionnaire', 'comptable', 'nutritionniste', 'coordinateur', 'auditeur'];
@@ -58,6 +60,9 @@ const ACCES = {
   enquete:       { lecture: ['admin', 'coordinateur'],                              ecriture: ['admin'] },
   // Messages groupés aux clients (e-mail par Resend, file de liens WhatsApp) et désinscriptions « STOP »
   messages:      { lecture: ['admin', 'coordinateur'],                              ecriture: ['admin', 'coordinateur'] },
+  // Prospection des participants aux enquêtes (docs-internes/prospection/CONTRAT.md) : contacter, statuts, mise à jour
+  // depuis l'enquête ; l'offre, les sources, l'import et la suppression restent à l'admin (contrôlés dans le contrôleur)
+  prospection:   { lecture: ['admin', 'coordinateur'],                              ecriture: ['admin', 'coordinateur'] },
   // Réglages des simulateurs (charges, objectifs, coefficient, marge) : journalisés (Q 10.4)
   parametres:    { lecture: ['admin', 'comptable', 'coordinateur'],                 ecriture: ['admin', 'comptable', 'coordinateur'] },
 };
