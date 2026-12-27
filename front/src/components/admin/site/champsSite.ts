@@ -75,7 +75,7 @@ export const lireReponseSite = (d: { contenus?: Partial<ContenusSite>; prix?: un
 })
 
 export const TITRES_CONTENUS: Record<CleContenu, string> = {
-  infos: 'Infos pratiques', bandeau: 'Bandeau d\'annonce', formules: 'Formules', faq: 'Questions fréquentes', actualites: 'Actualités',
+  infos: 'Infos pratiques', bandeau: 'Bandeau d\'annonce', formules: 'Cartes des formules', faq: 'Questions fréquentes', actualites: 'Actualités',
   photos: 'Photos de la frise', temoignages: 'Témoignages',
 }
 
@@ -85,7 +85,7 @@ export interface LigneVersion { libelle: string; valeur: string; image?: string 
 interface Champ<T> { id: string; libelle: string; lire: (v: T) => string }
 
 const masque = (url: string) => url || 'aucun (lien masqué)'
-const dateLisible = (jour: string) => (jour
+export const dateLisible = (jour: string) => (jour
   ? new Date(`${jour}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   : 'aucune')
 
@@ -372,8 +372,8 @@ export function controlerFormules(f: TextesFormules, packs: readonly Pack[] = PA
 // Classes et identifiants communs aux champs des listes (questions, cartes)
 export const CLASSES_FORMULAIRE = {
   champ: 'mt-1 w-full min-h-11 px-3 py-2 rounded-xl border border-creme2 bg-creme text-sm text-noir font-normal disabled:opacity-80 aria-invalid:border-red-400',
-  etiquette: 'block text-xs font-bold text-noir',
-  erreur: 'mt-1 text-xs font-semibold text-red-700',
+  etiquette: 'block text-sm font-bold text-noir',
+  erreur: 'mt-1 text-sm font-semibold text-red-700',
 }
 export const idChamp = (id: string) => `champ-site-${id.replace(/\./g, '-')}`
 
@@ -641,7 +641,7 @@ function champErreurPhoto(message: string): string {
 
 // Ce qui change, emplacement par emplacement (la photo elle-même, puis sa description)
 const lirePhotoChange = (p: PhotoSite, cote: 'avant' | 'apres') =>
-  (!p.url ? 'photo du code' : cote === 'avant' ? 'photo publiée' : 'autre photo, envoyée depuis l\'admin')
+  (!p.url ? 'photo par défaut' : cote === 'avant' ? 'photo publiée' : 'autre photo, envoyée depuis l\'admin')
 export function ecartsPhotos(avant: PhotosSite, apres: PhotosSite): Changement[] {
   const liste: Changement[] = []
   for (const cle of EMPLACEMENTS_FRISE) {
@@ -661,7 +661,7 @@ export const lignesPhotos = (v: PhotosSite): LigneVersion[] => EMPLACEMENTS_FRIS
   const code = PHOTOS[cle]
   return {
     libelle: `Étape ${i + 1} · ${TITRES_FRISE[cle]}`,
-    valeur: p.url ? `Photo envoyée depuis l'admin. Description : ${p.alt}` : 'Photo du code',
+    valeur: p.url ? `Photo envoyée depuis l'admin. Description : ${p.alt}` : 'Photo par défaut',
     image: p.url ? adresseCloudinary(p.url, 400, code.ratio) : code.fichier ? `${code.fichier}-400.webp` : undefined,
   }
 })
@@ -740,3 +740,29 @@ export const lignesTemoignages = (liste: TemoignageSite[]): LigneVersion[] => (l
       valeur: `${t.prenom}${t.quartier ? `, ${t.quartier}` : ''} · ${t.note} sur 5 · accord du ${dateLisible(t.accordLe)} — « ${t.texte} »`,
     }))
   : [{ libelle: 'Témoignages', valeur: 'aucun témoignage (seuls les avis des clients s\'affichent)' }])
+
+// ------------------------------------------------------------------
+// Historique : ce qui change entre deux contenus enregistrés (deux versions, ou une version et le site)
+// ------------------------------------------------------------------
+
+// Packs, cartes automatiques et infos du site : nécessaires pour lire les cartes et la carte « Suivez-nous »
+export interface ContexteEcarts { packs: readonly Pack[]; cartesAuto: CartesAuto; infos: InfosSite }
+
+// Valeurs enregistrées lues comme le site les lirait ; undefined : contenu par défaut (jamais publié)
+const enContenu = <T>(valeurs: unknown): ContenuEcran<T> | undefined =>
+  (valeurs == null ? undefined : { valeurs: valeurs as T, updatedAt: '', versions: [] })
+
+// Changements de `avant` à `apres`, avec les libellés de la confirmation de publication
+export function ecartsValeurs(cle: CleContenu, avant: unknown, apres: unknown, c: ContexteEcarts): Changement[] {
+  if (cle === 'infos') return changements(CHAMPS_INFOS, infosPubliees(enContenu(avant)), infosPubliees(enContenu(apres)))
+  if (cle === 'bandeau') return changements(CHAMPS_BANDEAU, bandeauPublie(enContenu(avant)), bandeauPublie(enContenu(apres)))
+  if (cle === 'faq') return ecartsFaq(faqPubliee(enContenu(avant)), faqPubliee(enContenu(apres)))
+  if (cle === 'actualites') return ecartsActualites(actualitesPubliees(enContenu(avant), c.infos), actualitesPubliees(enContenu(apres), c.infos))
+  if (cle === 'photos') return ecartsPhotos(photosPubliees(enContenu(avant)), photosPubliees(enContenu(apres)))
+  if (cle === 'temoignages') return ecartsTemoignages(temoignagesPublies(enContenu(avant)), temoignagesPublies(enContenu(apres)))
+  return changements(
+    champsFormules(c.packs),
+    formulesPubliees(enContenu(avant), c.packs, c.cartesAuto),
+    formulesPubliees(enContenu(apres), c.packs, c.cartesAuto),
+  )
+}

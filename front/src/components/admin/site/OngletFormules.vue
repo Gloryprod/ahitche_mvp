@@ -110,8 +110,8 @@ const apercu = (slug: string): FormuleVitrine => {
 const longueur = (t: string) => Array.from(t.trim()).length
 
 const champ = 'mt-1 w-full min-h-11 px-3 py-2 rounded-xl border border-creme2 bg-creme text-sm text-noir font-normal disabled:opacity-80 aria-invalid:border-red-400'
-const etiquette = 'block text-xs font-bold text-noir'
-const erreurChamp = 'mt-1 text-xs font-semibold text-red-700'
+const etiquette = 'block text-sm font-bold text-noir'
+const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11 rounded-xl border border-creme2 text-foret hover:bg-creme2 disabled:opacity-40 disabled:cursor-not-allowed'
 </script>
 
@@ -120,7 +120,7 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
     <!-- Formule recommandée : badge « Le plus choisi » sur la carte -->
     <fieldset :id="idChamp('recommandee')" tabindex="-1" aria-describedby="aide-recommandee">
       <legend :class="etiquette">Formule recommandée</legend>
-      <p id="aide-recommandee" class="mt-1 text-xs">Parmi les cartes affichées. Sa carte porte le badge « Le plus choisi » tant que le visiteur n'a pas indiqué la taille de son foyer.</p>
+      <p id="aide-recommandee" class="mt-1 text-sm">Parmi les cartes affichées. Sa carte porte le badge « Le plus choisi » tant que le visiteur n'a pas indiqué la taille de son foyer.</p>
       <div class="mt-2 grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2">
         <label
           v-for="choix in choixRecommandee"
@@ -162,11 +162,11 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
       <p v-if="erreurDe(`${slug}.ordre`)" :id="`${idChamp(`${slug}.ordre`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.ordre`) }}</p>
 
       <!-- Pack ouvert à la commande sans carte publiée : carte automatique du serveur, ou ce qui lui manque -->
-      <p v-if="cartesAuto[slug]?.carte" :id="`carte-auto-${slug}`" class="flex items-start gap-2 p-3 rounded-xl bg-creme text-xs text-noir">
+      <p v-if="cartesAuto[slug]?.carte" :id="`carte-auto-${slug}`" class="flex items-start gap-2 p-3 rounded-xl bg-creme text-sm text-noir">
         <Sparkles class="w-4 h-4 shrink-0 text-foret" aria-hidden="true" />
         <span>Carte automatique, créée d'après le pack. Elle est déjà sur le site. Modifiez-la et publiez pour la régler vous-même.</span>
       </p>
-      <p v-else-if="cartesAuto[slug]" :id="`carte-auto-${slug}`" class="flex items-start gap-2 p-3 rounded-xl bg-or/15 text-xs text-noir">
+      <p v-else-if="cartesAuto[slug]" :id="`carte-auto-${slug}`" class="flex items-start gap-2 p-3 rounded-xl bg-or/15 text-sm text-noir">
         <AlertCircle class="w-4 h-4 shrink-0 text-red-700" aria-hidden="true" />
         <span>
           Ce pack est ouvert à la commande, mais sa carte n'apparaît pas : il manque {{ textesManquants(cartesAuto[slug]!.manquants) }}
@@ -178,7 +178,7 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
         <input :id="idChamp(`${slug}.afficher`)" v-model="textes[slug]!.afficher" type="checkbox" class="w-5 h-5 accent-foret" v-bind="attributsErreur(`${slug}.afficher`, `aide-afficher-${slug}`)" />
         Afficher sur l'accueil
       </label>
-      <p :id="`aide-afficher-${slug}`" class="text-xs -mt-1">
+      <p :id="`aide-afficher-${slug}`" class="text-sm -mt-1">
         <template v-if="packDe(slug).statut === 'inactif'">Pack inactif : sa carte reste masquée sur l'accueil, même cochée.</template>
         <template v-else-if="packDe(slug).bientotDisponible">Bientôt disponible : ce pack ne peut pas encore être commandé.</template>
         <template v-else-if="!textes[slug]!.afficher">
@@ -191,7 +191,7 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
       <button
         v-if="!textes[slug]!.afficher"
         type="button"
-        class="cursor-pointer inline-flex items-center min-h-11 text-xs font-bold text-savane hover:text-foret"
+        class="cursor-pointer inline-flex items-center min-h-11 text-sm font-bold text-savane hover:text-foret"
         :aria-expanded="ouverte(slug)"
         :aria-controls="`reglages-${slug}`"
         @click="basculer(slug)"
@@ -202,16 +202,16 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
       <div v-if="ouverte(slug)" :id="`reglages-${slug}`" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
         <div class="space-y-3 min-w-0">
           <!-- Prix de vente : lecture seule, il vient de la base -->
-          <div class="p-3 rounded-xl bg-creme text-xs space-y-1">
+          <div class="p-3 rounded-xl bg-creme text-sm space-y-1">
             <p v-if="typeof prix[slug] === 'number'" class="text-noir">
               Prix de vente : <strong class="text-sm tabular-nums">{{ formaterPrix(prix[slug]!) }} FCFA</strong> par mois
             </p>
             <p v-else-if="prixDuCode(slug) !== null" class="text-noir">
-              Pas de prix de vente en base (formule inactive, bientôt disponible ou sans prix) : le site affiche le prix du code,
+              Pas de prix de vente en base (formule inactive, bientôt disponible ou sans prix) : le site affiche le prix par défaut,
               <strong class="tabular-nums whitespace-nowrap">{{ formaterPrix(prixDuCode(slug)!) }} FCFA</strong>.
             </p>
             <p v-else class="text-noir">Le prix vient de l'écran « Formules et prix » : la carte ne s'affiche qu'avec un prix de vente en base et un pack ouvert à la commande (pas « bientôt disponible »).</p>
-            <p v-if="typeof prix[slug] === 'number' && prixDuCode(slug) !== null && prix[slug] !== prixDuCode(slug)">Prix de secours du code, affiché si le serveur ne répond pas : <span class="tabular-nums whitespace-nowrap">{{ formaterPrix(prixDuCode(slug)!) }} FCFA</span>.</p>
+            <p v-if="typeof prix[slug] === 'number' && prixDuCode(slug) !== null && prix[slug] !== prixDuCode(slug)">Prix de secours, affiché si le serveur ne répond pas : <span class="tabular-nums whitespace-nowrap">{{ formaterPrix(prixDuCode(slug)!) }} FCFA</span>.</p>
             <RouterLink :to="{ name: 'formulas-page' }" class="inline-flex items-center gap-1.5 min-h-11 text-savane font-bold hover:text-foret">
               <Tags class="w-4 h-4 shrink-0" aria-hidden="true" /> Modifier le prix dans Formules et prix
             </RouterLink>
@@ -222,7 +222,7 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
             <input :id="idChamp(`${slug}.valeurEstimee`)" v-model="textes[slug]!.valeurEstimee" type="checkbox" class="w-5 h-5 accent-foret" v-bind="attributsErreur(`${slug}.valeurEstimee`, `aide-valeur-${slug}`)" />
             Afficher la valeur estimée barrée
           </label>
-          <p :id="`aide-valeur-${slug}`" class="text-xs -mt-1">
+          <p :id="`aide-valeur-${slug}`" class="text-sm -mt-1">
             Montant barré au-dessus du prix, calculé par le serveur quand il est connu. Décochez pour une offre dont la valeur
             doit d'abord être validée par un juriste (par exemple un prix de lancement bien plus bas que la valeur).
           </p>
@@ -232,14 +232,14 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
             <div class="min-w-0">
               <label :for="idChamp(`${slug}.emoji`)" :class="etiquette">Emoji *</label>
               <input :id="idChamp(`${slug}.emoji`)" v-model="textes[slug]!.emoji" type="text" required maxlength="16" autocomplete="off" :class="[champ, 'text-xl text-center']" v-bind="attributsErreur(`${slug}.emoji`, `aide-emoji-${slug}`)" />
-              <p :id="`aide-emoji-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span>Ex. 🎓</span><span class="shrink-0">{{ longueur(textes[slug]!.emoji) }}/{{ REGLES_EMOJI.max }}</span></p>
+              <p :id="`aide-emoji-${slug}`" class="mt-1 text-sm flex justify-between gap-2"><span>Ex. 🎓</span><span class="shrink-0">{{ longueur(textes[slug]!.emoji) }}/{{ REGLES_EMOJI.max }}</span></p>
             </div>
             <div class="min-w-0">
               <label :for="idChamp(`${slug}.niveau`)" :class="etiquette">Niveau de confort *</label>
               <select :id="idChamp(`${slug}.niveau`)" v-model.number="textes[slug]!.niveau" :class="champ" v-bind="attributsErreur(`${slug}.niveau`, `aide-niveau-${slug}`)">
                 <option v-for="n in 3" :key="n" :value="n">{{ n }} sur 3</option>
               </select>
-              <p :id="`aide-niveau-${slug}`" class="mt-1 text-xs">Jauge de la carte.</p>
+              <p :id="`aide-niveau-${slug}`" class="mt-1 text-sm">Jauge de la carte.</p>
             </div>
           </div>
           <p v-if="erreurDe(`${slug}.emoji`)" :id="`${idChamp(`${slug}.emoji`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.emoji`) }}</p>
@@ -266,22 +266,22 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
                 Couleur libre<span v-if="!estTheme(textes[slug]!.couleur)" class="font-normal tabular-nums">{{ textes[slug]!.couleur }}</span>
               </label>
             </div>
-            <p :id="`aide-couleur-${slug}`" class="mt-1 text-xs">Trois thèmes réglés pour la lecture, ou une couleur libre : le titre passe alors en blanc ou en noir, le plus lisible.</p>
-            <p class="mt-1 text-xs font-semibold text-noir" aria-live="polite">{{ alerteCouleur(textes[slug]!.couleur) }}</p>
+            <p :id="`aide-couleur-${slug}`" class="mt-1 text-sm">Trois thèmes réglés pour la lecture, ou une couleur libre : le titre passe alors en blanc ou en noir, le plus lisible.</p>
+            <p class="mt-1 text-sm font-semibold text-noir" aria-live="polite">{{ alerteCouleur(textes[slug]!.couleur) }}</p>
             <p v-if="erreurDe(`${slug}.couleur`)" :id="`${idChamp(`${slug}.couleur`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.couleur`) }}</p>
           </fieldset>
 
           <div>
             <label :for="idChamp(`${slug}.cible`)" :class="etiquette">Cible *</label>
             <input :id="idChamp(`${slug}.cible`)" v-model="textes[slug]!.cible" type="text" required :maxlength="REGLES_FORMULE.cible.max" autocomplete="off" placeholder="1 personne · par mois" :class="champ" v-bind="attributsErreur(`${slug}.cible`, `aide-cible-${slug}`)" />
-            <p :id="`aide-cible-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span><strong v-if="aCompleter(slug, 'cible')" class="text-red-700">À compléter. </strong>Sous le nom de la formule.</span><span class="shrink-0">{{ textes[slug]!.cible.length }}/{{ REGLES_FORMULE.cible.max }}</span></p>
+            <p :id="`aide-cible-${slug}`" class="mt-1 text-sm flex justify-between gap-2"><span><strong v-if="aCompleter(slug, 'cible')" class="text-red-700">À compléter. </strong>Sous le nom de la formule.</span><span class="shrink-0">{{ textes[slug]!.cible.length }}/{{ REGLES_FORMULE.cible.max }}</span></p>
             <p v-if="erreurDe(`${slug}.cible`)" :id="`${idChamp(`${slug}.cible`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.cible`) }}</p>
           </div>
 
           <div>
             <label :for="idChamp(`${slug}.accroche`)" :class="etiquette">Accroche *</label>
             <input :id="idChamp(`${slug}.accroche`)" v-model="textes[slug]!.accroche" type="text" required :maxlength="REGLES_FORMULE.accroche.max" autocomplete="off" :class="champ" v-bind="attributsErreur(`${slug}.accroche`, `aide-accroche-${slug}`)" />
-            <p :id="`aide-accroche-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span><strong v-if="aCompleter(slug, 'accroche')" class="text-red-700">À compléter. </strong>Entre guillemets sur la carte.</span><span class="shrink-0">{{ textes[slug]!.accroche.length }}/{{ REGLES_FORMULE.accroche.max }}</span></p>
+            <p :id="`aide-accroche-${slug}`" class="mt-1 text-sm flex justify-between gap-2"><span><strong v-if="aCompleter(slug, 'accroche')" class="text-red-700">À compléter. </strong>Entre guillemets sur la carte.</span><span class="shrink-0">{{ textes[slug]!.accroche.length }}/{{ REGLES_FORMULE.accroche.max }}</span></p>
             <p v-if="erreurDe(`${slug}.accroche`)" :id="`${idChamp(`${slug}.accroche`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.accroche`) }}</p>
           </div>
 
@@ -289,15 +289,15 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
             <div class="min-w-0">
               <label :for="idChamp(`${slug}.repas`)" :class="etiquette">Repas *</label>
               <input :id="idChamp(`${slug}.repas`)" v-model="textes[slug]!.repas" type="text" required :maxlength="REGLES_FORMULE.repas.max" autocomplete="off" placeholder="20–30" :class="champ" v-bind="attributsErreur(`${slug}.repas`, `aide-repas-${slug}`)" />
-              <p :id="`aide-repas-${slug}`" class="mt-1 text-xs"><strong v-if="aCompleter(slug, 'repas')" class="text-red-700">À compléter. </strong>« repas possibles »</p>
+              <p :id="`aide-repas-${slug}`" class="mt-1 text-sm"><strong v-if="aCompleter(slug, 'repas')" class="text-red-700">À compléter. </strong>« repas possibles »</p>
             </div>
             <div class="min-w-0">
               <label :for="idChamp(`${slug}.heures`)" :class="etiquette">Heures *</label>
               <input :id="idChamp(`${slug}.heures`)" v-model="textes[slug]!.heures" type="text" required :maxlength="REGLES_FORMULE.heures.max" autocomplete="off" placeholder="2–4h" :class="champ" v-bind="attributsErreur(`${slug}.heures`, `aide-heures-${slug}`)" />
-              <p :id="`aide-heures-${slug}`" class="mt-1 text-xs"><strong v-if="aCompleter(slug, 'heures')" class="text-red-700">À compléter. </strong>« économisées »</p>
+              <p :id="`aide-heures-${slug}`" class="mt-1 text-sm"><strong v-if="aCompleter(slug, 'heures')" class="text-red-700">À compléter. </strong>« économisées »</p>
             </div>
           </div>
-          <p class="text-xs -mt-1">Chiffres, espaces et tirets (20–30), plus « h » pour les heures (2–4h).</p>
+          <p class="text-sm -mt-1">Chiffres, espaces et tirets (20–30), plus « h » pour les heures (2–4h).</p>
           <p v-if="erreurDe(`${slug}.repas`)" :id="`${idChamp(`${slug}.repas`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.repas`) }}</p>
           <p v-if="erreurDe(`${slug}.heures`)" :id="`${idChamp(`${slug}.heures`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.heures`) }}</p>
 
@@ -307,7 +307,7 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
               <option v-for="taille in TAILLES_FOYER" :key="taille.valeur" :value="taille.valeur">{{ taille.libelle }}</option>
               <option value="">Aucune taille</option>
             </select>
-            <p :id="`aide-foyer-${slug}`" class="mt-1 text-xs">Comparateur « Combien êtes-vous à la maison ? » : plusieurs cartes peuvent viser la même taille, elles sont alors conseillées ensemble.</p>
+            <p :id="`aide-foyer-${slug}`" class="mt-1 text-sm">Comparateur « Combien êtes-vous à la maison ? » : plusieurs cartes peuvent viser la même taille, elles sont alors conseillées ensemble.</p>
             <p v-if="erreurDe(`${slug}.foyer`)" :id="`${idChamp(`${slug}.foyer`)}-erreur`" role="alert" :class="erreurChamp">{{ erreurDe(`${slug}.foyer`) }}</p>
           </div>
         </div>
@@ -318,8 +318,8 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
           <div class="pt-4 max-w-[340px] mx-auto lg:mx-0">
             <FormuleCard :formule="apercu(slug)" :entete-seule="prixAffiche(slug) === null" />
           </div>
-          <p v-if="prixAffiche(slug) === null" class="text-xs">En-tête seulement : repas, heures et prix s'affichent avec le prix de vente du pack.</p>
-          <p v-if="!textes[slug]!.afficher" class="text-xs">Carte masquée : {{ nomCourt(packDe(slug).nom) }} n'apparaît pas sur l'accueil.</p>
+          <p v-if="prixAffiche(slug) === null" class="text-sm">En-tête seulement : repas, heures et prix s'affichent avec le prix de vente du pack.</p>
+          <p v-if="!textes[slug]!.afficher" class="text-sm">Carte masquée : {{ nomCourt(packDe(slug).nom) }} n'apparaît pas sur l'accueil.</p>
         </div>
       </div>
     </section>

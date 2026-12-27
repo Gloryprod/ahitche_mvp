@@ -1,0 +1,73 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { INFOS_PAR_DEFAUT } from '@/config/contact'
+import { TEXTES_FORMULES_DU_CODE } from '@/config/formules'
+import { copierInfos } from '@/services/valeursSite'
+import { brouillonLisible, cleBrouillon, ecrireBrouillon, effacerBrouillon, lireBrouillon, memeForme } from '../brouillonsSite'
+
+// Stockage en mémoire : le localStorage de jsdom est masqué par celui de Node (sans fichier, il n'existe pas)
+function stockage(): Storage {
+  const m = new Map<string, string>()
+  return {
+    get length() { return m.size },
+    clear: () => m.clear(),
+    getItem: (k: string) => m.get(k) ?? null,
+    key: (i: number) => [...m.keys()][i] ?? null,
+    removeItem: (k: string) => { m.delete(k) },
+    setItem: (k: string, v: string) => { m.set(k, String(v)) },
+  }
+}
+beforeEach(() => { vi.stubGlobal('localStorage', stockage()) })
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('brouillon gardé dans le navigateur', () => {
+  it('écrit puis relu, par compte et par contenu', () => {
+    const infos = { ...copierInfos(INFOS_PAR_DEFAUT), paiement: 'Espèces' }
+    expect(ecrireBrouillon('u1', 'infos', infos, 'v2', new Date('2026-12-27T13:02:00Z'))).toBe(true)
+    expect(lireBrouillon('u1', 'infos')).toEqual({ valeurs: infos, modifieLe: '2026-12-27T13:02:00.000Z', base: 'v2' })
+    expect(lireBrouillon('u2', 'infos')).toBeNull()
+    expect(lireBrouillon('u1', 'bandeau')).toBeNull()
+    effacerBrouillon('u1', 'infos')
+    expect(lireBrouillon('u1', 'infos')).toBeNull()
+  })
+  it('contenu jamais publié : base nulle', () => {
+    ecrireBrouillon('u1', 'faq', [], null)
+    expect(lireBrouillon('u1', 'faq')?.base).toBeNull()
+  })
+  it('illisible ou d\'un autre format : ignoré et effacé', () => {
+    localStorage.setItem(cleBrouillon('u1', 'infos'), '{pas du json')
+    expect(lireBrouillon('u1', 'infos')).toBeNull()
+    expect(localStorage.getItem(cleBrouillon('u1', 'infos'))).toBeNull()
+    localStorage.setItem(cleBrouillon('u1', 'bandeau'), JSON.stringify({ format: 99, valeurs: {}, modifieLe: '', base: null }))
+    expect(lireBrouillon('u1', 'bandeau')).toBeNull()
+    expect(localStorage.getItem(cleBrouillon('u1', 'bandeau'))).toBeNull()
+  })
+  it('stockage refusé (navigation privée, espace plein) : rien ne casse', () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError') })
+    vi.spyOn(localStorage, 'getItem').mockImplementation(() => { throw new Error('SecurityError') })
+    vi.spyOn(localStorage, 'removeItem').mockImplementation(() => { throw new Error('SecurityError') })
+    expect(ecrireBrouillon('u1', 'infos', {}, null)).toBe(false)
+    expect(lireBrouillon('u1', 'infos')).toBeNull()
+    expect(() => effacerBrouillon('u1', 'infos')).not.toThrow()
+  })
+})
+
+describe('brouillon lisible par le formulaire actuel', () => {
+  it('même forme : mêmes clés et mêmes types, récursivement', () => {
+    expect(memeForme({ a: '', b: { c: 1 } }, { a: 'x', b: { c: 2 } })).toBe(true)
+    expect(memeForme({ a: '' }, { a: 'x', b: 1 })).toBe(false)
+    expect(memeForme({ a: '', b: 1 }, { a: 'x' })).toBe(false)
+    expect(memeForme({ a: '' }, { a: 3 })).toBe(false)
+    expect(memeForme(['lundi'], ['mardi', 'samedi'])).toBe(true)
+    expect(memeForme(['lundi'], ['mardi', 2])).toBe(false)
+  })
+  it('infos, listes et cartes des formules', () => {
+    const infos = copierInfos(INFOS_PAR_DEFAUT)
+    expect(brouillonLisible('infos', { ...infos, paiement: 'Espèces' }, infos)).toBe(true)
+    expect(brouillonLisible('infos', { ...infos, messages: 'ancien format' }, infos)).toBe(false)
+    const question = { id: 'q-1', question: 'Où ?', reponse: 'Ici.', visible: true, lien: { texte: '', vers: '' } }
+    expect(brouillonLisible('faq', [question], [])).toBe(true)
+    expect(brouillonLisible('faq', [{ ...question, lien: null }], [])).toBe(false)
+    expect(brouillonLisible('formules', TEXTES_FORMULES_DU_CODE, {})).toBe(true)
+    expect(brouillonLisible('formules', { 'ahi-essentiel': { afficher: true } }, {})).toBe(false)
+  })
+})

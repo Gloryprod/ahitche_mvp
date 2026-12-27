@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useToast } from 'vue-toastification'
 import Swal from 'sweetalert2'
-import { PanelsTopLeft, Send, RotateCcw, X, ExternalLink } from 'lucide-vue-next'
+import {
+  ArrowLeft, CircleCheck, ExternalLink, Eye, History, LayoutGrid, PanelsTopLeft, PenLine, RotateCcw, Send, TriangleAlert, X,
+} from 'lucide-vue-next'
 import api from '@/stores/api'
 import { useAuthStore } from '@/stores/auth'
 import { peutEcrire } from '@/config/roles'
@@ -23,6 +25,10 @@ import OngletActualites from './OngletActualites.vue'
 import OngletPhotos from './OngletPhotos.vue'
 import OngletTemoignages from './OngletTemoignages.vue'
 import HistoriqueVersions from './HistoriqueVersions.vue'
+import VueEnsembleSite from './VueEnsembleSite.vue'
+import PastilleEtat from './PastilleEtat.vue'
+import { PARTIES, alertesSite, estCleContenu, etatPartie, heureCourte, texteModifications, type ResumePartie } from './etatSite'
+import { brouillonLisible, ecrireBrouillon, effacerBrouillon, lireBrouillon, type Brouillon } from './brouillonsSite'
 import {
   JOURS_SEMAINE, annonceLivraison, formaterHoraires, formaterNumero, lienBandeauValide, valeursVariables, type BandeauSite,
   type CarteActualite, type EmplacementFrise, type InfosSite, type PhotosSite, type QuestionFaq, type TemoignageSite, type TextesFormules,
@@ -33,9 +39,9 @@ import {
   ecartsFaq, faqAEnvoyer, faqEnFormulaire, faqPubliee, formulesAEnvoyer, formulesApresEnvoi, formulesPubliees, infosAEnvoyer, infosPubliees, lignesActualites, lignesFaq,
   lireReponseSite, periodeBandeau,
   controlerPhotos, controlerTemoignages, copierPhotos, copierTemoignages, ecartsPhotos, ecartsTemoignages, lignesPhotos, lignesTemoignages,
-  photosAEnvoyer, photosPubliees, temoignagesAEnvoyer, temoignagesPublies,
-  type CarteFormulaire, type Changement, type CleContenu, type ContenuEcran, type ContenusSite, type LigneVersion, type QuestionFormulaire,
-  type ReponseSite, type Version,
+  photosAEnvoyer, photosPubliees, temoignagesAEnvoyer, temoignagesPublies, ecartsValeurs,
+  type CarteFormulaire, type Changement, type CleContenu, type ContenuEcran, type ContenusSite, type LigneVersion,
+  type QuestionFormulaire, type ReponseSite, type Version,
 } from './champsSite'
 
 // « Site public » (docs-internes/admin/CONTRAT-site-public-A.md à -D.md), section « site » : lecture admin et
@@ -43,7 +49,9 @@ import {
 // lot B : cartes des formules, une par pack de la base (le prix, lui, se modifie dans « Formules et prix ») ; lot C : questions
 // fréquentes et actualités ; lot D : photos de la frise de l'accueil et témoignages. Chaque onglet :
 // formulaire prérempli (valeurs publiées, sinon celles du code), aperçu en direct, publication confirmée et
-// historique des 10 dernières versions.
+// historique des 10 dernières versions. Plan v2 (docs-internes/admin/PLAN-site-public-v2.md), lots 1 et 2 : vue
+// d'ensemble « Votre site » (état et alertes de chaque partie), partie ouverte lue dans l'adresse (?onglet=…), barre
+// de publication, brouillon gardé dans le navigateur, encadré après publication, historique avec ses changements.
 
 const toast = useToast()
 const queryClient = useQueryClient()
@@ -59,9 +67,14 @@ const contenusSite = computed(() => data.value?.contenus)
 const prixBase = computed(() => lireReponseSite(data.value).prix) // Prix de vente de la base (lecture seule)
 const cartesAuto = computed(() => data.value?.cartesAuto ?? {}) // Packs ouverts à la commande sans carte publiée
 
-// Onglet ouvert : « ?onglet=formules » (lien de « Formules et prix »), sinon les infos pratiques
-const demande = useRoute().query.onglet
-const onglet = ref<CleContenu>(typeof demande === 'string' && Object.keys(TITRES_CONTENUS).includes(demande) ? demande as CleContenu : 'infos')
+// Partie ouverte : « ?onglet=formules » (lien de « Formules et prix », bouton précédent du navigateur), sinon la vue
+// d'ensemble « Votre site »
+const route = useRoute()
+const partie = computed<CleContenu | null>(() => {
+  const demande = route.query.onglet
+  return estCleContenu(demande) ? demande : null
+})
+const CLES = PARTIES.map(p => p.cle)
 
 // Packs de la base : une carte chacun dans l'onglet Formules (rempli seulement avec la liste, pour n'en oublier aucun)
 const { packs, chargementPacks, erreurPacks } = usePacks()
@@ -77,7 +90,9 @@ const actualites = ref<CarteFormulaire[]>([])
 const photos = reactive<PhotosSite>(photosPubliees(undefined))
 const temoignages = ref<TemoignageSite[]>([])
 const televersement = ref<EmplacementFrise | ''>('') // Photo en cours d'envoi : publication des photos impossible
-const rempli = { infos: false, bandeau: false, formules: false, faq: false, actualites: false, photos: false, temoignages: false }
+const rempli = reactive<Record<CleContenu, boolean>>({
+  infos: false, bandeau: false, formules: false, faq: false, actualites: false, photos: false, temoignages: false,
+})
 // Infos pratiques du site : variables de la FAQ et des actualités, réseaux de la carte « Suivez-nous » du code
 const infosDuSite = computed(() => infosPubliees(contenusSite.value?.infos))
 const variables = computed(() => valeursVariables(infosDuSite.value, PRODUITS_INCLUS.length))
@@ -92,10 +107,6 @@ function remplir(cle: CleContenu, contenus: ContenusSite) {
   else actualites.value = actualitesEnFormulaire(actualitesPubliees(contenus.actualites, infosPubliees(contenus.infos)))
   rempli[cle] = true
 }
-watch([contenusSite, packsPrets], ([contenus]) => {
-  if (!contenus) return
-  for (const cle of Object.keys(rempli) as CleContenu[]) if (!rempli[cle] && (cle !== 'formules' || packsPrets.value)) remplir(cle, contenus)
-}, { immediate: true })
 
 const jamaisPublie = (cle: CleContenu) => !!contenusSite.value && !contenusSite.value[cle]
 const versions = (cle: CleContenu): Version[] => contenusSite.value?.[cle]?.versions ?? []
@@ -158,14 +169,6 @@ const erreurs = reactive<Record<CleContenu, { champ: string; message: string }>>
   photos: { champ: '', message: '' },
   temoignages: { champ: '', message: '' },
 })
-// Une erreur affichée disparaît dès que le formulaire change (elle reviendra à la prochaine publication si besoin)
-watch(() => JSON.stringify(infos), () => { erreurs.infos = { champ: '', message: '' } })
-watch(() => JSON.stringify(bandeau), () => { erreurs.bandeau = { champ: '', message: '' } })
-watch(() => JSON.stringify(formules.value), () => { erreurs.formules = { champ: '', message: '' } })
-watch(() => JSON.stringify(faq.value), () => { erreurs.faq = { champ: '', message: '' } })
-watch(() => JSON.stringify(actualites.value), () => { erreurs.actualites = { champ: '', message: '' } })
-watch(() => JSON.stringify(photos), () => { erreurs.photos = { champ: '', message: '' } })
-watch(() => JSON.stringify(temoignages.value), () => { erreurs.temoignages = { champ: '', message: '' } })
 const idChamp = (id: string) => `champ-site-${id.replace(/\./g, '-')}`
 const erreurDe = (cle: CleContenu, champ: string) => (erreurs[cle].champ === champ ? erreurs[cle].message : '')
 const attributsErreur = (cle: CleContenu, champ: string) => (erreurDe(cle, champ)
@@ -209,11 +212,15 @@ const listeChangements = (liste: Changement[]) => `<ul style="text-align:left;fo
   .map(c => `<li style="padding:.5rem 0;border-top:1px solid var(--color-creme2)"><strong>${echapper(c.libelle)}</strong><br><span style="color:var(--color-gris)">Avant : ${echapper(c.avant)}</span><br>Après : ${echapper(c.apres)}</li>`)
   .join('')}</ul>`
 
-// Cache public du serveur (60 s, puis 300 s de reprise) : une nouvelle version met quelques minutes à s'afficher partout
-const AVIS_CACHE = 'Le site affiche la nouvelle version d\'ici quelques minutes.'
-const nouvelleVersion = reactive<Record<CleContenu, boolean>>({
-  infos: false, bandeau: false, formules: false, faq: false, actualites: false, photos: false, temoignages: false,
+// Dernière publication faite ici, par partie : encadré affiché jusqu'à la modification suivante. Cache public du
+// serveur (60 s, puis 300 s de reprise) : le site affiche la nouvelle version d'ici 5 minutes.
+const publication = reactive<Record<CleContenu, Version | null>>({
+  infos: null, bandeau: null, formules: null, faq: null, actualites: null, photos: null, temoignages: null,
 })
+const annonceSucces = ref('')
+const boiteSucces = ref<HTMLElement | null>(null)
+const auteur = (v: Version) => v.publiePar.nom || 'un administrateur'
+const texteSucces = (v: Version) => `Publié à ${heureCourte(v.publieLe)} par ${auteur(v)}.`
 
 // Met à jour l'écran (et le site de cet onglet) avec la réponse du serveur ; le message du serveur est affiché tel quel
 type ContenuRecu = ContenuEcran<InfosSite> | ContenuEcran<BandeauSite> | ContenuEcran<TextesFormules> | ContenuEcran<QuestionFaq[]>
@@ -242,8 +249,11 @@ function enregistrerReponse(cle: CleContenu, contenu: ContenuRecu, message: stri
   if (cle === 'photos' && contenus.photos) appliquerPhotos(contenus.photos.valeurs)
   if (cle === 'temoignages' && contenus.temoignages) appliquerTemoignages(contenus.temoignages.valeurs)
   if (publiee) {
-    nouvelleVersion[cle] = true
-    toast.success(`${message} ${AVIS_CACHE}`)
+    publication[cle] = contenu!.versions[0]!
+    annonceSucces.value = `${TITRES_CONTENUS[cle]} : ${texteSucces(contenu!.versions[0]!)} Le site se met à jour d'ici 5 minutes.`
+    // Publié depuis la barre du bas ou l'historique : l'encadré, en haut de la partie, doit se voir (saut direct : un
+    // défilement doux est interrompu quand la barre disparaît)
+    void nextTick(() => boiteSucces.value?.scrollIntoView({ block: 'start', behavior: 'instant' }))
   } else {
     toast.info(message) // « Aucun changement : rien n'a été publié. », « Cette version est déjà celle du site… »
   }
@@ -300,39 +310,31 @@ async function chargerVersion(cle: CleContenu, id: string): Promise<VersionDetai
   return v
 }
 
-// Une version lue comme le site la lirait : ses lignes (« Voir ») et ce qui change par rapport au site actuel
+// Une version lue comme le site la lirait : ses lignes (« Voir »)
 function enContenu<T>(valeurs: unknown): ContenuEcran<T> {
   return { valeurs: valeurs as T, updatedAt: '', versions: [] }
 }
-function comparerVersion(cle: CleContenu, valeurs: VersionDetaillee['valeurs']): { lignes: LigneVersion[]; liste: Changement[] } {
-  if (cle === 'photos') {
-    const v = photosPubliees(enContenu<PhotosSite>(valeurs))
-    return { lignes: lignesPhotos(v), liste: ecartsPhotos(photosDuSite.value, v) }
-  }
-  if (cle === 'temoignages') {
-    const v = temoignagesPublies(enContenu<TemoignageSite[]>(valeurs))
-    return { lignes: lignesTemoignages(v), liste: ecartsTemoignages(temoignagesPublies(contenusSite.value?.temoignages), v) }
-  }
+function lignesVersion(cle: CleContenu, valeurs: VersionDetaillee['valeurs']): LigneVersion[] {
+  if (cle === 'photos') return lignesPhotos(photosPubliees(enContenu<PhotosSite>(valeurs)))
+  if (cle === 'temoignages') return lignesTemoignages(temoignagesPublies(enContenu<TemoignageSite[]>(valeurs)))
+  if (cle === 'faq') return lignesFaq(faqPubliee(enContenu<QuestionFaq[]>(valeurs)))
+  if (cle === 'actualites') return lignesActualites(actualitesPubliees(enContenu<CarteActualite[]>(valeurs), infosDuSite.value))
   if (cle === 'infos') {
     const v = infosPubliees(enContenu<InfosSite>(valeurs))
-    return { lignes: CHAMPS_INFOS.map(c => ({ libelle: c.libelle, valeur: c.lire(v) })), liste: changements(CHAMPS_INFOS, infosPubliees(contenusSite.value?.infos), v) }
+    return CHAMPS_INFOS.map(c => ({ libelle: c.libelle, valeur: c.lire(v) }))
   }
   if (cle === 'bandeau') {
     const v = bandeauPublie(enContenu<BandeauSite>(valeurs))
-    return { lignes: CHAMPS_BANDEAU.map(c => ({ libelle: c.libelle, valeur: c.lire(v) })), liste: changements(CHAMPS_BANDEAU, bandeauPublie(contenusSite.value?.bandeau), v) }
-  }
-  if (cle === 'faq') {
-    const v = faqPubliee(enContenu<QuestionFaq[]>(valeurs))
-    return { lignes: lignesFaq(v), liste: ecartsFaq(faqPubliee(contenusSite.value?.faq), v) }
-  }
-  if (cle === 'actualites') {
-    const v = actualitesPubliees(enContenu<CarteActualite[]>(valeurs), infosDuSite.value)
-    return { lignes: lignesActualites(v), liste: ecartsActualites(actualitesPubliees(contenusSite.value?.actualites, infosDuSite.value), v) }
+    return CHAMPS_BANDEAU.map(c => ({ libelle: c.libelle, valeur: c.lire(v) }))
   }
   const v = formulesPubliees(enContenu<TextesFormules>(valeurs), packsCartes.value, cartesAuto.value)
-  const champs = champsFormules(packsCartes.value)
-  return { lignes: champs.map(c => ({ libelle: c.libelle, valeur: c.lire(v) })), liste: changements(champs, formulesPubliees(contenusSite.value?.formules, packsCartes.value, cartesAuto.value), v) }
+  return champsFormules(packsCartes.value).map(c => ({ libelle: c.libelle, valeur: c.lire(v) }))
 }
+const contexteEcarts = () => ({ packs: packsCartes.value, cartesAuto: cartesAuto.value, infos: infosDuSite.value })
+// Ce qui change si l'on revient à cette version (par rapport au site actuel)
+const ecartsAvecLeSite = (cle: CleContenu, valeurs: VersionDetaillee['valeurs']): Changement[] =>
+  ecartsValeurs(cle, contenusSite.value?.[cle]?.valeurs, valeurs, contexteEcarts())
+
 
 const fenetre = reactive({ ouverte: false, cle: 'infos' as CleContenu, version: null as Version | null, chargement: false, erreur: '', lignes: [] as LigneVersion[] })
 let declencheur: HTMLElement | null = null
@@ -345,7 +347,7 @@ async function voir(cle: CleContenu, version: Version) {
   boutonFermer.value?.focus()
   try {
     const v = await chargerVersion(cle, version._id)
-    fenetre.lignes = comparerVersion(cle, v.valeurs).lignes
+    fenetre.lignes = lignesVersion(cle, v.valeurs)
   } catch (err) {
     fenetre.erreur = messageErreur(err, 'Cette version n\'a pas pu être chargée.')
   } finally {
@@ -369,7 +371,7 @@ async function revenir(cle: CleContenu, version: Version) {
   } catch (err) {
     return toast.error(messageErreur(err, 'Cette version n\'a pas pu être chargée.'))
   }
-  const liste = comparerVersion(cle, v.valeurs).liste
+  const liste = ecartsAvecLeSite(cle, v.valeurs)
   const brouillon = aChange(cle)
   const choix = await Swal.fire({
     ...STYLE_SWAL,
@@ -390,432 +392,599 @@ async function revenir(cle: CleContenu, version: Version) {
   }
 }
 
+// --- Brouillons : modifications gardées dans ce navigateur, par compte et par partie, jusqu'à la publication ---
+// (lecture seule : ni brouillon ni barre de publication)
+const compte = computed(() => auth.user.value?.id ?? '')
+const brouillonTrouve = reactive<Record<CleContenu, Brouillon | null>>({
+  infos: null, bandeau: null, formules: null, faq: null, actualites: null, photos: null, temoignages: null,
+}) // Brouillon d'une visite précédente, en attente de « Reprendre » ou « Jeter » : rien n'est écrit par-dessus
+const brouillonRefuse = ref(false) // Le navigateur refuse de garder les brouillons (navigation privée, stockage plein)
+const formulaire = (cle: CleContenu): unknown => ({
+  infos, bandeau, formules: formules.value, faq: faq.value, actualites: actualites.value, photos, temoignages: temoignages.value,
+}[cle])
+const versionEnLigne = (cle: CleContenu) => versions(cle)[0] ?? null
+const modifiee = (cle: CleContenu) => rempli[cle] && aChange(cle)
+
+function chercherBrouillon(cle: CleContenu) {
+  if (!ecriture.value || !compte.value) return
+  const b = lireBrouillon(compte.value, cle)
+  if (!b) return
+  // Illisible pour ce formulaire (format changé) ou identique au site : rien à reprendre
+  if (!brouillonLisible(cle, b.valeurs, formulaire(cle)) || JSON.stringify(b.valeurs) === JSON.stringify(formulaire(cle))) {
+    effacerBrouillon(compte.value, cle)
+    return
+  }
+  brouillonTrouve[cle] = b
+}
+function garderBrouillon(cle: CleContenu) {
+  if (!ecriture.value || !compte.value || !rempli[cle] || brouillonTrouve[cle]) return
+  if (aChange(cle)) brouillonRefuse.value = !ecrireBrouillon(compte.value, cle, formulaire(cle), versionEnLigne(cle)?._id ?? null)
+  else effacerBrouillon(compte.value, cle)
+}
+function reprendre(cle: CleContenu) {
+  const b = brouillonTrouve[cle]
+  if (!b) return
+  if (cle === 'infos') Object.assign(infos, b.valeurs as InfosSite)
+  else if (cle === 'bandeau') Object.assign(bandeau, b.valeurs as BandeauSite)
+  else if (cle === 'photos') Object.assign(photos, b.valeurs as PhotosSite)
+  else if (cle === 'faq') faq.value = b.valeurs as QuestionFormulaire[]
+  else if (cle === 'actualites') actualites.value = b.valeurs as CarteFormulaire[]
+  else if (cle === 'temoignages') temoignages.value = b.valeurs as TemoignageSite[]
+  else {
+    // Cartes des packs actuels seulement (un pack a pu être créé depuis) ; les autres gardent leurs réglages
+    const d = b.valeurs as TextesFormules
+    formules.value = formulesEnFormulaire(Object.fromEntries(Object.entries(formules.value).map(([slug, t]) => [slug, d[slug] ?? t])))
+  }
+  brouillonTrouve[cle] = null // Le formulaire change : le brouillon est réécrit, d'après la version en ligne
+}
+function jeter(cle: CleContenu) {
+  effacerBrouillon(compte.value, cle)
+  brouillonTrouve[cle] = null
+  garderBrouillon(cle) // Modifications faites depuis l'ouverture : gardées à leur tour
+}
+
+// Chaque modification : erreur effacée (elle reviendra à la prochaine publication si besoin), brouillon mis à jour,
+// encadré « Publié » retiré
+for (const cle of CLES) {
+  watch(() => JSON.stringify(formulaire(cle)), () => {
+    erreurs[cle] = { champ: '', message: '' }
+    garderBrouillon(cle)
+  })
+  watch(() => modifiee(cle), m => { if (m) publication[cle] = null })
+}
+
+// Formulaires remplis une fois au chargement (les formules avec la liste des packs), puis brouillon éventuel
+watch([contenusSite, packsPrets], ([contenus]) => {
+  if (!contenus) return
+  for (const cle of CLES) {
+    if (rempli[cle] || (cle === 'formules' && !packsPrets.value)) continue
+    remplir(cle, contenus)
+    chercherBrouillon(cle)
+  }
+}, { immediate: true })
+
+// --- Vue d'ensemble : état, dernière publication et alertes de chaque partie ---
+const alertes = computed(() => alertesSite({ contenus: lireReponseSite(data.value).contenus, cartesAuto: cartesAuto.value, packs: packs.value, prix: prixBase.value }))
+const etat = (cle: CleContenu) => etatPartie(!jamaisPublie(cle), modifiee(cle) || !!brouillonTrouve[cle])
+function lignePublication(cle: CleContenu): string {
+  const v = versionEnLigne(cle)
+  return v ? `Publié le ${dateHeure(v.publieLe)} par ${auteur(v)}.` : 'Jamais publié depuis cet écran.'
+}
+const resumes = computed<ResumePartie[]>(() => PARTIES.map(p => ({
+  ...p, etat: etat(p.cle), publication: lignePublication(p.cle), alertes: alertes.value[p.cle],
+})))
+const titrePartie = ref<HTMLElement | null>(null)
+const titreVueEnsemble = ref<HTMLElement | null>(null)
+// Changement de partie : haut de page, et le titre reçoit le focus (lecteurs d'écran, clavier)
+watch(partie, async (p) => {
+  await nextTick()
+  window.scrollTo({ top: 0 })
+  ;(p ? titrePartie.value : titreVueEnsemble.value)?.focus({ preventScroll: true })
+})
+
+// --- Barre de publication de la partie ouverte ---
+const nbModifications = computed(() => (partie.value && ecriture.value && rempli[partie.value] ? listeChangementsDe(partie.value).length : 0))
+const annonceBarre = computed(() => (nbModifications.value ? texteModifications(nbModifications.value) : ''))
+const bloquee = computed(() => envoi.value !== '' || (partie.value === 'photos' && televersement.value !== '')
+  || (partie.value === 'formules' && !packsPrets.value))
+const noteBarre = computed(() => {
+  if (partie.value === 'photos' && televersement.value) return 'Envoi d\'une photo en cours…'
+  if (brouillonRefuse.value) return 'Ce navigateur ne garde pas les brouillons : publiez avant de fermer la page.'
+  return 'Gardées sur cet appareil jusqu\'à la publication.'
+})
+
+// La barre apparaît à la première saisie : le champ en cours ne doit pas rester dessous.
+function garderChampVisible(barre: Element) {
+  const champ = document.activeElement
+  if (champ instanceof HTMLElement && champ.matches('input, textarea, select') && champ.getBoundingClientRect().bottom > barre.getBoundingClientRect().top) {
+    champ.scrollIntoView({ block: 'center' })
+  }
+}
+
+async function annulerModifications(cle: CleContenu) {
+  if (!ecriture.value || bloquee.value || !contenusSite.value) return
+  const n = listeChangementsDe(cle).length
+  const choix = await Swal.fire({
+    ...STYLE_SWAL,
+    icon: 'warning',
+    title: 'Annuler les modifications ?',
+    text: `${TITRES_CONTENUS[cle]} : ${texteModifications(n)} ${n > 1 ? 'seront effacées' : 'sera effacée'}, ici et sur cet appareil. Le formulaire reprend ${jamaisPublie(cle) ? 'le contenu par défaut' : 'la version en ligne'}.`,
+    showCancelButton: true, confirmButtonText: 'Annuler les modifications', cancelButtonText: 'Garder', focusCancel: true,
+  })
+  if (choix.isConfirmed && contenusSite.value) remplir(cle, contenusSite.value) // Formulaire = site : brouillon effacé
+}
+
+// --- Avertissement avant de quitter une partie, l'écran ou la page avec des modifications non publiées ---
+async function confirmerDepart(cles: CleContenu[]): Promise<boolean> {
+  const liste = cles.filter(c => ecriture.value && modifiee(c))
+  if (!liste.length) return true
+  const noms = liste.map(c => `« ${TITRES_CONTENUS[c]} »`).join(', ')
+  const { isConfirmed } = await Swal.fire({
+    ...STYLE_SWAL,
+    icon: 'warning',
+    title: 'Modifications non publiées',
+    text: `${noms} : le site ne change qu'après « Publier ». ${brouillonRefuse.value
+      ? 'Ce navigateur ne garde pas les brouillons : vos modifications seront perdues.'
+      : 'Vos modifications restent gardées sur cet appareil.'}`,
+    showCancelButton: true, confirmButtonText: 'Quitter quand même', cancelButtonText: 'Rester', focusCancel: true,
+  })
+  return isConfirmed
+}
+onBeforeRouteUpdate((to, from) => {
+  const quittee = estCleContenu(from.query.onglet) ? from.query.onglet : null
+  return !quittee || to.query.onglet === quittee || confirmerDepart([quittee])
+})
+// Session expirée : départ vers la connexion sans question (le brouillon reste gardé)
+onBeforeRouteLeave(to => to.name === 'login' || confirmerDepart(CLES))
+function avertirAvantFermeture(e: BeforeUnloadEvent) {
+  if (!CLES.some(c => ecriture.value && modifiee(c))) return
+  e.preventDefault()
+  e.returnValue = '' // Anciens navigateurs
+}
+onMounted(() => window.addEventListener('beforeunload', avertirAvantFermeture))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', avertirAvantFermeture))
+
 // Messages sur une seule ligne : Entrée ne crée pas de retour à la ligne (le serveur les refuse)
 const sansRetourLigne = (e: KeyboardEvent) => { if (e.key === 'Enter') e.preventDefault() }
 
 const champ = 'mt-1 w-full min-h-11 px-3 py-2 rounded-xl border border-creme2 bg-creme text-sm text-noir font-normal disabled:opacity-80 aria-invalid:border-red-400'
-const etiquette = 'block text-xs font-bold text-noir'
-const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl text-xs font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed'
-const boutonOnglet = (actif: boolean) => [
-  'cursor-pointer shrink-0 min-h-11 px-4 rounded-xl text-sm font-bold transition-colors',
-  actif ? 'bg-foret text-white' : 'bg-white text-foret hover:bg-creme2',
+const etiquette = 'block text-sm font-bold text-noir'
+const lienMenu = (actif: boolean) => [
+  'flex items-center gap-2 min-h-11 px-2.5 rounded-xl text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-foret',
+  actif ? 'bg-foret/10 text-foret' : 'text-noir hover:bg-creme',
 ]
-const erreurChamp = 'mt-1 text-xs font-semibold text-red-700'
+const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 </script>
 
 <template>
-  <div class="space-y-5 text-sm text-gris">
-    <div class="bg-white p-4 rounded-2xl space-y-2">
-      <h1 class="font-display font-bold text-xl text-noir flex items-center gap-2"><PanelsTopLeft class="w-5 h-5 text-foret" aria-hidden="true" /> Site public</h1>
-      <p class="text-xs">
-        Les contenus du site, modifiables sans code. Chaque publication est enregistrée dans le journal et l'historique garde les 10 dernières versions.
-        <template v-if="!ecriture"> Lecture seule : seul l'administrateur publie.</template>
-      </p>
-    </div>
+  <div class="text-sm text-gris xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start">
+    <!-- Annonces des lecteurs d'écran : toujours présentes, leur texte change -->
+    <p class="sr-only" role="status">{{ annonceBarre }}</p>
+    <p class="sr-only" role="status">{{ annonceSucces }}</p>
 
-    <div v-onglets class="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Contenus du site">
-      <button id="onglet-infos" type="button" role="tab" :aria-selected="onglet === 'infos'" aria-controls="panneau-infos" :class="boutonOnglet(onglet === 'infos')" @click="onglet = 'infos'">
-        Infos pratiques
-      </button>
-      <button id="onglet-bandeau" type="button" role="tab" :aria-selected="onglet === 'bandeau'" aria-controls="panneau-bandeau" :class="boutonOnglet(onglet === 'bandeau')" @click="onglet = 'bandeau'">
-        Bandeau d'annonce
-      </button>
-      <button id="onglet-formules" type="button" role="tab" :aria-selected="onglet === 'formules'" aria-controls="panneau-formules" :class="boutonOnglet(onglet === 'formules')" @click="onglet = 'formules'">
-        Formules
-      </button>
-      <button id="onglet-faq" type="button" role="tab" :aria-selected="onglet === 'faq'" aria-controls="panneau-faq" :class="boutonOnglet(onglet === 'faq')" @click="onglet = 'faq'">
-        Questions fréquentes
-      </button>
-      <button id="onglet-actualites" type="button" role="tab" :aria-selected="onglet === 'actualites'" aria-controls="panneau-actualites" :class="boutonOnglet(onglet === 'actualites')" @click="onglet = 'actualites'">
-        Actualités
-      </button>
-      <button id="onglet-photos" type="button" role="tab" :aria-selected="onglet === 'photos'" aria-controls="panneau-photos" :class="boutonOnglet(onglet === 'photos')" @click="onglet = 'photos'">
-        Photos
-      </button>
-      <button id="onglet-temoignages" type="button" role="tab" :aria-selected="onglet === 'temoignages'" aria-controls="panneau-temoignages" :class="boutonOnglet(onglet === 'temoignages')" @click="onglet = 'temoignages'">
-        Témoignages
-      </button>
-    </div>
+    <!-- Ordinateur : menu des parties, chacune avec sa pastille d'état -->
+    <nav aria-label="Parties du site" class="hidden xl:block sticky top-8 bg-white rounded-2xl p-2">
+      <ul class="space-y-0.5">
+        <li>
+          <RouterLink v-slot="{ href, navigate }" :to="{ query: {} }" custom>
+            <a :href="href" :class="lienMenu(!partie)" :aria-current="!partie ? 'page' : undefined" @click="navigate">
+              <LayoutGrid class="w-5 h-5 shrink-0 text-foret" aria-hidden="true" /> Votre site
+            </a>
+          </RouterLink>
+        </li>
+        <li v-for="p in resumes" :key="p.cle">
+          <RouterLink v-slot="{ href, navigate }" :to="{ query: { onglet: p.cle } }" custom>
+            <a :href="href" :class="lienMenu(partie === p.cle)" :aria-current="partie === p.cle ? 'page' : undefined" @click="navigate">
+              <PastilleEtat :etat="p.etat" />
+              <span class="flex-1 min-w-0">{{ p.titre }}</span>
+              <span v-if="p.alertes.length" class="shrink-0 inline-flex items-center gap-0.5 text-sm font-bold text-amber-800" :title="`${p.alertes.length} alerte${p.alertes.length > 1 ? 's' : ''}`">
+                <TriangleAlert class="w-3.5 h-3.5" aria-hidden="true" />{{ p.alertes.length }}<span class="sr-only"> alerte{{ p.alertes.length > 1 ? 's' : '' }}</span>
+              </span>
+            </a>
+          </RouterLink>
+        </li>
+      </ul>
+    </nav>
 
-    <p v-if="isLoading" class="bg-white rounded-2xl p-6 text-center">Chargement des contenus du site…</p>
-    <p v-else-if="isError" role="alert" class="bg-red-50 text-red-700 rounded-2xl p-6 text-center">Les contenus du site n'ont pas pu être chargés.</p>
+    <div class="space-y-4 min-w-0">
+      <div class="bg-white p-4 rounded-2xl space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="mr-auto font-display font-bold text-xl text-noir flex items-center gap-2"><PanelsTopLeft class="w-5 h-5 text-foret" aria-hidden="true" /> Site public</h1>
+          <span v-if="!ecriture" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-creme2 text-noir text-sm font-bold">
+            <Eye class="w-4 h-4" aria-hidden="true" /> Lecture seule
+          </span>
+        </div>
+        <p v-if="!partie">
+          Les contenus de l'accueil, modifiables sans code. Chaque publication est enregistrée ; l'historique garde les 10 dernières versions.
+          <template v-if="!ecriture"> Seul l'administrateur publie.</template>
+        </p>
+      </div>
 
-    <template v-else>
-      <!-- ============ INFOS PRATIQUES ============ -->
-      <section v-show="onglet === 'infos'" id="panneau-infos" role="tabpanel" aria-labelledby="onglet-infos" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
-        <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-infos" @submit.prevent="publier('infos')">
-          <div class="space-y-1">
-            <h2 id="titre-infos" class="font-bold text-noir text-base">Infos pratiques</h2>
-            <p v-if="jamaisPublie('infos')" class="text-xs p-2.5 rounded-xl bg-creme text-noir">Valeurs actuelles du site (jamais modifiées depuis l'admin)</p>
-            <p v-else-if="versions('infos')[0]" class="text-xs">Publié le {{ dateHeure(versions('infos')[0]!.publieLe) }} par {{ versions('infos')[0]!.publiePar.nom || 'un administrateur' }}.</p>
-          </div>
-          <p v-if="erreurs.infos.message && !erreurs.infos.champ" id="erreur-haut-infos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">{{ erreurs.infos.message }}</p>
+      <p v-if="isLoading" class="bg-white rounded-2xl p-6 text-center">Chargement des contenus du site…</p>
+      <p v-else-if="isError" role="alert" class="bg-red-50 text-red-700 rounded-2xl p-6 text-center">Les contenus du site n'ont pas pu être chargés.</p>
 
-          <fieldset :disabled="!ecriture" class="space-y-5 min-w-0">
-            <legend class="sr-only">Infos pratiques du site</legend>
+      <template v-else>
+        <!-- ============ VUE D'ENSEMBLE « VOTRE SITE » ============ -->
+        <section v-if="!partie" aria-labelledby="titre-vue-ensemble" class="space-y-3">
+          <h2 id="titre-vue-ensemble" ref="titreVueEnsemble" tabindex="-1" class="font-display font-bold text-lg text-noir focus:outline-none">Votre site</h2>
+          <VueEnsembleSite :parties="resumes" :ecriture="ecriture" />
+        </section>
 
-            <!-- WhatsApp -->
-            <div class="space-y-3">
-              <h3 class="text-xs font-bold text-foret uppercase tracking-wider">WhatsApp</h3>
-              <div>
-                <label :for="idChamp('whatsappNumero')" :class="etiquette">Numéro WhatsApp *</label>
-                <input :id="idChamp('whatsappNumero')" v-model="infos.whatsappNumero" type="tel" inputmode="tel" autocomplete="off" required maxlength="20" :class="champ" aria-describedby="aide-numero" v-bind="attributsErreur('infos', 'whatsappNumero')" />
-                <p id="aide-numero" class="mt-1 text-xs">229 suivi de 8 ou 10 chiffres ; espaces et « + » acceptés. Affiché : <strong class="text-noir">{{ apercuNumero || '—' }}</strong></p>
-                <p v-if="erreurDe('infos', 'whatsappNumero')" :id="`${idChamp('whatsappNumero')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'whatsappNumero') }}</p>
-              </div>
-              <div v-for="m in MESSAGES" :key="m.cle">
-                <label :for="idChamp(`messages.${m.cle}`)" :class="etiquette">Message « {{ m.libelle }} » *</label>
-                <textarea :id="idChamp(`messages.${m.cle}`)" v-model="infos.messages[m.cle]" rows="2" required maxlength="300" :class="[champ, 'resize-y']" :aria-describedby="`aide-${m.cle}`" v-bind="attributsErreur('infos', `messages.${m.cle}`)" @keydown="sansRetourLigne"></textarea>
-                <p :id="`aide-${m.cle}`" class="mt-1 text-xs flex justify-between gap-2"><span>{{ m.aide }}</span><span class="shrink-0">{{ infos.messages[m.cle].length }}/300</span></p>
-                <p v-if="erreurDe('infos', `messages.${m.cle}`)" :id="`${idChamp(`messages.${m.cle}`)}-erreur`" :class="erreurChamp">{{ erreurDe('infos', `messages.${m.cle}`) }}</p>
-              </div>
+        <!-- ============ EN-TÊTE DE LA PARTIE OUVERTE ============ -->
+        <template v-else>
+          <RouterLink v-slot="{ href, navigate }" :to="{ query: {} }" custom>
+            <a :href="href" class="xl:hidden inline-flex items-center gap-1.5 min-h-11 px-1 text-sm font-bold text-foret hover:text-savane focus-visible:outline-2 focus-visible:outline-foret rounded-lg" @click="navigate">
+              <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Votre site
+            </a>
+          </RouterLink>
+          <div class="bg-white rounded-2xl p-4 space-y-2">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 id="titre-partie" ref="titrePartie" tabindex="-1" class="mr-auto font-display font-bold text-lg text-noir focus:outline-none">{{ TITRES_CONTENUS[partie] }}</h2>
+              <PastilleEtat :etat="etat(partie)" texte />
             </div>
+            <p>{{ lignePublication(partie) }}</p>
+            <ul v-if="alertes[partie].length" class="rounded-xl border border-amber-200 bg-amber-50 p-2.5 space-y-1.5 text-amber-900">
+              <li v-for="a in alertes[partie]" :key="a" class="flex items-start gap-2">
+                <TriangleAlert class="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
+                <span class="min-w-0 break-words"><span class="sr-only">Alerte : </span>{{ a }}</span>
+              </li>
+            </ul>
+          </div>
 
-            <!-- Réseaux -->
-            <div class="space-y-3">
-              <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Réseaux sociaux</h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div v-for="r in ([{ id: 'facebook', nom: 'Facebook', exemple: 'https://www.facebook.com/…' }, { id: 'tiktok', nom: 'TikTok', exemple: 'https://www.tiktok.com/@…' }] as const)" :key="r.id" class="min-w-0">
-                  <label :for="idChamp(r.id)" :class="etiquette">{{ r.nom }}</label>
-                  <input :id="idChamp(r.id)" v-model="infos[r.id]" type="url" inputmode="url" autocomplete="off" maxlength="300" :placeholder="r.exemple" :class="champ" :aria-describedby="`aide-${r.id}`" v-bind="attributsErreur('infos', r.id)" />
-                  <p :id="`aide-${r.id}`" class="mt-1 text-xs">Vide : le lien n'apparaît plus sur le site.</p>
+          <!-- Après une publication : jusqu'à la modification suivante -->
+          <div v-if="publication[partie]" ref="boiteSucces" class="scroll-mt-20 flex items-start gap-3 rounded-2xl border border-green-200 bg-green-50 p-4 text-green-800">
+            <CircleCheck class="w-5 h-5 shrink-0 mt-0.5 text-green-700" aria-hidden="true" />
+            <div class="min-w-0">
+              <p class="font-bold">{{ texteSucces(publication[partie]!) }} Le site se met à jour d'ici 5 minutes.</p>
+              <a :href="PARTIES.find(p => p.cle === partie)!.ancre" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 min-h-11 font-bold text-foret underline underline-offset-2 hover:text-savane">
+                Voir sur le site <ExternalLink class="w-4 h-4" aria-hidden="true" /><span class="sr-only"> (nouvel onglet)</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Brouillon d'une visite précédente -->
+          <div v-if="ecriture && brouillonTrouve[partie]" class="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2 text-amber-900">
+            <p class="flex items-start gap-2 font-bold">
+              <History class="w-5 h-5 shrink-0" aria-hidden="true" /> Brouillon retrouvé (modifié le {{ dateHeure(brouillonTrouve[partie]!.modifieLe) }})
+            </p>
+            <p v-if="brouillonTrouve[partie]!.base !== (versionEnLigne(partie)?._id ?? null)">
+              Quelqu'un a publié entre-temps<template v-if="versionEnLigne(partie)"> (le {{ dateHeure(versionEnLigne(partie)!.publieLe) }} par {{ auteur(versionEnLigne(partie)!) }})</template> :
+              ce brouillon part d'une version plus ancienne. Vérifiez « Ce qui change » avant de publier.
+            </p>
+            <p v-else>Vos modifications non publiées de la dernière fois, gardées sur cet appareil.</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl bg-foret text-white font-bold hover:bg-savane focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret" @click="reprendre(partie)">Reprendre</button>
+              <button type="button" class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-amber-300 bg-white text-noir font-bold hover:bg-creme focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret" @click="jeter(partie)">Jeter</button>
+            </div>
+          </div>
+        </template>
+        <!-- ============ INFOS PRATIQUES ============ -->
+        <section v-show="partie === 'infos'" id="panneau-infos" aria-labelledby="titre-partie" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+          <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('infos')">
+            <p v-if="erreurs.infos.message && !erreurs.infos.champ" id="erreur-haut-infos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.infos.message }}</p>
+
+            <fieldset :disabled="!ecriture" class="space-y-5 min-w-0">
+              <legend class="sr-only">Infos pratiques du site</legend>
+
+              <!-- WhatsApp -->
+              <div class="space-y-3">
+                <h3 class="text-xs font-bold text-foret uppercase tracking-wider">WhatsApp</h3>
+                <div>
+                  <label :for="idChamp('whatsappNumero')" :class="etiquette">Numéro WhatsApp *</label>
+                  <input :id="idChamp('whatsappNumero')" v-model="infos.whatsappNumero" type="tel" inputmode="tel" autocomplete="off" required maxlength="20" :class="champ" aria-describedby="aide-numero" v-bind="attributsErreur('infos', 'whatsappNumero')" />
+                  <p id="aide-numero" class="mt-1 text-sm">229 suivi de 8 ou 10 chiffres ; espaces et « + » acceptés. Affiché : <strong class="text-noir">{{ apercuNumero || '—' }}</strong></p>
+                  <p v-if="erreurDe('infos', 'whatsappNumero')" :id="`${idChamp('whatsappNumero')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'whatsappNumero') }}</p>
+                </div>
+                <div v-for="m in MESSAGES" :key="m.cle">
+                  <label :for="idChamp(`messages.${m.cle}`)" :class="etiquette">Message « {{ m.libelle }} » *</label>
+                  <textarea :id="idChamp(`messages.${m.cle}`)" v-model="infos.messages[m.cle]" rows="2" required maxlength="300" :class="[champ, 'resize-y']" :aria-describedby="`aide-${m.cle}`" v-bind="attributsErreur('infos', `messages.${m.cle}`)" @keydown="sansRetourLigne"></textarea>
+                  <p :id="`aide-${m.cle}`" class="mt-1 text-sm flex justify-between gap-2"><span>{{ m.aide }}</span><span class="shrink-0">{{ infos.messages[m.cle].length }}/300</span></p>
+                  <p v-if="erreurDe('infos', `messages.${m.cle}`)" :id="`${idChamp(`messages.${m.cle}`)}-erreur`" :class="erreurChamp">{{ erreurDe('infos', `messages.${m.cle}`) }}</p>
+                </div>
+              </div>
+
+              <!-- Réseaux -->
+              <div class="space-y-3">
+                <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Réseaux sociaux</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div v-for="r in ([{ id: 'facebook', nom: 'Facebook', exemple: 'https://www.facebook.com/…' }, { id: 'tiktok', nom: 'TikTok', exemple: 'https://www.tiktok.com/@…' }] as const)" :key="r.id" class="min-w-0">
+                    <label :for="idChamp(r.id)" :class="etiquette">{{ r.nom }}</label>
+                    <input :id="idChamp(r.id)" v-model="infos[r.id]" type="url" inputmode="url" autocomplete="off" maxlength="300" :placeholder="r.exemple" :class="champ" :aria-describedby="`aide-${r.id}`" v-bind="attributsErreur('infos', r.id)" />
+                    <p :id="`aide-${r.id}`" class="mt-1 text-sm">Vide : le lien n'apparaît plus sur le site.</p>
+                    <p v-if="erreurDe('infos', r.id)" :id="`${idChamp(r.id)}-erreur`" :class="erreurChamp">{{ erreurDe('infos', r.id) }}</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Horaires -->
+              <div class="space-y-3">
+                <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Horaires de réponse</h3>
+                <fieldset :id="idChamp('horaires.jours')" tabindex="-1" :aria-describedby="erreurDe('infos', 'horaires.jours') ? `${idChamp('horaires.jours')}-erreur` : undefined">
+                  <legend :class="etiquette">Jours d'ouverture *</legend>
+                  <div class="mt-1 flex flex-wrap gap-2">
+                    <label v-for="j in JOURS_SEMAINE" :key="j" class="inline-flex items-center gap-2 min-h-11 px-3 rounded-xl border cursor-pointer text-sm text-noir capitalize" :class="infos.horaires.jours.includes(j) ? 'border-foret bg-foret/5' : 'border-creme2'">
+                      <input v-model="infos.horaires.jours" type="checkbox" :value="j" class="w-4 h-4 accent-foret" />
+                      {{ j }}
+                    </label>
+                  </div>
+                  <p v-if="erreurDe('infos', 'horaires.jours')" :id="`${idChamp('horaires.jours')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'horaires.jours') }}</p>
+                </fieldset>
+                <div class="grid grid-cols-2 gap-3 max-w-sm">
+                  <div>
+                    <label :for="idChamp('horaires.ouverture')" :class="etiquette">Ouverture *</label>
+                    <input :id="idChamp('horaires.ouverture')" v-model="infos.horaires.ouverture" type="time" required :class="champ" v-bind="attributsErreur('infos', 'horaires.ouverture')" />
+                  </div>
+                  <div>
+                    <label :for="idChamp('horaires.fermeture')" :class="etiquette">Fermeture *</label>
+                    <input :id="idChamp('horaires.fermeture')" v-model="infos.horaires.fermeture" type="time" required :class="champ" v-bind="attributsErreur('infos', 'horaires.fermeture')" />
+                  </div>
+                </div>
+                <p v-if="erreurDe('infos', 'horaires.ouverture')" :id="`${idChamp('horaires.ouverture')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'horaires.ouverture') }}</p>
+                <p v-if="erreurDe('infos', 'horaires.fermeture')" :id="`${idChamp('horaires.fermeture')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'horaires.fermeture') }}</p>
+              </div>
+
+              <!-- Livraison et paiement -->
+              <div class="space-y-3">
+                <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Livraison et paiement</h3>
+                <div>
+                  <label :for="idChamp('joursLivraison')" :class="etiquette">Jours de livraison</label>
+                  <input :id="idChamp('joursLivraison')" v-model="infos.joursLivraison" type="text" maxlength="80" autocomplete="off" placeholder="le mardi et le samedi" :class="champ" aria-describedby="aide-livraison" v-bind="attributsErreur('infos', 'joursLivraison')" />
+                  <p id="aide-livraison" class="mt-1 text-sm">Affiché : « {{ annonceLivraison(envoiInfos.joursLivraison) }} ». Vide tant que les jours ne sont pas confirmés.</p>
+                  <p v-if="erreurDe('infos', 'joursLivraison')" :id="`${idChamp('joursLivraison')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'joursLivraison') }}</p>
+                </div>
+                <div>
+                  <label :for="idChamp('paiement')" :class="etiquette">Moyens de paiement *</label>
+                  <input :id="idChamp('paiement')" v-model="infos.paiement" type="text" required maxlength="120" autocomplete="off" :class="champ" aria-describedby="aide-paiement" v-bind="attributsErreur('infos', 'paiement')" />
+                  <p id="aide-paiement" class="mt-1 text-sm">Repris dans « Vous payez à la livraison », « Comment ça marche » et la FAQ.</p>
+                  <p v-if="erreurDe('infos', 'paiement')" :id="`${idChamp('paiement')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'paiement') }}</p>
+                </div>
+              </div>
+
+              <!-- Mentions légales : champs facultatifs, une ligne vide n'est pas affichée sur le site -->
+              <div class="space-y-3">
+                <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Mentions légales</h3>
+                <div v-for="r in CHAMPS_MENTIONS" :key="r.id">
+                  <label :for="idChamp(r.id)" :class="etiquette">{{ r.libelle }}</label>
+                  <input :id="idChamp(r.id)" v-model="infos[r.id]" type="text" maxlength="120" autocomplete="off" :placeholder="r.exemple" :class="champ" :aria-describedby="`aide-${r.id}`" v-bind="attributsErreur('infos', r.id)" />
+                  <p :id="`aide-${r.id}`" class="mt-1 text-sm">{{ r.aide }} Vide : la ligne n'apparaît pas.</p>
                   <p v-if="erreurDe('infos', r.id)" :id="`${idChamp(r.id)}-erreur`" :class="erreurChamp">{{ erreurDe('infos', r.id) }}</p>
                 </div>
               </div>
-            </div>
-
-            <!-- Horaires -->
-            <div class="space-y-3">
-              <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Horaires de réponse</h3>
-              <fieldset :id="idChamp('horaires.jours')" tabindex="-1" :aria-describedby="erreurDe('infos', 'horaires.jours') ? `${idChamp('horaires.jours')}-erreur` : undefined">
-                <legend :class="etiquette">Jours d'ouverture *</legend>
-                <div class="mt-1 flex flex-wrap gap-2">
-                  <label v-for="j in JOURS_SEMAINE" :key="j" class="inline-flex items-center gap-2 min-h-11 px-3 rounded-xl border cursor-pointer text-sm text-noir capitalize" :class="infos.horaires.jours.includes(j) ? 'border-foret bg-foret/5' : 'border-creme2'">
-                    <input v-model="infos.horaires.jours" type="checkbox" :value="j" class="w-4 h-4 accent-foret" />
-                    {{ j }}
-                  </label>
-                </div>
-                <p v-if="erreurDe('infos', 'horaires.jours')" :id="`${idChamp('horaires.jours')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'horaires.jours') }}</p>
-              </fieldset>
-              <div class="grid grid-cols-2 gap-3 max-w-sm">
-                <div>
-                  <label :for="idChamp('horaires.ouverture')" :class="etiquette">Ouverture *</label>
-                  <input :id="idChamp('horaires.ouverture')" v-model="infos.horaires.ouverture" type="time" required :class="champ" v-bind="attributsErreur('infos', 'horaires.ouverture')" />
-                </div>
-                <div>
-                  <label :for="idChamp('horaires.fermeture')" :class="etiquette">Fermeture *</label>
-                  <input :id="idChamp('horaires.fermeture')" v-model="infos.horaires.fermeture" type="time" required :class="champ" v-bind="attributsErreur('infos', 'horaires.fermeture')" />
-                </div>
-              </div>
-              <p v-if="erreurDe('infos', 'horaires.ouverture')" :id="`${idChamp('horaires.ouverture')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'horaires.ouverture') }}</p>
-              <p v-if="erreurDe('infos', 'horaires.fermeture')" :id="`${idChamp('horaires.fermeture')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'horaires.fermeture') }}</p>
-            </div>
-
-            <!-- Livraison et paiement -->
-            <div class="space-y-3">
-              <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Livraison et paiement</h3>
-              <div>
-                <label :for="idChamp('joursLivraison')" :class="etiquette">Jours de livraison</label>
-                <input :id="idChamp('joursLivraison')" v-model="infos.joursLivraison" type="text" maxlength="80" autocomplete="off" placeholder="le mardi et le samedi" :class="champ" aria-describedby="aide-livraison" v-bind="attributsErreur('infos', 'joursLivraison')" />
-                <p id="aide-livraison" class="mt-1 text-xs">Affiché : « {{ annonceLivraison(envoiInfos.joursLivraison) }} ». Vide tant que les jours ne sont pas confirmés.</p>
-                <p v-if="erreurDe('infos', 'joursLivraison')" :id="`${idChamp('joursLivraison')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'joursLivraison') }}</p>
-              </div>
-              <div>
-                <label :for="idChamp('paiement')" :class="etiquette">Moyens de paiement *</label>
-                <input :id="idChamp('paiement')" v-model="infos.paiement" type="text" required maxlength="120" autocomplete="off" :class="champ" aria-describedby="aide-paiement" v-bind="attributsErreur('infos', 'paiement')" />
-                <p id="aide-paiement" class="mt-1 text-xs">Repris dans « Vous payez à la livraison », « Comment ça marche » et la FAQ.</p>
-                <p v-if="erreurDe('infos', 'paiement')" :id="`${idChamp('paiement')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'paiement') }}</p>
-              </div>
-            </div>
-
-            <!-- Mentions légales : champs facultatifs, une ligne vide n'est pas affichée sur le site -->
-            <div class="space-y-3">
-              <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Mentions légales</h3>
-              <div v-for="r in CHAMPS_MENTIONS" :key="r.id">
-                <label :for="idChamp(r.id)" :class="etiquette">{{ r.libelle }}</label>
-                <input :id="idChamp(r.id)" v-model="infos[r.id]" type="text" maxlength="120" autocomplete="off" :placeholder="r.exemple" :class="champ" :aria-describedby="`aide-${r.id}`" v-bind="attributsErreur('infos', r.id)" />
-                <p :id="`aide-${r.id}`" class="mt-1 text-xs">{{ r.aide }} Vide : la ligne n'apparaît pas.</p>
-                <p v-if="erreurDe('infos', r.id)" :id="`${idChamp(r.id)}-erreur`" :class="erreurChamp">{{ erreurDe('infos', r.id) }}</p>
-              </div>
-            </div>
-          </fieldset>
-
-          <div v-if="ecriture" class="pt-3 border-t border-creme2 space-y-2">
-            <button type="submit" :disabled="envoi !== '' || !aChange('infos')" :class="[bouton, 'w-full sm:w-auto bg-foret text-white hover:bg-savane px-5 text-sm']">
-              <Send class="w-4 h-4" aria-hidden="true" /> {{ envoi === 'infos' ? 'Publication…' : 'Publier' }}
-            </button>
-            <p v-if="nouvelleVersion.infos" role="status" class="text-xs text-foret font-semibold">{{ AVIS_CACHE }}</p>
-            <p class="text-xs">{{ aChange('infos') ? `${changementsInfos.length} changement(s) à publier.` : 'Aucun changement par rapport au site.' }}</p>
-            <p class="text-xs text-noir font-semibold">Pas de promesse de santé ni de prix non validé ; le site change dès la publication.</p>
-          </div>
-        </form>
-
-        <!-- Aperçu en direct -->
-        <aside class="bg-white rounded-2xl p-4 space-y-4 lg:sticky lg:top-4 min-w-0" aria-labelledby="titre-apercu-infos">
-          <h2 id="titre-apercu-infos" class="font-bold text-noir text-base">Aperçu</h2>
-          <div class="space-y-2">
-            <p class="text-xs font-bold text-foret uppercase tracking-wider">WhatsApp</p>
-            <p class="text-noir font-bold">{{ apercuNumero || '—' }}</p>
-            <ul class="space-y-1.5">
-              <li v-for="m in MESSAGES" :key="m.cle">
-                <a v-if="numeroValide" :href="lienEssai(envoiInfos.messages[m.cle])" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-11 text-savane font-bold hover:text-foret">
-                  <ExternalLink class="w-4 h-4 shrink-0" aria-hidden="true" /> Essayer « {{ m.libelle }} »
-                </a>
-                <span v-else class="text-xs">Numéro incomplet : lien indisponible.</span>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <p class="text-xs font-bold text-foret uppercase tracking-wider">Horaires</p>
-            <p class="text-noir">{{ apercuHoraires }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-bold text-foret uppercase tracking-wider">Livraison et paiement</p>
-            <p class="text-noir">{{ annonceLivraison(envoiInfos.joursLivraison) }}</p>
-            <p class="text-noir">Vous payez à la livraison : {{ envoiInfos.paiement || '—' }}, une fois vos vivres reçus.</p>
-          </div>
-          <div>
-            <p class="text-xs font-bold text-foret uppercase tracking-wider">Réseaux sociaux</p>
-            <ul class="text-noir">
-              <li v-for="r in ([{ nom: 'Facebook', url: envoiInfos.facebook }, { nom: 'TikTok', url: envoiInfos.tiktok }])" :key="r.nom" class="break-all">
-                {{ r.nom }} : <a v-if="r.url" :href="r.url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-11 text-savane font-semibold underline underline-offset-2">{{ r.url }}</a><span v-else class="text-gris">masqué</span>
-              </li>
-            </ul>
-          </div>
-        </aside>
-
-        <!-- Historique -->
-        <HistoriqueVersions cle="infos" :versions="versions('infos')" :ecriture="ecriture" :occupe="envoi !== ''" class="lg:col-span-2" @voir="voir('infos', $event)" @revenir="revenir('infos', $event)" />
-      </section>
-
-      <!-- ============ BANDEAU D'ANNONCE ============ -->
-      <section v-show="onglet === 'bandeau'" id="panneau-bandeau" role="tabpanel" aria-labelledby="onglet-bandeau" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
-        <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-bandeau" @submit.prevent="publier('bandeau')">
-          <div class="space-y-1">
-            <h2 id="titre-bandeau" class="font-bold text-noir text-base">Bandeau d'annonce</h2>
-            <p v-if="jamaisPublie('bandeau')" class="text-xs p-2.5 rounded-xl bg-creme text-noir">Valeurs actuelles du site (jamais modifiées depuis l'admin)</p>
-            <p v-else-if="versions('bandeau')[0]" class="text-xs">Publié le {{ dateHeure(versions('bandeau')[0]!.publieLe) }} par {{ versions('bandeau')[0]!.publiePar.nom || 'un administrateur' }}.</p>
-            <p class="text-xs">Barre en bas de l'écran, sur les pages publiques seulement ; le visiteur peut la fermer.</p>
-          </div>
-          <p v-if="erreurs.bandeau.message && !erreurs.bandeau.champ" id="erreur-haut-bandeau" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">{{ erreurs.bandeau.message }}</p>
-
-          <fieldset :disabled="!ecriture" class="space-y-4 min-w-0">
-            <legend class="sr-only">Bandeau d'annonce du site</legend>
-            <label :for="idChamp('actif')" class="flex items-center gap-3 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.actif ? 'border-foret bg-foret/5' : 'border-creme2'">
-              <input :id="idChamp('actif')" v-model="bandeau.actif" type="checkbox" class="w-5 h-5 accent-foret" />
-              <span><strong class="text-noir">Afficher le bandeau</strong><span class="block text-xs">{{ periodeBandeau(envoiBandeau) }}</span></span>
-            </label>
-
-            <div>
-              <label :for="idChamp('message')" :class="etiquette">Message{{ bandeau.actif ? ' *' : '' }}</label>
-              <textarea :id="idChamp('message')" v-model="bandeau.message" rows="2" maxlength="160" :required="bandeau.actif" :class="[champ, 'resize-y']" aria-describedby="aide-message-bandeau" placeholder="Livraisons du 24 décembre : commandez avant le 20." v-bind="attributsErreur('bandeau', 'message')" @keydown="sansRetourLigne"></textarea>
-              <p id="aide-message-bandeau" class="mt-1 text-xs flex justify-between gap-2"><span>Court et clair, sans promesse non validée.</span><span class="shrink-0">{{ bandeau.message.length }}/160</span></p>
-              <p v-if="erreurDe('bandeau', 'message')" :id="`${idChamp('message')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'message') }}</p>
-            </div>
-
-            <fieldset :id="idChamp('ton')" tabindex="-1">
-              <legend :class="etiquette">Ton</legend>
-              <div class="mt-1 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
-                <label class="flex items-center gap-2 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.ton === 'info' ? 'border-foret bg-foret/5' : 'border-creme2'">
-                  <input v-model="bandeau.ton" type="radio" value="info" name="ton-bandeau" class="w-4 h-4 accent-foret" />
-                  <span class="w-4 h-4 rounded-full bg-foret shrink-0" aria-hidden="true"></span>
-                  <span><strong class="text-noir">Info</strong><span class="block text-xs">Fond vert forêt</span></span>
-                </label>
-                <label class="flex items-center gap-2 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.ton === 'important' ? 'border-foret bg-foret/5' : 'border-creme2'">
-                  <input v-model="bandeau.ton" type="radio" value="important" name="ton-bandeau" class="w-4 h-4 accent-foret" />
-                  <span class="w-4 h-4 rounded-full bg-or shrink-0" aria-hidden="true"></span>
-                  <span><strong class="text-noir">Important</strong><span class="block text-xs">Fond or</span></span>
-                </label>
-              </div>
-              <p v-if="erreurDe('bandeau', 'ton')" :id="`${idChamp('ton')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'ton') }}</p>
             </fieldset>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="min-w-0">
-                <label :for="idChamp('lien')" :class="etiquette">Lien</label>
-                <input :id="idChamp('lien')" v-model="bandeau.lien" type="text" inputmode="url" maxlength="300" autocomplete="off" placeholder="/blog ou https://wa.me/229…" :class="champ" aria-describedby="aide-lien-bandeau" v-bind="attributsErreur('bandeau', 'lien')" />
-                <p id="aide-lien-bandeau" class="mt-1 text-xs">Facultatif : une page du site (commence par /) ou une adresse https://wa.me/…</p>
-                <p v-if="erreurDe('bandeau', 'lien')" :id="`${idChamp('lien')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'lien') }}</p>
-              </div>
-              <div class="min-w-0">
-                <label :for="idChamp('texteLien')" :class="etiquette">Texte du lien{{ bandeau.lien ? ' *' : '' }}</label>
-                <input :id="idChamp('texteLien')" v-model="bandeau.texteLien" type="text" maxlength="40" autocomplete="off" :required="!!bandeau.lien" placeholder="En savoir plus" :class="champ" v-bind="attributsErreur('bandeau', 'texteLien')" />
-                <p v-if="erreurDe('bandeau', 'texteLien')" :id="`${idChamp('texteLien')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'texteLien') }}</p>
-              </div>
+            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Pas de promesse de santé ni de prix non validé ; le site change dès la publication.</p>
+          </form>
+
+          <!-- Aperçu en direct -->
+          <aside class="bg-white rounded-2xl p-4 space-y-4 lg:sticky lg:top-4 min-w-0" aria-labelledby="titre-apercu-infos">
+            <h3 id="titre-apercu-infos" class="font-bold text-noir text-base">Aperçu</h3>
+            <div class="space-y-2">
+              <p class="text-xs font-bold text-foret uppercase tracking-wider">WhatsApp</p>
+              <p class="text-noir font-bold">{{ apercuNumero || '—' }}</p>
+              <ul class="space-y-1.5">
+                <li v-for="m in MESSAGES" :key="m.cle">
+                  <a v-if="numeroValide" :href="lienEssai(envoiInfos.messages[m.cle])" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-11 text-savane font-bold hover:text-foret">
+                    <ExternalLink class="w-4 h-4 shrink-0" aria-hidden="true" /> Essayer « {{ m.libelle }} »
+                  </a>
+                  <span v-else class="text-sm">Numéro incomplet : lien indisponible.</span>
+                </li>
+              </ul>
             </div>
-
-            <div class="grid grid-cols-2 gap-3 max-w-sm">
-              <div>
-                <label :for="idChamp('debut')" :class="etiquette">Début</label>
-                <input :id="idChamp('debut')" v-model="bandeau.debut" type="date" :max="bandeau.fin || undefined" :class="champ" v-bind="attributsErreur('bandeau', 'debut')" />
-              </div>
-              <div>
-                <label :for="idChamp('fin')" :class="etiquette">Fin</label>
-                <input :id="idChamp('fin')" v-model="bandeau.fin" type="date" :min="bandeau.debut || undefined" :class="champ" v-bind="attributsErreur('bandeau', 'fin')" />
-              </div>
+            <div>
+              <p class="text-xs font-bold text-foret uppercase tracking-wider">Horaires</p>
+              <p class="text-noir">{{ apercuHoraires }}</p>
             </div>
-            <p class="text-xs -mt-2">Facultatives, jours inclus, heure de Cotonou.</p>
-            <p v-if="erreurDe('bandeau', 'debut')" :id="`${idChamp('debut')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'debut') }}</p>
-            <p v-if="erreurDe('bandeau', 'fin')" :id="`${idChamp('fin')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'fin') }}</p>
-          </fieldset>
+            <div>
+              <p class="text-xs font-bold text-foret uppercase tracking-wider">Livraison et paiement</p>
+              <p class="text-noir">{{ annonceLivraison(envoiInfos.joursLivraison) }}</p>
+              <p class="text-noir">Vous payez à la livraison : {{ envoiInfos.paiement || '—' }}, une fois vos vivres reçus.</p>
+            </div>
+            <div>
+              <p class="text-xs font-bold text-foret uppercase tracking-wider">Réseaux sociaux</p>
+              <ul class="text-noir">
+                <li v-for="r in ([{ nom: 'Facebook', url: envoiInfos.facebook }, { nom: 'TikTok', url: envoiInfos.tiktok }])" :key="r.nom" class="break-all">
+                  {{ r.nom }} : <a v-if="r.url" :href="r.url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-11 text-savane font-semibold underline underline-offset-2">{{ r.url }}</a><span v-else class="text-gris">masqué</span>
+                </li>
+              </ul>
+            </div>
+          </aside>
 
-          <div v-if="ecriture" class="pt-3 border-t border-creme2 space-y-2">
-            <button type="submit" :disabled="envoi !== '' || !aChange('bandeau')" :class="[bouton, 'w-full sm:w-auto bg-foret text-white hover:bg-savane px-5 text-sm']">
-              <Send class="w-4 h-4" aria-hidden="true" /> {{ envoi === 'bandeau' ? 'Publication…' : 'Publier' }}
-            </button>
-            <p v-if="nouvelleVersion.bandeau" role="status" class="text-xs text-foret font-semibold">{{ AVIS_CACHE }}</p>
-            <p class="text-xs">{{ aChange('bandeau') ? `${changementsBandeau.length} changement(s) à publier.` : 'Aucun changement par rapport au site.' }}</p>
-            <p class="text-xs text-noir font-semibold">Pas de promesse de santé ni de prix non validé ; le site change dès la publication.</p>
+          <!-- Historique -->
+          <HistoriqueVersions cle="infos" :versions="versions('infos')" :ecriture="ecriture" :occupe="envoi !== ''" class="lg:col-span-2" @voir="voir('infos', $event)" @revenir="revenir('infos', $event)" />
+        </section>
+
+        <!-- ============ BANDEAU D'ANNONCE ============ -->
+        <section v-show="partie === 'bandeau'" id="panneau-bandeau" aria-labelledby="titre-partie" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+          <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('bandeau')">
+            <p>Barre en bas de l'écran, sur les pages publiques seulement ; le visiteur peut la fermer.</p>
+            <p v-if="erreurs.bandeau.message && !erreurs.bandeau.champ" id="erreur-haut-bandeau" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.bandeau.message }}</p>
+
+            <fieldset :disabled="!ecriture" class="space-y-4 min-w-0">
+              <legend class="sr-only">Bandeau d'annonce du site</legend>
+              <label :for="idChamp('actif')" class="flex items-center gap-3 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.actif ? 'border-foret bg-foret/5' : 'border-creme2'">
+                <input :id="idChamp('actif')" v-model="bandeau.actif" type="checkbox" class="w-5 h-5 accent-foret" />
+                <span><strong class="text-noir">Afficher le bandeau</strong><span class="block text-sm">{{ periodeBandeau(envoiBandeau) }}</span></span>
+              </label>
+
+              <div>
+                <label :for="idChamp('message')" :class="etiquette">Message{{ bandeau.actif ? ' *' : '' }}</label>
+                <textarea :id="idChamp('message')" v-model="bandeau.message" rows="2" maxlength="160" :required="bandeau.actif" :class="[champ, 'resize-y']" aria-describedby="aide-message-bandeau" placeholder="Livraisons du 24 décembre : commandez avant le 20." v-bind="attributsErreur('bandeau', 'message')" @keydown="sansRetourLigne"></textarea>
+                <p id="aide-message-bandeau" class="mt-1 text-sm flex justify-between gap-2"><span>Court et clair, sans promesse non validée.</span><span class="shrink-0">{{ bandeau.message.length }}/160</span></p>
+                <p v-if="erreurDe('bandeau', 'message')" :id="`${idChamp('message')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'message') }}</p>
+              </div>
+
+              <fieldset :id="idChamp('ton')" tabindex="-1">
+                <legend :class="etiquette">Ton</legend>
+                <div class="mt-1 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+                  <label class="flex items-center gap-2 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.ton === 'info' ? 'border-foret bg-foret/5' : 'border-creme2'">
+                    <input v-model="bandeau.ton" type="radio" value="info" name="ton-bandeau" class="w-4 h-4 accent-foret" />
+                    <span class="w-4 h-4 rounded-full bg-foret shrink-0" aria-hidden="true"></span>
+                    <span><strong class="text-noir">Info</strong><span class="block text-sm">Fond vert forêt</span></span>
+                  </label>
+                  <label class="flex items-center gap-2 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.ton === 'important' ? 'border-foret bg-foret/5' : 'border-creme2'">
+                    <input v-model="bandeau.ton" type="radio" value="important" name="ton-bandeau" class="w-4 h-4 accent-foret" />
+                    <span class="w-4 h-4 rounded-full bg-or shrink-0" aria-hidden="true"></span>
+                    <span><strong class="text-noir">Important</strong><span class="block text-sm">Fond or</span></span>
+                  </label>
+                </div>
+                <p v-if="erreurDe('bandeau', 'ton')" :id="`${idChamp('ton')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'ton') }}</p>
+              </fieldset>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="min-w-0">
+                  <label :for="idChamp('lien')" :class="etiquette">Lien</label>
+                  <input :id="idChamp('lien')" v-model="bandeau.lien" type="text" inputmode="url" maxlength="300" autocomplete="off" placeholder="/blog ou https://wa.me/229…" :class="champ" aria-describedby="aide-lien-bandeau" v-bind="attributsErreur('bandeau', 'lien')" />
+                  <p id="aide-lien-bandeau" class="mt-1 text-sm">Facultatif : une page du site (commence par /) ou une adresse https://wa.me/…</p>
+                  <p v-if="erreurDe('bandeau', 'lien')" :id="`${idChamp('lien')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'lien') }}</p>
+                </div>
+                <div class="min-w-0">
+                  <label :for="idChamp('texteLien')" :class="etiquette">Texte du lien{{ bandeau.lien ? ' *' : '' }}</label>
+                  <input :id="idChamp('texteLien')" v-model="bandeau.texteLien" type="text" maxlength="40" autocomplete="off" :required="!!bandeau.lien" placeholder="En savoir plus" :class="champ" v-bind="attributsErreur('bandeau', 'texteLien')" />
+                  <p v-if="erreurDe('bandeau', 'texteLien')" :id="`${idChamp('texteLien')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'texteLien') }}</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 max-w-sm">
+                <div>
+                  <label :for="idChamp('debut')" :class="etiquette">Début</label>
+                  <input :id="idChamp('debut')" v-model="bandeau.debut" type="date" :max="bandeau.fin || undefined" :class="champ" v-bind="attributsErreur('bandeau', 'debut')" />
+                </div>
+                <div>
+                  <label :for="idChamp('fin')" :class="etiquette">Fin</label>
+                  <input :id="idChamp('fin')" v-model="bandeau.fin" type="date" :min="bandeau.debut || undefined" :class="champ" v-bind="attributsErreur('bandeau', 'fin')" />
+                </div>
+              </div>
+              <p class="text-sm -mt-2">Facultatives, jours inclus, heure de Cotonou.</p>
+              <p v-if="erreurDe('bandeau', 'debut')" :id="`${idChamp('debut')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'debut') }}</p>
+              <p v-if="erreurDe('bandeau', 'fin')" :id="`${idChamp('fin')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'fin') }}</p>
+            </fieldset>
+
+            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Pas de promesse de santé ni de prix non validé ; le site change dès la publication.</p>
+          </form>
+
+          <aside class="bg-white rounded-2xl p-4 space-y-3 lg:sticky lg:top-4 min-w-0" aria-labelledby="titre-apercu-bandeau">
+            <h3 id="titre-apercu-bandeau" class="font-bold text-noir text-base">Aperçu</h3>
+            <BandeauAnnonce :bandeau="apercuBandeau" apercu />
+            <p>{{ periodeBandeau(envoiBandeau) }}</p>
+          </aside>
+
+          <HistoriqueVersions cle="bandeau" :versions="versions('bandeau')" :ecriture="ecriture" :occupe="envoi !== ''" class="lg:col-span-2" @voir="voir('bandeau', $event)" @revenir="revenir('bandeau', $event)" />
+        </section>
+
+        <!-- ============ FORMULES ============ -->
+        <section v-show="partie === 'formules'" id="panneau-formules" aria-labelledby="titre-partie" class="space-y-4">
+          <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('formules')">
+            <div class="space-y-1">
+              <p>Cartes de l'accueil, une par pack de la base : affichage, place, emoji, couleur, niveau et textes. Le nom du pack et son prix viennent de la base (écran « Formules et prix ») ; un pack ouvert à la commande sans carte réglée ici s'affiche avec une carte automatique, créée d'après le pack.</p>
+            </div>
+            <p v-if="erreurs.formules.message && !erreurs.formules.champ" id="erreur-haut-formules" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.formules.message }}</p>
+
+            <p v-if="erreurPacks" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">La liste des packs n'a pas pu être chargée : rechargez la page avant de modifier les cartes.</p>
+            <p v-else-if="!packsPrets" role="status" class="text-sm">Chargement des packs…</p>
+            <fieldset v-else :disabled="!ecriture" class="min-w-0">
+              <legend class="sr-only">Cartes des formules du site</legend>
+              <OngletFormules v-model:textes="formules" :packs="packsCartes" :prix="prixBase" :cartes-auto="cartesAuto" :erreur="erreurs.formules" />
+            </fieldset>
+
+            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Repas et heures : des estimations, pas des promesses. Pas de promesse de santé.</p>
+          </form>
+
+          <HistoriqueVersions cle="formules" :versions="versions('formules')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('formules', $event)" @revenir="revenir('formules', $event)" />
+        </section>
+        <!-- ============ QUESTIONS FRÉQUENTES ============ -->
+        <section v-show="partie === 'faq'" id="panneau-faq" aria-labelledby="titre-partie" class="space-y-4">
+          <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('faq')">
+            <p>Section « Vous vous demandez… » de l'accueil, reprise pour Google. Touchez une question pour la modifier.</p>
+            <p v-if="erreurs.faq.message && !erreurs.faq.champ" id="erreur-haut-faq" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.faq.message }}</p>
+
+            <OngletFaq v-model:questions="faq" :erreur="erreurs.faq" :lecture-seule="!ecriture" :valeurs="variables" />
+
+            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
+          </form>
+
+          <HistoriqueVersions cle="faq" :versions="versions('faq')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('faq', $event)" @revenir="revenir('faq', $event)" />
+        </section>
+
+        <!-- ============ ACTUALITÉS ============ -->
+        <section v-show="partie === 'actualites'" id="panneau-actualites" aria-labelledby="titre-partie" class="space-y-4">
+          <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('actualites')">
+            <p>Section « Ahitché en ce moment » de l'accueil : trois cartes au plus.<template v-if="jamaisPublie('actualites')"> Tant que rien n'est publié, la carte « Suivez-nous » suit les réseaux des Infos pratiques ; une fois publiée, elle garde le texte et le lien saisis ici.</template></p>
+            <p v-if="erreurs.actualites.message && !erreurs.actualites.champ" id="erreur-haut-actualites" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.actualites.message }}</p>
+
+            <OngletActualites v-model:cartes="actualites" :erreur="erreurs.actualites" :lecture-seule="!ecriture" :valeurs="variables" />
+
+            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
+          </form>
+
+          <HistoriqueVersions cle="actualites" :versions="versions('actualites')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('actualites', $event)" @revenir="revenir('actualites', $event)" />
+        </section>
+
+        <!-- ============ PHOTOS DE LA FRISE ============ -->
+        <section v-show="partie === 'photos'" id="panneau-photos" aria-labelledby="titre-partie" class="space-y-4">
+          <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('photos')">
+            <p>Les 5 photos de la section « De la ferme à votre porte » de l'accueil. La photo du haut de l'accueil reste fixe : c'est elle qui s'affiche en premier sur téléphone.</p>
+            <p v-if="erreurs.photos.message && !erreurs.photos.champ" id="erreur-haut-photos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.photos.message }}</p>
+
+            <OngletPhotos v-model:photos="photos" v-model:televersement="televersement" :publiees="photosDuSite" :erreur="erreurs.photos" :lecture-seule="!ecriture" />
+
+            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des photos prises par l'équipe Ahitché, ou fournies avec l'accord écrit de leur auteur et des personnes visibles ; le site change dès la publication.</p>
+          </form>
+
+          <HistoriqueVersions cle="photos" :versions="versions('photos')" :ecriture="ecriture" :occupe="envoi !== '' || televersement !== ''" @voir="voir('photos', $event)" @revenir="revenir('photos', $event)" />
+        </section>
+
+        <!-- ============ TÉMOIGNAGES ============ -->
+        <section v-show="partie === 'temoignages'" id="panneau-temoignages" aria-labelledby="titre-partie" class="space-y-4">
+          <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('temoignages')">
+            <p>Section « Ce que disent nos clients » de l'accueil : ces témoignages s'affichent après les avis publiés depuis les espaces clients. Six au plus.</p>
+            <p v-if="erreurs.temoignages.message && !erreurs.temoignages.champ" id="erreur-haut-temoignages" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.temoignages.message }}</p>
+
+            <OngletTemoignages v-model:temoignages="temoignages" :erreur="erreurs.temoignages" :lecture-seule="!ecriture" />
+
+            <p class="pt-3 border-t border-creme2 text-noir font-semibold">
+              Uniquement des avis réels, dont la personne a validé le texte et accepté la publication (date de l'accord obligatoire). Les avis des clients se gèrent dans
+              <RouterLink to="/dashboard/admin/avis" class="inline-flex items-center min-h-11 text-savane underline underline-offset-2 hover:text-foret">« Avis clients »</RouterLink>.
+            </p>
+          </form>
+
+          <HistoriqueVersions cle="temoignages" :versions="versions('temoignages')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('temoignages', $event)" @revenir="revenir('temoignages', $event)" />
+        </section>
+
+        <!-- ============ BARRE DE PUBLICATION ============ -->
+        <!-- Collée en bas de l'écran, au-dessus de la barre du bas de l'admin sur téléphone ; à la fin de la page, elle
+             se range sous le dernier champ au lieu de le couvrir -->
+        <Transition
+          enter-active-class="transition duration-200 ease-out motion-reduce:transition-none"
+          enter-from-class="opacity-0 translate-y-2"
+          leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
+          leave-to-class="opacity-0 translate-y-2"
+          @after-enter="garderChampVisible"
+        >
+          <div v-if="partie && nbModifications" class="sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-4">
+            <div class="bg-foret text-white rounded-2xl shadow-lg p-3 flex flex-wrap items-center gap-2" role="region" aria-label="Publication">
+              <p class="basis-full sm:basis-auto sm:flex-1 min-w-0">
+                <span class="flex items-center gap-2 font-bold"><PenLine class="w-4 h-4 shrink-0" aria-hidden="true" /> {{ annonceBarre }}</span>
+                <span class="block text-white/85">{{ noteBarre }}</span>
+              </p>
+              <button
+                type="button" :disabled="bloquee"
+                class="cursor-pointer flex-1 sm:flex-none inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-white/50 font-bold hover:bg-white/10 disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-or"
+                @click="annulerModifications(partie)"
+              >
+                Annuler
+              </button>
+              <button
+                type="button" :disabled="bloquee"
+                class="cursor-pointer flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 min-h-11 px-5 rounded-xl bg-or text-noir font-bold hover:bg-or-deep disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                @click="publier(partie)"
+              >
+                <Send class="w-4 h-4" aria-hidden="true" /> {{ envoi === partie ? 'Publication…' : 'Publier' }}
+              </button>
+            </div>
           </div>
-        </form>
-
-        <aside class="bg-white rounded-2xl p-4 space-y-3 lg:sticky lg:top-4 min-w-0" aria-labelledby="titre-apercu-bandeau">
-          <h2 id="titre-apercu-bandeau" class="font-bold text-noir text-base">Aperçu</h2>
-          <BandeauAnnonce :bandeau="apercuBandeau" apercu />
-          <p class="text-xs">{{ periodeBandeau(envoiBandeau) }}</p>
-        </aside>
-
-        <HistoriqueVersions cle="bandeau" :versions="versions('bandeau')" :ecriture="ecriture" :occupe="envoi !== ''" class="lg:col-span-2" @voir="voir('bandeau', $event)" @revenir="revenir('bandeau', $event)" />
-      </section>
-
-      <!-- ============ FORMULES ============ -->
-      <section v-show="onglet === 'formules'" id="panneau-formules" role="tabpanel" aria-labelledby="onglet-formules" class="space-y-4">
-        <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-formules" @submit.prevent="publier('formules')">
-          <div class="space-y-1">
-            <h2 id="titre-formules" class="font-bold text-noir text-base">Formules</h2>
-            <p v-if="jamaisPublie('formules')" class="text-xs p-2.5 rounded-xl bg-creme text-noir">Valeurs actuelles du site (jamais modifiées depuis l'admin)</p>
-            <p v-else-if="versions('formules')[0]" class="text-xs">Publié le {{ dateHeure(versions('formules')[0]!.publieLe) }} par {{ versions('formules')[0]!.publiePar.nom || 'un administrateur' }}.</p>
-            <p class="text-xs">Cartes de l'accueil, une par pack de la base : affichage, place, emoji, couleur, niveau et textes. Le nom du pack et son prix viennent de la base (écran « Formules et prix ») ; un pack ouvert à la commande sans carte réglée ici s'affiche avec une carte automatique, créée d'après le pack.</p>
-          </div>
-          <p v-if="erreurs.formules.message && !erreurs.formules.champ" id="erreur-haut-formules" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">{{ erreurs.formules.message }}</p>
-
-          <p v-if="erreurPacks" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">La liste des packs n'a pas pu être chargée : rechargez la page avant de modifier les cartes.</p>
-          <p v-else-if="!packsPrets" role="status" class="text-xs">Chargement des packs…</p>
-          <fieldset v-else :disabled="!ecriture" class="min-w-0">
-            <legend class="sr-only">Cartes des formules du site</legend>
-            <OngletFormules v-model:textes="formules" :packs="packsCartes" :prix="prixBase" :cartes-auto="cartesAuto" :erreur="erreurs.formules" />
-          </fieldset>
-
-          <div v-if="ecriture" class="pt-3 border-t border-creme2 space-y-2">
-            <button type="submit" :disabled="envoi !== '' || !packsPrets || !aChange('formules')" :class="[bouton, 'w-full sm:w-auto bg-foret text-white hover:bg-savane px-5 text-sm']">
-              <Send class="w-4 h-4" aria-hidden="true" /> {{ envoi === 'formules' ? 'Publication…' : 'Publier' }}
-            </button>
-            <p v-if="nouvelleVersion.formules" role="status" class="text-xs text-foret font-semibold">{{ AVIS_CACHE }}</p>
-            <p class="text-xs">{{ aChange('formules') ? `${changementsFormules.length} changement(s) à publier.` : 'Aucun changement par rapport au site.' }}</p>
-            <p class="text-xs text-noir font-semibold">Repas et heures : des estimations, pas des promesses. Pas de promesse de santé.</p>
-          </div>
-        </form>
-
-        <HistoriqueVersions cle="formules" :versions="versions('formules')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('formules', $event)" @revenir="revenir('formules', $event)" />
-      </section>
-      <!-- ============ QUESTIONS FRÉQUENTES ============ -->
-      <section v-show="onglet === 'faq'" id="panneau-faq" role="tabpanel" aria-labelledby="onglet-faq" class="space-y-4">
-        <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-faq" @submit.prevent="publier('faq')">
-          <div class="space-y-1">
-            <h2 id="titre-faq" class="font-bold text-noir text-base">Questions fréquentes</h2>
-            <p v-if="jamaisPublie('faq')" class="text-xs p-2.5 rounded-xl bg-creme text-noir">Valeurs actuelles du site (jamais modifiées depuis l'admin)</p>
-            <p v-else-if="versions('faq')[0]" class="text-xs">Publié le {{ dateHeure(versions('faq')[0]!.publieLe) }} par {{ versions('faq')[0]!.publiePar.nom || 'un administrateur' }}.</p>
-            <p class="text-xs">Section « Vous vous demandez… » de l'accueil, reprise pour Google. Touchez une question pour la modifier.</p>
-          </div>
-          <p v-if="erreurs.faq.message && !erreurs.faq.champ" id="erreur-haut-faq" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">{{ erreurs.faq.message }}</p>
-
-          <OngletFaq v-model:questions="faq" :erreur="erreurs.faq" :lecture-seule="!ecriture" :valeurs="variables" />
-
-          <div v-if="ecriture" class="pt-3 border-t border-creme2 space-y-2">
-            <button type="submit" :disabled="envoi !== '' || !aChange('faq')" :class="[bouton, 'w-full sm:w-auto bg-foret text-white hover:bg-savane px-5 text-sm']">
-              <Send class="w-4 h-4" aria-hidden="true" /> {{ envoi === 'faq' ? 'Publication…' : 'Publier' }}
-            </button>
-            <p v-if="nouvelleVersion.faq" role="status" class="text-xs text-foret font-semibold">{{ AVIS_CACHE }}</p>
-            <p class="text-xs">{{ aChange('faq') ? `${listeChangementsDe('faq').length} changement(s) à publier.` : 'Aucun changement par rapport au site.' }}</p>
-            <p class="text-xs text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
-          </div>
-        </form>
-
-        <HistoriqueVersions cle="faq" :versions="versions('faq')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('faq', $event)" @revenir="revenir('faq', $event)" />
-      </section>
-
-      <!-- ============ ACTUALITÉS ============ -->
-      <section v-show="onglet === 'actualites'" id="panneau-actualites" role="tabpanel" aria-labelledby="onglet-actualites" class="space-y-4">
-        <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-actualites" @submit.prevent="publier('actualites')">
-          <div class="space-y-1">
-            <h2 id="titre-actualites" class="font-bold text-noir text-base">Actualités</h2>
-            <p v-if="jamaisPublie('actualites')" class="text-xs p-2.5 rounded-xl bg-creme text-noir">Valeurs actuelles du site (jamais modifiées depuis l'admin)</p>
-            <p v-else-if="versions('actualites')[0]" class="text-xs">Publié le {{ dateHeure(versions('actualites')[0]!.publieLe) }} par {{ versions('actualites')[0]!.publiePar.nom || 'un administrateur' }}.</p>
-            <p class="text-xs">Section « Ahitché en ce moment » de l'accueil : trois cartes au plus.<template v-if="jamaisPublie('actualites')"> Tant que rien n'est publié, la carte « Suivez-nous » suit les réseaux des Infos pratiques ; une fois publiée, elle garde le texte et le lien saisis ici.</template></p>
-          </div>
-          <p v-if="erreurs.actualites.message && !erreurs.actualites.champ" id="erreur-haut-actualites" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">{{ erreurs.actualites.message }}</p>
-
-          <OngletActualites v-model:cartes="actualites" :erreur="erreurs.actualites" :lecture-seule="!ecriture" :valeurs="variables" />
-
-          <div v-if="ecriture" class="pt-3 border-t border-creme2 space-y-2">
-            <button type="submit" :disabled="envoi !== '' || !aChange('actualites')" :class="[bouton, 'w-full sm:w-auto bg-foret text-white hover:bg-savane px-5 text-sm']">
-              <Send class="w-4 h-4" aria-hidden="true" /> {{ envoi === 'actualites' ? 'Publication…' : 'Publier' }}
-            </button>
-            <p v-if="nouvelleVersion.actualites" role="status" class="text-xs text-foret font-semibold">{{ AVIS_CACHE }}</p>
-            <p class="text-xs">{{ aChange('actualites') ? `${listeChangementsDe('actualites').length} changement(s) à publier.` : 'Aucun changement par rapport au site.' }}</p>
-            <p class="text-xs text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
-          </div>
-        </form>
-
-        <HistoriqueVersions cle="actualites" :versions="versions('actualites')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('actualites', $event)" @revenir="revenir('actualites', $event)" />
-      </section>
-
-      <!-- ============ PHOTOS DE LA FRISE ============ -->
-      <section v-show="onglet === 'photos'" id="panneau-photos" role="tabpanel" aria-labelledby="onglet-photos" class="space-y-4">
-        <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-photos" @submit.prevent="publier('photos')">
-          <div class="space-y-1">
-            <h2 id="titre-photos" class="font-bold text-noir text-base">Photos de la frise</h2>
-            <p v-if="jamaisPublie('photos')" class="text-xs p-2.5 rounded-xl bg-creme text-noir">Valeurs actuelles du site (jamais modifiées depuis l'admin)</p>
-            <p v-else-if="versions('photos')[0]" class="text-xs">Publié le {{ dateHeure(versions('photos')[0]!.publieLe) }} par {{ versions('photos')[0]!.publiePar.nom || 'un administrateur' }}.</p>
-            <p class="text-xs">Les 5 photos de la section « De la ferme à votre porte » de l'accueil. La photo du haut de l'accueil reste fixe : c'est elle qui s'affiche en premier sur téléphone.</p>
-          </div>
-          <p v-if="erreurs.photos.message && !erreurs.photos.champ" id="erreur-haut-photos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">{{ erreurs.photos.message }}</p>
-
-          <OngletPhotos v-model:photos="photos" v-model:televersement="televersement" :publiees="photosDuSite" :erreur="erreurs.photos" :lecture-seule="!ecriture" />
-
-          <div v-if="ecriture" class="pt-3 border-t border-creme2 space-y-2">
-            <button type="submit" :disabled="envoi !== '' || televersement !== '' || !aChange('photos')" :class="[bouton, 'w-full sm:w-auto bg-foret text-white hover:bg-savane px-5 text-sm']">
-              <Send class="w-4 h-4" aria-hidden="true" /> {{ envoi === 'photos' ? 'Publication…' : 'Publier' }}
-            </button>
-            <p v-if="nouvelleVersion.photos" role="status" class="text-xs text-foret font-semibold">{{ AVIS_CACHE }}</p>
-            <p class="text-xs">{{ televersement ? 'Envoi d\'une photo en cours…' : aChange('photos') ? `${listeChangementsDe('photos').length} changement(s) à publier.` : 'Aucun changement par rapport au site.' }}</p>
-            <p class="text-xs text-noir font-semibold">Uniquement des photos prises par l'équipe Ahitché, ou fournies avec l'accord écrit de leur auteur et des personnes visibles ; le site change dès la publication.</p>
-          </div>
-        </form>
-
-        <HistoriqueVersions cle="photos" :versions="versions('photos')" :ecriture="ecriture" :occupe="envoi !== '' || televersement !== ''" @voir="voir('photos', $event)" @revenir="revenir('photos', $event)" />
-      </section>
-
-      <!-- ============ TÉMOIGNAGES ============ -->
-      <section v-show="onglet === 'temoignages'" id="panneau-temoignages" role="tabpanel" aria-labelledby="onglet-temoignages" class="space-y-4">
-        <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-temoignages" @submit.prevent="publier('temoignages')">
-          <div class="space-y-1">
-            <h2 id="titre-temoignages" class="font-bold text-noir text-base">Témoignages</h2>
-            <p v-if="jamaisPublie('temoignages')" class="text-xs p-2.5 rounded-xl bg-creme text-noir">Valeurs actuelles du site (jamais modifiées depuis l'admin)</p>
-            <p v-else-if="versions('temoignages')[0]" class="text-xs">Publié le {{ dateHeure(versions('temoignages')[0]!.publieLe) }} par {{ versions('temoignages')[0]!.publiePar.nom || 'un administrateur' }}.</p>
-            <p class="text-xs">Section « Ce que disent nos clients » de l'accueil : ces témoignages s'affichent après les avis publiés depuis les espaces clients. Six au plus.</p>
-          </div>
-          <p v-if="erreurs.temoignages.message && !erreurs.temoignages.champ" id="erreur-haut-temoignages" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">{{ erreurs.temoignages.message }}</p>
-
-          <OngletTemoignages v-model:temoignages="temoignages" :erreur="erreurs.temoignages" :lecture-seule="!ecriture" />
-
-          <div v-if="ecriture" class="pt-3 border-t border-creme2 space-y-2">
-            <button type="submit" :disabled="envoi !== '' || !aChange('temoignages')" :class="[bouton, 'w-full sm:w-auto bg-foret text-white hover:bg-savane px-5 text-sm']">
-              <Send class="w-4 h-4" aria-hidden="true" /> {{ envoi === 'temoignages' ? 'Publication…' : 'Publier' }}
-            </button>
-            <p v-if="nouvelleVersion.temoignages" role="status" class="text-xs text-foret font-semibold">{{ AVIS_CACHE }}</p>
-            <p class="text-xs">{{ aChange('temoignages') ? `${listeChangementsDe('temoignages').length} changement(s) à publier.` : 'Aucun changement par rapport au site.' }}</p>
-          </div>
-          <p class="text-xs text-noir font-semibold">
-            Uniquement des avis réels, dont la personne a validé le texte et accepté la publication (date de l'accord obligatoire). Les avis des clients se gèrent dans
-            <RouterLink to="/dashboard/admin/avis" class="inline-flex items-center min-h-11 text-savane underline underline-offset-2 hover:text-foret">« Avis clients »</RouterLink>.
-          </p>
-        </form>
-
-        <HistoriqueVersions cle="temoignages" :versions="versions('temoignages')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('temoignages', $event)" @revenir="revenir('temoignages', $event)" />
-      </section>
-
-    </template>
+        </Transition>
+      </template>
+    </div>
 
     <!-- Une ancienne version -->
     <div v-if="fenetre.ouverte" class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4 font-body" @click.self="fermerFenetre" @keydown.esc="fermerFenetre">
@@ -826,12 +995,12 @@ const erreurChamp = 'mt-1 text-xs font-semibold text-red-700'
           </h2>
           <button ref="boutonFermer" type="button" class="cursor-pointer w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-lg bg-creme" aria-label="Fermer" @click="fermerFenetre"><X class="w-4 h-4" aria-hidden="true" /></button>
         </div>
-        <p class="text-xs">Publiée par {{ fenetre.version?.publiePar.nom || 'un administrateur' }}.</p>
+        <p class="text-sm">Publiée par {{ fenetre.version?.publiePar.nom || 'un administrateur' }}.</p>
         <p v-if="fenetre.chargement" role="status">Chargement de la version…</p>
-        <p v-else-if="fenetre.erreur" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">{{ fenetre.erreur }}</p>
+        <p v-else-if="fenetre.erreur" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ fenetre.erreur }}</p>
         <dl v-else class="divide-y divide-creme2">
           <div v-for="l in fenetre.lignes" :key="l.libelle" class="py-2">
-            <dt class="text-xs font-bold text-noir">{{ l.libelle }}</dt>
+            <dt class="text-sm font-bold text-noir">{{ l.libelle }}</dt>
             <dd class="text-noir break-words">
               <img v-if="l.image" :src="l.image" alt="" width="160" height="120" loading="lazy" decoding="async" class="mb-1.5 w-40 aspect-[4/3] rounded-xl object-cover bg-creme2" />
               {{ l.valeur }}

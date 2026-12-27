@@ -29,6 +29,6 @@ const idVers = idChamp(`${props.base}.lien.vers`)
       <input :id="idVers" v-model="vers" type="text" inputmode="url" maxlength="300" autocomplete="off" :placeholder="exempleVers" :class="CLASSES_FORMULAIRE.champ" :aria-invalid="erreurVers ? 'true' : undefined" :aria-describedby="`${idVers}-aide${erreurVers ? ` ${idVers}-erreur` : ''}`" />
       <p v-if="erreurVers" :id="`${idVers}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurVers }}</p>
     </div>
-    <p :id="`${idVers}-aide`" class="text-xs sm:col-span-2">Facultatif. {{ aide }}</p>
+    <p :id="`${idVers}-aide`" class="text-sm sm:col-span-2">Facultatif. {{ aide }}</p>
   </div>
 </template>

@@ -39,7 +39,7 @@ const envoi = computed(() => photosAEnvoyer(photos.value))
 const modifiee = (cle: EmplacementFrise) => JSON.stringify(envoi.value[cle]) !== JSON.stringify(photosAEnvoyer(props.publiees)[cle])
 function etat(cle: EmplacementFrise): { texte: string; classe: string } {
   if (modifiee(cle)) return { texte: 'Modifiée, à publier', classe: 'bg-or/25 text-noir' }
-  return photos.value[cle].url ? { texte: 'Photo publiée', classe: 'bg-foret/10 text-foret' } : { texte: 'Photo du code', classe: 'bg-creme2 text-noir' }
+  return photos.value[cle].url ? { texte: 'Photo publiée', classe: 'bg-foret/10 text-foret' } : { texte: 'Photo par défaut', classe: 'bg-creme2 text-noir' }
 }
 
 // Aperçu : la vraie frise de l'accueil avec les photos du formulaire
@@ -89,7 +89,7 @@ async function choisir(cle: EmplacementFrise, event: Event) {
 function revenirAuCode(cle: EmplacementFrise) {
   photos.value[cle] = photoDuCode()
   erreursEnvoi[cle] = ''
-  annonce.value = `Étape « ${TITRES_FRISE[cle]} » : la photo du code reviendra à la publication.`
+  annonce.value = `Étape « ${TITRES_FRISE[cle]} » : la photo par défaut reviendra à la publication.`
 }
 function annuler(cle: EmplacementFrise) {
   photos.value[cle] = { ...props.publiees[cle] }
@@ -99,7 +99,7 @@ function annuler(cle: EmplacementFrise) {
 
 // Description sur une seule ligne : Entrée ne crée pas de retour à la ligne (le serveur les refuse)
 const sansRetourLigne = (e: KeyboardEvent) => { if (e.key === 'Enter') e.preventDefault() }
-const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl text-xs font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed'
+const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl text-sm font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed'
 </script>
 
 <template>
@@ -116,7 +116,7 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
           <div class="w-full max-w-60 rounded-2xl overflow-hidden">
             <PhotoAFournir :photo="photoAffichee(cle, photos[cle])" tailles="(min-width: 420px) 160px, 90vw" compact />
           </div>
-          <dl class="text-xs space-y-1.5 min-w-0">
+          <dl class="text-sm space-y-1.5 min-w-0">
             <div>
               <dt class="font-bold text-noir">Sujet attendu</dt>
               <dd>{{ PHOTOS[cle].sujet }}</dd>
@@ -130,7 +130,7 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
 
         <div v-if="!lectureSeule" class="flex flex-wrap gap-2">
           <label
-            class="cursor-pointer inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl bg-foret text-white text-xs font-bold hover:bg-savane has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foret"
+            class="cursor-pointer inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl bg-foret text-white text-sm font-bold hover:bg-savane has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foret"
             :class="{ 'opacity-60 pointer-events-none': televersement !== '' }"
           >
             <Loader2 v-if="televersement === cle" class="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -139,15 +139,15 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
             <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="televersement !== ''" :aria-describedby="`aide-photo-${cle}`" @change="choisir(cle, $event)" />
           </label>
           <button v-if="photos[cle].url" type="button" :disabled="televersement !== ''" :class="[bouton, 'bg-creme text-foret hover:bg-creme2']" @click="revenirAuCode(cle)">
-            <RotateCcw class="w-4 h-4" aria-hidden="true" /> Revenir à la photo du code<span class="sr-only"> « {{ TITRES_FRISE[cle] }} »</span>
+            <RotateCcw class="w-4 h-4" aria-hidden="true" /> Revenir à la photo par défaut<span class="sr-only"> « {{ TITRES_FRISE[cle] }} »</span>
           </button>
           <button v-if="modifiee(cle)" type="button" :disabled="televersement !== ''" :class="[bouton, 'bg-creme text-gris hover:bg-creme2']" @click="annuler(cle)">
             <Undo2 class="w-4 h-4" aria-hidden="true" /> Annuler la modification<span class="sr-only"> « {{ TITRES_FRISE[cle] }} »</span>
           </button>
         </div>
-        <p v-if="!lectureSeule" :id="`aide-photo-${cle}`" class="text-xs">JPEG, PNG ou WebP. Réduite à 1600 px avant l'envoi ; rien ne change sur le site avant « Publier ».</p>
+        <p v-if="!lectureSeule" :id="`aide-photo-${cle}`" class="text-sm">JPEG, PNG ou WebP. Réduite à 1600 px avant l'envoi ; rien ne change sur le site avant « Publier ».</p>
         <!-- Erreur d'envoi ou adresse refusée à la publication : sous la photo de cet emplacement -->
-        <p v-if="erreurPhoto(cle)" :id="id(cle, 'url')" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">{{ erreurPhoto(cle) }}</p>
+        <p v-if="erreurPhoto(cle)" :id="id(cle, 'url')" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurPhoto(cle) }}</p>
 
         <template v-if="photos[cle].url">
           <div>
@@ -158,13 +158,13 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
               :aria-describedby="`${id(cle, 'alt')}-aide${erreurDe(cle, 'alt') ? ` ${id(cle, 'alt')}-erreur` : ''}`"
               @keydown="sansRetourLigne"
             ></textarea>
-            <p :id="`${id(cle, 'alt')}-aide`" class="mt-1 text-xs flex justify-between gap-2"><span>Ce que montre la photo, lu aux personnes malvoyantes ; {{ REGLES_PHOTO.alt.min }} caractères au moins.</span><span class="shrink-0 tabular-nums">{{ photos[cle].alt.length }}/{{ REGLES_PHOTO.alt.max }}</span></p>
+            <p :id="`${id(cle, 'alt')}-aide`" class="mt-1 text-sm flex justify-between gap-2"><span>Ce que montre la photo, lu aux personnes malvoyantes ; {{ REGLES_PHOTO.alt.min }} caractères au moins.</span><span class="shrink-0 tabular-nums">{{ photos[cle].alt.length }}/{{ REGLES_PHOTO.alt.max }}</span></p>
             <p v-if="erreurDe(cle, 'alt')" :id="`${id(cle, 'alt')}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurDe(cle, 'alt') }}</p>
           </div>
           <div>
             <label :for="id(cle, 'droits')" class="flex items-start gap-3 min-h-11 p-3 rounded-xl border cursor-pointer" :class="photos[cle].droits ? 'border-foret bg-foret/5' : 'border-creme2'">
               <input :id="id(cle, 'droits')" v-model="photos[cle].droits" type="checkbox" :disabled="lectureSeule" class="mt-0.5 w-5 h-5 shrink-0 accent-foret" :aria-invalid="erreurDe(cle, 'droits') ? 'true' : undefined" :aria-describedby="erreurDe(cle, 'droits') ? `${id(cle, 'droits')}-erreur` : undefined" />
-              <span class="text-xs text-noir">Photo prise par l'équipe Ahitché, ou fournie avec l'accord écrit de son auteur et des personnes visibles *</span>
+              <span class="text-sm text-noir">Photo prise par l'équipe Ahitché, ou fournie avec l'accord écrit de son auteur et des personnes visibles *</span>
             </label>
             <p v-if="erreurDe(cle, 'droits')" :id="`${id(cle, 'droits')}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurDe(cle, 'droits') }}</p>
           </div>

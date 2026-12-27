@@ -43,7 +43,7 @@ const CHAMPS_COURTS = [
 
 <template>
   <div class="space-y-3">
-    <p v-if="!cartes.length" class="text-xs p-2.5 rounded-xl bg-creme text-noir">Aucune carte : la section « Actualités » n'apparaît plus sur l'accueil.</p>
+    <p v-if="!cartes.length" class="text-sm p-2.5 rounded-xl bg-creme text-noir">Aucune carte : la section « Actualités » n'apparaît plus sur l'accueil.</p>
     <ListeElementsSite
       v-model:liste="cartes"
       prefixe="actualites"
@@ -60,14 +60,14 @@ const CHAMPS_COURTS = [
             <div v-for="c in CHAMPS_COURTS" :key="c.nom">
               <label :for="idChamp(idElement('actualites', element.id, c.nom))" :class="CLASSES_FORMULAIRE.etiquette">{{ c.libelle }} *</label>
               <input :id="idChamp(idElement('actualites', element.id, c.nom))" v-model="element[c.nom]" type="text" required :maxlength="c.regle.max" autocomplete="off" :class="CLASSES_FORMULAIRE.champ" :aria-invalid="erreurDe(element.id, c.nom) ? 'true' : undefined" :aria-describedby="`${idChamp(idElement('actualites', element.id, c.nom))}-aide${erreurDe(element.id, c.nom) ? ` ${idChamp(idElement('actualites', element.id, c.nom))}-erreur` : ''}`" />
-              <p :id="`${idChamp(idElement('actualites', element.id, c.nom))}-aide`" class="mt-1 text-xs text-right tabular-nums">{{ element[c.nom].length }}/{{ c.regle.max }}</p>
+              <p :id="`${idChamp(idElement('actualites', element.id, c.nom))}-aide`" class="mt-1 text-sm text-right tabular-nums">{{ element[c.nom].length }}/{{ c.regle.max }}</p>
               <p v-if="erreurDe(element.id, c.nom)" :id="`${idChamp(idElement('actualites', element.id, c.nom))}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurDe(element.id, c.nom) }}</p>
             </div>
 
             <fieldset :id="idChamp(idElement('actualites', element.id, 'icone'))" tabindex="-1">
               <legend :class="CLASSES_FORMULAIRE.etiquette">Icône</legend>
               <div class="mt-1 grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
-                <label v-for="icone in ICONES_ACTUALITE" :key="icone" class="flex items-center gap-2 min-h-11 p-2 rounded-xl border cursor-pointer text-xs text-noir font-semibold" :class="element.icone === icone ? 'border-foret bg-foret/5' : 'border-creme2'">
+                <label v-for="icone in ICONES_ACTUALITE" :key="icone" class="flex items-center gap-2 min-h-11 p-2 rounded-xl border cursor-pointer text-sm text-noir font-semibold" :class="element.icone === icone ? 'border-foret bg-foret/5' : 'border-creme2'">
                   <input v-model="element.icone" type="radio" :name="`icone-${element.id}`" :value="icone" class="w-4 h-4 accent-foret shrink-0" />
                   <IconeActualite :icone="icone" class="w-5 h-5 shrink-0 text-foret" />
                   <span class="min-w-0">{{ NOMS_ICONES[icone] }}</span>
