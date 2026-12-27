@@ -50,7 +50,9 @@ export function useAuthStore() {
   function checkSession() {
     verificationEnCours ??= axios.get('/api/auth/session')
       .then(response => {
-        user.value = response.data.user;
+        // Le serveur renvoie le compte tel qu'en base (`_id`) ; `id` comme après `login`
+        const u = response.data.user;
+        user.value = u ? { ...u, id: u.id ?? u._id } : null;
         inactivite.value = response.data.inactivite ?? null;
       })
       .catch(() => {

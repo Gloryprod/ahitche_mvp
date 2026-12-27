@@ -28,7 +28,7 @@ import HistoriqueVersions from './HistoriqueVersions.vue'
 import VueEnsembleSite from './VueEnsembleSite.vue'
 import PastilleEtat from './PastilleEtat.vue'
 import { PARTIES, alertesSite, estCleContenu, etatPartie, heureCourte, texteModifications, type ResumePartie } from './etatSite'
-import { brouillonLisible, ecrireBrouillon, effacerBrouillon, lireBrouillon, type Brouillon } from './brouillonsSite'
+import { brouillonLisible, ecrireBrouillon, effacerBrouillon, jeterBrouillons, lireBrouillon, type Brouillon } from './brouillonsSite'
 import {
   JOURS_SEMAINE, annonceLivraison, formaterHoraires, formaterNumero, lienBandeauValide, valeursVariables, type BandeauSite,
   type CarteActualite, type EmplacementFrise, type InfosSite, type PhotosSite, type QuestionFaq, type TemoignageSite, type TextesFormules,
@@ -97,6 +97,14 @@ const rempli = reactive<Record<CleContenu, boolean>>({
 const infosDuSite = computed(() => infosPubliees(contenusSite.value?.infos))
 const variables = computed(() => valeursVariables(infosDuSite.value, PRODUITS_INCLUS.length))
 
+const formulaire = (cle: CleContenu): unknown => ({
+  infos, bandeau, formules: formules.value, faq: faq.value, actualites: actualites.value, photos, temoignages: temoignages.value,
+}[cle])
+// Point de départ des modifications de chaque partie : le formulaire tel que rempli et la version en ligne d'alors
+const depart = reactive(Object.fromEntries(CLES.map(c => [c, { formulaire: '', version: null }])) as Record<CleContenu, { formulaire: string; version: string | null }>)
+// Modifiée dans cet écran (saisie, brouillon repris) ; une partie non touchée suit la version en ligne
+const touchee = (cle: CleContenu) => rempli[cle] && JSON.stringify(formulaire(cle)) !== depart[cle].formulaire
+
 function remplir(cle: CleContenu, contenus: ContenusSite) {
   if (cle === 'infos') Object.assign(infos, infosPubliees(contenus.infos))
   else if (cle === 'bandeau') Object.assign(bandeau, bandeauPublie(contenus.bandeau))
@@ -106,6 +114,7 @@ function remplir(cle: CleContenu, contenus: ContenusSite) {
   else if (cle === 'temoignages') temoignages.value = copierTemoignages(temoignagesPublies(contenus.temoignages))
   else actualites.value = actualitesEnFormulaire(actualitesPubliees(contenus.actualites, infosPubliees(contenus.infos)))
   rempli[cle] = true
+  depart[cle] = { formulaire: JSON.stringify(formulaire(cle)), version: contenus[cle]?.versions?.[0]?._id ?? null }
 }
 
 const jamaisPublie = (cle: CleContenu) => !!contenusSite.value && !contenusSite.value[cle]
@@ -230,7 +239,7 @@ function enregistrerReponse(cle: CleContenu, contenu: ContenuRecu, message: stri
   const publiee = !!contenu?.versions?.[0] && contenu.versions[0]._id !== avant
   const actuel = lireReponseSite(data.value)
   // Actualités jamais publiées : la carte « Suivez-nous » du code suit les réseaux publiés, sans brouillon perdu
-  const suivreReseaux = cle === 'infos' && !actuel.contenus.actualites && !aChange('actualites')
+  const suivreReseaux = cle === 'infos' && !actuel.contenus.actualites && !modifiee('actualites')
   const contenus = { ...actuel.contenus, [cle]: contenu } as ContenusSite
   // Une carte publiée n'est plus automatique
   const publiees = cle === 'formules' && contenu ? (contenu.valeurs as TextesFormules) : {}
@@ -379,7 +388,7 @@ async function revenir(cle: CleContenu, version: Version) {
     return toast.error(messageErreur(err, 'Cette version n\'a pas pu être chargée.'))
   }
   const liste = ecartsAvecLeSite(cle, v.valeurs)
-  const brouillon = aChange(cle)
+  const brouillon = modifiee(cle)
   const choix = await Swal.fire({
     ...STYLE_SWAL,
     title: `Revenir à la version du ${dateHeure(version.publieLe)} ?`,
@@ -406,31 +415,30 @@ const brouillonTrouve = reactive<Record<CleContenu, Brouillon | null>>({
   infos: null, bandeau: null, formules: null, faq: null, actualites: null, photos: null, temoignages: null,
 }) // Brouillon d'une visite précédente, en attente de « Reprendre » ou « Jeter » : rien n'est écrit par-dessus
 const brouillonRefuse = ref(false) // Le navigateur refuse de garder les brouillons (navigation privée, stockage plein)
-const formulaire = (cle: CleContenu): unknown => ({
-  infos, bandeau, formules: formules.value, faq: faq.value, actualites: actualites.value, photos, temoignages: temoignages.value,
-}[cle])
+// Aucun brouillon possible (navigateur qui refuse, compte inconnu) : la barre et l'avertissement le disent
+const sansBrouillon = computed(() => brouillonRefuse.value || !compte.value)
 const versionEnLigne = (cle: CleContenu) => versions(cle)[0] ?? null
-const modifiee = (cle: CleContenu) => rempli[cle] && aChange(cle)
+const modifiee = (cle: CleContenu) => touchee(cle) && aChange(cle)
+// Brouillon en attente de « Reprendre » ou « Jeter » : champs bloqués, pour que rien ne soit saisi sans être gardé
+const figee = (cle: CleContenu) => !ecriture.value || !!brouillonTrouve[cle]
+// Partie modifiée ici alors que quelqu'un a publié depuis (autre poste, autre onglet)
+const depassee = (cle: CleContenu) => !brouillonTrouve[cle] && touchee(cle) && depart[cle].version !== (versionEnLigne(cle)?._id ?? null)
 
 function chercherBrouillon(cle: CleContenu) {
   if (!ecriture.value || !compte.value) return
-  const b = lireBrouillon(compte.value, cle)
-  if (!b) return
   // Illisible pour ce formulaire (format changé) ou identique au site : rien à reprendre
-  if (!brouillonLisible(cle, b.valeurs, formulaire(cle)) || JSON.stringify(b.valeurs) === JSON.stringify(formulaire(cle))) {
-    effacerBrouillon(compte.value, cle)
-    return
-  }
-  brouillonTrouve[cle] = b
+  brouillonTrouve[cle] = lireBrouillon(compte.value, cle, b => brouillonLisible(cle, b.valeurs, formulaire(cle))
+    && JSON.stringify(b.valeurs) !== JSON.stringify(formulaire(cle)))
 }
 function garderBrouillon(cle: CleContenu) {
   if (!ecriture.value || !compte.value || !rempli[cle] || brouillonTrouve[cle]) return
-  if (aChange(cle)) brouillonRefuse.value = !ecrireBrouillon(compte.value, cle, formulaire(cle), versionEnLigne(cle)?._id ?? null)
-  else effacerBrouillon(compte.value, cle)
+  if (modifiee(cle)) brouillonRefuse.value = !ecrireBrouillon(compte.value, cle, formulaire(cle), depart[cle].version)
+  else effacerBrouillon(compte.value, cle) // Seulement celui de cet onglet
 }
 function reprendre(cle: CleContenu) {
   const b = brouillonTrouve[cle]
   if (!b) return
+  jeterBrouillons(compte.value, cle) // Repris par cet onglet, qui le réécrit à son nom
   if (cle === 'infos') Object.assign(infos, b.valeurs as InfosSite)
   else if (cle === 'bandeau') Object.assign(bandeau, b.valeurs as BandeauSite)
   else if (cle === 'photos') Object.assign(photos, b.valeurs as PhotosSite)
@@ -442,12 +450,12 @@ function reprendre(cle: CleContenu) {
     const d = b.valeurs as TextesFormules
     formules.value = formulesEnFormulaire(Object.fromEntries(Object.entries(formules.value).map(([slug, t]) => [slug, d[slug] ?? t])))
   }
-  brouillonTrouve[cle] = null // Le formulaire change : le brouillon est réécrit, d'après la version en ligne
+  depart[cle].version = b.base // « Version plus ancienne » tant que quelqu'un a publié depuis
+  brouillonTrouve[cle] = null
 }
 function jeter(cle: CleContenu) {
-  effacerBrouillon(compte.value, cle)
+  jeterBrouillons(compte.value, cle)
   brouillonTrouve[cle] = null
-  garderBrouillon(cle) // Modifications faites depuis l'ouverture : gardées à leur tour
 }
 
 // Chaque modification : erreur effacée (elle reviendra à la prochaine publication si besoin), brouillon mis à jour,
@@ -457,16 +465,21 @@ for (const cle of CLES) {
     erreurs[cle] = { champ: '', message: '' }
     garderBrouillon(cle)
   })
-  watch(() => modifiee(cle), m => { if (m) publication[cle] = null })
+  // Publiée, annulée ou revenue au site sans que le formulaire change : brouillon de cet onglet effacé aussi
+  watch(() => modifiee(cle), m => { if (m) publication[cle] = null; else garderBrouillon(cle) })
 }
 
-// Formulaires remplis une fois au chargement (les formules avec la liste des packs), puis brouillon éventuel
-watch([contenusSite, packsPrets], ([contenus]) => {
+// Formulaires remplis au chargement (les formules avec la liste des packs), puis brouillon éventuel. Chaque nouvelle
+// réponse (retour sur l'écran après le cache, publication ailleurs, pack créé) remet la version en ligne dans les
+// parties non modifiées ; une partie modifiée garde sa saisie (avertissement « version plus ancienne »).
+watch([contenusSite, packsPrets, packsCartes, cartesAuto], ([contenus]) => {
   if (!contenus) return
   for (const cle of CLES) {
-    if (rempli[cle] || (cle === 'formules' && !packsPrets.value)) continue
-    remplir(cle, contenus)
-    chercherBrouillon(cle)
+    if (cle === 'formules' && !packsPrets.value) continue
+    if (!rempli[cle]) {
+      remplir(cle, contenus)
+      chercherBrouillon(cle)
+    } else if (!touchee(cle)) remplir(cle, contenus)
   }
 }, { immediate: true })
 
@@ -490,22 +503,22 @@ watch(partie, async (p) => {
 })
 
 // --- Barre de publication de la partie ouverte ---
-const nbModifications = computed(() => (partie.value && ecriture.value && rempli[partie.value] ? listeChangementsDe(partie.value).length : 0))
+const nbModifications = computed(() => (partie.value && ecriture.value && modifiee(partie.value) ? listeChangementsDe(partie.value).length : 0))
 const annonceBarre = computed(() => (nbModifications.value ? texteModifications(nbModifications.value) : ''))
 const bloquee = computed(() => envoi.value !== '' || (partie.value === 'photos' && televersement.value !== '')
   || (partie.value === 'formules' && !packsPrets.value))
 const noteBarre = computed(() => {
   if (partie.value === 'photos' && televersement.value) return 'Envoi d\'une photo en cours…'
-  if (brouillonRefuse.value) return 'Ce navigateur ne garde pas les brouillons : publiez avant de fermer la page.'
+  if (sansBrouillon.value) return 'Ce navigateur ne garde pas les brouillons : publiez avant de fermer la page.'
   return 'Gardées sur cet appareil jusqu\'à la publication.'
 })
 
-// La barre apparaît à la première saisie : le champ en cours ne doit pas rester dessous.
-function garderChampVisible(barre: Element) {
-  const champ = document.activeElement
-  if (champ instanceof HTMLElement && champ.matches('input, textarea, select') && champ.getBoundingClientRect().bottom > barre.getBoundingClientRect().top) {
-    champ.scrollIntoView({ block: 'center' })
-  }
+// Élément qui a le focus (saisie, Tab) caché par la barre, ou barre apparue sur le champ en cours : ramené au milieu
+const barre = ref<HTMLElement | null>(null)
+function garderChampVisible() {
+  const el = document.activeElement
+  if (!barre.value || !(el instanceof HTMLElement) || el === document.body || barre.value.contains(el)) return
+  if (el.getBoundingClientRect().bottom > barre.value.getBoundingClientRect().top) el.scrollIntoView({ block: 'center' })
 }
 
 async function annulerModifications(cle: CleContenu) {
@@ -530,7 +543,7 @@ async function confirmerDepart(cles: CleContenu[]): Promise<boolean> {
     ...STYLE_SWAL,
     icon: 'warning',
     title: 'Modifications non publiées',
-    text: `${noms} : le site ne change qu'après « Publier ». ${brouillonRefuse.value
+    text: `${noms} : le site ne change qu'après « Publier ». ${sansBrouillon.value
       ? 'Ce navigateur ne garde pas les brouillons : vos modifications seront perdues.'
       : 'Vos modifications restent gardées sur cet appareil.'}`,
     showCancelButton: true, confirmButtonText: 'Quitter quand même', cancelButtonText: 'Rester', focusCancel: true,
@@ -541,8 +554,8 @@ onBeforeRouteUpdate((to, from) => {
   const quittee = estCleContenu(from.query.onglet) ? from.query.onglet : null
   return !quittee || to.query.onglet === quittee || confirmerDepart([quittee])
 })
-// Session expirée : départ vers la connexion sans question (le brouillon reste gardé)
-onBeforeRouteLeave(to => to.name === 'login' || confirmerDepart(CLES))
+// Session expirée, déconnexion ou inactivité : départ sans question (session déjà coupée ; le brouillon reste gardé)
+onBeforeRouteLeave(to => to.name === 'login' || !auth.user.value || confirmerDepart(CLES))
 function avertirAvantFermeture(e: BeforeUnloadEvent) {
   if (!CLES.some(c => ecriture.value && modifiee(c))) return
   e.preventDefault()
@@ -564,7 +577,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 </script>
 
 <template>
-  <div class="text-sm text-gris xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start">
+  <div class="text-sm text-gris xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start" @focusin="garderChampVisible">
     <!-- Annonces des lecteurs d'écran : toujours présentes, leur texte change -->
     <p class="sr-only" role="status">{{ annonceBarre }}</p>
     <p class="sr-only" role="status">{{ annonceSucces }}</p>
@@ -659,18 +672,27 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
               ce brouillon part d'une version plus ancienne. Vérifiez « Ce qui change » avant de publier.
             </p>
             <p v-else>Vos modifications non publiées de la dernière fois, gardées sur cet appareil.</p>
+            <p class="font-semibold">Choisissez d'abord : Reprendre ou Jeter. Les champs restent bloqués jusque-là.</p>
             <div class="flex flex-wrap gap-2">
               <button type="button" class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl bg-foret text-white font-bold hover:bg-savane focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret" @click="reprendre(partie)">Reprendre</button>
               <button type="button" class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-amber-300 bg-white text-noir font-bold hover:bg-creme focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret" @click="jeter(partie)">Jeter</button>
             </div>
           </div>
+          <!-- Modifiée ici pendant que quelqu'un publiait -->
+          <p v-if="ecriture && depassee(partie)" class="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+            <TriangleAlert class="w-5 h-5 shrink-0 text-amber-700" aria-hidden="true" />
+            <span class="min-w-0">
+              Quelqu'un a publié cette partie depuis le début de vos modifications<template v-if="versionEnLigne(partie)"> (le {{ dateHeure(versionEnLigne(partie)!.publieLe) }} par {{ auteur(versionEnLigne(partie)!) }})</template> :
+              elles partent d'une version plus ancienne. Vérifiez « Ce qui change » avant de publier.
+            </span>
+          </p>
         </template>
         <!-- ============ INFOS PRATIQUES ============ -->
         <section v-show="partie === 'infos'" id="panneau-infos" aria-labelledby="titre-partie" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('infos')">
             <p v-if="erreurs.infos.message && !erreurs.infos.champ" id="erreur-haut-infos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.infos.message }}</p>
 
-            <fieldset :disabled="!ecriture" class="space-y-5 min-w-0">
+            <fieldset :disabled="figee('infos')" class="space-y-5 min-w-0">
               <legend class="sr-only">Infos pratiques du site</legend>
 
               <!-- WhatsApp -->
@@ -806,7 +828,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p>Barre en bas de l'écran, sur les pages publiques seulement ; le visiteur peut la fermer.</p>
             <p v-if="erreurs.bandeau.message && !erreurs.bandeau.champ" id="erreur-haut-bandeau" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.bandeau.message }}</p>
 
-            <fieldset :disabled="!ecriture" class="space-y-4 min-w-0">
+            <fieldset :disabled="figee('bandeau')" class="space-y-4 min-w-0">
               <legend class="sr-only">Bandeau d'annonce du site</legend>
               <label :for="idChamp('actif')" class="flex items-center gap-3 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.actif ? 'border-foret bg-foret/5' : 'border-creme2'">
                 <input :id="idChamp('actif')" v-model="bandeau.actif" type="checkbox" class="w-5 h-5 accent-foret" />
@@ -888,7 +910,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 
             <p v-if="erreurPacks" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">La liste des packs n'a pas pu être chargée : rechargez la page avant de modifier les cartes.</p>
             <p v-else-if="!packsPrets" role="status" class="text-sm">Chargement des packs…</p>
-            <fieldset v-else :disabled="!ecriture" class="min-w-0">
+            <fieldset v-else :disabled="figee('formules')" class="min-w-0">
               <legend class="sr-only">Cartes des formules du site</legend>
               <OngletFormules v-model:textes="formules" :packs="packsCartes" :prix="prixBase" :cartes-auto="cartesAuto" :erreur="erreurs.formules" />
             </fieldset>
@@ -904,7 +926,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p>Section « Vous vous demandez… » de l'accueil, reprise pour Google. Touchez une question pour la modifier.</p>
             <p v-if="erreurs.faq.message && !erreurs.faq.champ" id="erreur-haut-faq" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.faq.message }}</p>
 
-            <OngletFaq v-model:questions="faq" :erreur="erreurs.faq" :lecture-seule="!ecriture" :valeurs="variables" />
+            <OngletFaq v-model:questions="faq" :erreur="erreurs.faq" :lecture-seule="figee('faq')" :valeurs="variables" />
 
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
           </form>
@@ -918,7 +940,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p>Section « Ahitché en ce moment » de l'accueil : trois cartes au plus.<template v-if="jamaisPublie('actualites')"> Tant que rien n'est publié, la carte « Suivez-nous » suit les réseaux des Infos pratiques ; une fois publiée, elle garde le texte et le lien saisis ici.</template></p>
             <p v-if="erreurs.actualites.message && !erreurs.actualites.champ" id="erreur-haut-actualites" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.actualites.message }}</p>
 
-            <OngletActualites v-model:cartes="actualites" :erreur="erreurs.actualites" :lecture-seule="!ecriture" :valeurs="variables" />
+            <OngletActualites v-model:cartes="actualites" :erreur="erreurs.actualites" :lecture-seule="figee('actualites')" :valeurs="variables" />
 
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
           </form>
@@ -932,7 +954,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p>Les 5 photos de la section « De la ferme à votre porte » de l'accueil. La photo du haut de l'accueil reste fixe : c'est elle qui s'affiche en premier sur téléphone.</p>
             <p v-if="erreurs.photos.message && !erreurs.photos.champ" id="erreur-haut-photos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.photos.message }}</p>
 
-            <OngletPhotos v-model:photos="photos" v-model:televersement="televersement" :publiees="photosDuSite" :erreur="erreurs.photos" :lecture-seule="!ecriture" />
+            <OngletPhotos v-model:photos="photos" v-model:televersement="televersement" :publiees="photosDuSite" :erreur="erreurs.photos" :lecture-seule="figee('photos')" />
 
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des photos prises par l'équipe Ahitché, ou fournies avec l'accord écrit de leur auteur et des personnes visibles ; le site change dès la publication.</p>
           </form>
@@ -946,7 +968,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p>Section « Ce que disent nos clients » de l'accueil : ces témoignages s'affichent après les avis publiés depuis les espaces clients. Six au plus.</p>
             <p v-if="erreurs.temoignages.message && !erreurs.temoignages.champ" id="erreur-haut-temoignages" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.temoignages.message }}</p>
 
-            <OngletTemoignages v-model:temoignages="temoignages" :erreur="erreurs.temoignages" :lecture-seule="!ecriture" />
+            <OngletTemoignages v-model:temoignages="temoignages" :erreur="erreurs.temoignages" :lecture-seule="figee('temoignages')" />
 
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">
               Uniquement des avis réels, dont la personne a validé le texte et accepté la publication (date de l'accord obligatoire). Les avis des clients se gèrent dans
@@ -967,7 +989,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
           leave-to-class="opacity-0 translate-y-2"
           @after-enter="garderChampVisible"
         >
-          <div v-if="partie && nbModifications" class="sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-4">
+          <div v-if="partie && nbModifications" ref="barre" class="sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-4">
             <div class="bg-foret text-white rounded-2xl shadow-lg p-3 flex flex-wrap items-center gap-2" role="region" aria-label="Publication">
               <p class="basis-full sm:basis-auto sm:flex-1 min-w-0">
                 <span class="flex items-center gap-2 font-bold"><PenLine class="w-4 h-4 shrink-0" aria-hidden="true" /> {{ annonceBarre }}</span>

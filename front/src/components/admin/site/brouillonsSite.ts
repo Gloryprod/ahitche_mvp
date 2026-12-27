@@ -6,33 +6,52 @@ import type { CleContenu } from './champsSite'
 
 const FORMAT = 1 // À augmenter si la forme d'un formulaire change : les anciens brouillons sont alors ignorés
 
-// `base` : identifiant de la version en ligne quand le brouillon a été écrit (null : contenu jamais publié)
+// `base` : identifiant de la version en ligne dont partent les modifications (null : contenu jamais publié)
 export interface Brouillon { valeurs: unknown; modifieLe: string; base: string | null }
 
-export const cleBrouillon = (compte: string, cle: CleContenu) => `ahitche-site-brouillon:${compte}:${cle}`
+// Onglet de ce chargement de page : chacun écrit et efface son propre brouillon, sans toucher à celui d'un autre
+// onglet ouvert sur la même partie (publier dans l'un ne fait pas perdre la saisie de l'autre)
+const ONGLET = Math.random().toString(36).slice(2, 10)
+const prefixe = (compte: string, cle: CleContenu) => `ahitche-site-brouillon:${compte}:${cle}:`
+export const cleBrouillon = (compte: string, cle: CleContenu, onglet = ONGLET) => prefixe(compte, cle) + onglet
 
-export function effacerBrouillon(compte: string, cle: CleContenu): void {
+function supprimer(cles: string[]): void {
   try {
-    localStorage.removeItem(cleBrouillon(compte, cle))
+    for (const c of cles) localStorage.removeItem(c)
   } catch { /* stockage indisponible : rien à effacer */ }
 }
-
-// Brouillon gardé, ou null (aucun, illisible ou d'un ancien format : il est alors effacé)
-export function lireBrouillon(compte: string, cle: CleContenu): Brouillon | null {
-  let texte: string | null
+function clesDe(compte: string, cle: CleContenu): string[] {
   try {
-    texte = localStorage.getItem(cleBrouillon(compte, cle))
+    return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '').filter(c => c.startsWith(prefixe(compte, cle)))
   } catch {
-    return null
+    return []
   }
-  if (!texte) return null
+}
+
+// Brouillon de cet onglet (publié, annulé, ou formulaire revenu au contenu du site)
+export const effacerBrouillon = (compte: string, cle: CleContenu): void => supprimer([cleBrouillon(compte, cle)])
+// Tous les brouillons de la partie, de chaque onglet (« Reprendre » ou « Jeter » : le choix est fait)
+export const jeterBrouillons = (compte: string, cle: CleContenu): void => supprimer(clesDe(compte, cle))
+
+function lire(c: string): Brouillon | null {
   try {
-    const b: unknown = JSON.parse(texte)
+    const b: unknown = JSON.parse(localStorage.getItem(c) ?? '')
     if (estObjet(b) && b.format === FORMAT && 'valeurs' in b && typeof b.modifieLe === 'string' && (b.base === null || typeof b.base === 'string')) {
       return { valeurs: b.valeurs, modifieLe: b.modifieLe, base: b.base }
     }
-  } catch { /* JSON illisible */ }
-  effacerBrouillon(compte, cle)
+  } catch { /* JSON illisible ou stockage indisponible */ }
+  supprimer([c])
+  return null
+}
+
+// Brouillon le plus récent de la partie (de cet onglet ou d'un autre) qui passe `utile`, ou null. Les plus récents qui
+// ne le passent pas (identiques au site, format changé), illisibles ou d'un ancien format sont effacés ; pas les plus anciens
+export function lireBrouillon(compte: string, cle: CleContenu, utile: (b: Brouillon) => boolean = () => true): Brouillon | null {
+  const lus = clesDe(compte, cle).map(c => ({ c, b: lire(c) })).filter((l): l is { c: string; b: Brouillon } => !!l.b)
+  for (const { c, b } of lus.sort((x, y) => y.b.modifieLe.localeCompare(x.b.modifieLe))) {
+    if (utile(b)) return b
+    supprimer([c])
+  }
   return null
 }
 
