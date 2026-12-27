@@ -520,6 +520,19 @@ describe('cartes automatiques complètes laissées telles quelles', () => {
     expect(Object.keys(envoyer(f))).toEqual(SLUGS)
     expect(liste(f).map(c => c.libelle)).toEqual(['Essentiel : accroche'])
   })
+
+  const NOMS: Record<string, string> = { 'ahi-essentiel': 'Essentiel', 'ahi-equilibre': 'Équilibré', 'ahi-confort': 'Confort' }
+  it('seules les cartes automatiques restent affichées : elles sont envoyées, le serveur exigeant une carte affichée', () => {
+    const f = formulaire()
+    for (const slug of SLUGS) f[slug]!.afficher = false
+    expect(Object.keys(envoyer(f))).toEqual([...SLUGS, 'ahi-etudiant', 'ahi-solo'])
+    expect(controlerFormules(envoyer(f), PACKS_2)).toBeNull()
+    // Masquer les trois cartes du code fait monter les cartes automatiques, qui restent telles quelles
+    expect(liste(f).map(c => c.libelle)).toEqual([
+      ...SLUGS.flatMap(s => [`${NOMS[s]} : afficher`, `${NOMS[s]} : ordre`]), 'Étudiant : ordre', 'Solo : ordre',
+      'Formule recommandée', // L'Équilibré, masqué, n'est plus mis en avant
+    ])
+  })
 })
 
 // Carte automatique incomplète : le serveur envoie aussi son brouillon (textes connus du pack, réglages par défaut)

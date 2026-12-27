@@ -330,6 +330,8 @@ export function formulesAEnvoyer(f: TextesFormules, auto: CartesAuto = {}, depar
     envoyees.unshift(slug)
     if (t.afficher) enFin = false
   }
+  // Le serveur veut au moins une carte affichée dans l'envoi : si seules des cartes automatiques le sont, elles partent
+  if (depart && !envoyees.some(slug => f[slug]!.afficher)) return formulesAEnvoyer(f, auto)
   return Object.fromEntries(envoyees.map((slug, ordre) => [slug, carteNettoyee(f[slug]!, ordre)]))
 }
 
