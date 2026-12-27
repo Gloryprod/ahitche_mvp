@@ -2,13 +2,17 @@
 // « Créer un pack » (admin seulement, contrôlé aussi par le serveur) : POST /api/admin/formulas. Le pack créé est
 // aussitôt reconnu partout (quantités du catalogue, import du référentiel, simulateurs, prévision d'achats). Il part
 // des quantités d'un pack existant (AHI Essentiel par défaut, copiées par le serveur) ou vide, à ajuster dans le Référentiel.
+// Textes de sa carte du site (facultatifs) : la carte automatique de l'accueil les reprend dès que le pack est ouvert.
 import { ref, computed, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { X, Plus, Loader2 } from 'lucide-vue-next'
 import api from '@/stores/api'
 import { messageErreur } from '@/services/erreurs'
 import { usePacks } from '@/composables/usePacks'
-import { TYPE_PACK, identifiantDepuisNom, type CopieQuantites, type Pack } from '@/services/packs'
+import { TYPE_PACK, identifiantDepuisNom, textesManquants, type CopieQuantites, type Pack } from '@/services/packs'
+import FormuleCard from '@/components/ui/FormuleCard.vue'
+import ChampsCarte from './ChampsCarte.vue'
+import { apercuCarte, corpsCarte, erreurSaisie, saisieVide, textesAbsents } from './carteDuPack'
 
 const emit = defineEmits<{ fermer: []; cree: [pack: Pack, message: string, copie: CopieQuantites | null] }>()
 const queryClient = useQueryClient()
@@ -28,6 +32,7 @@ const cible = ref('')
 const prix = ref<number | ''>('')
 const cycleJours = ref<number | ''>(30)
 const bientotDisponible = ref(true)
+const carte = ref(saisieVide()) // Textes de la carte du site (la cible est celle du pack)
 const erreur = ref('')
 const enCours = ref(false)
 
@@ -40,7 +45,11 @@ const cycleValide = computed(() => Number.isInteger(cycleJours.value) && (cycleJ
 const prixValide = computed(() => prix.value === '' || (Number.isFinite(prix.value) && prix.value >= 0))
 // Ouvert dès la création : prix et produits exigés, comme « Ouvrir à la commande » (le serveur refuse sinon, 409)
 const ouvertIncomplet = computed(() => !bientotDisponible.value && (prix.value === '' || !depuis.value))
-const valide = computed(() => nom.value.trim().length >= 2 && identifiantValide.value && cible.value.trim() !== '' && prixValide.value && cycleValide.value && !ouvertIncomplet.value)
+const saisieCarte = computed(() => ({ ...carte.value, cible: cible.value }))
+const erreurCarte = computed(() => erreurSaisie(saisieCarte.value))
+const absents = computed(() => textesAbsents(saisieCarte.value))
+const apercu = computed(() => apercuCarte(nom.value, saisieCarte.value, prix.value === '' ? null : prix.value))
+const valide = computed(() => nom.value.trim().length >= 2 && identifiantValide.value && cible.value.trim() !== '' && prixValide.value && cycleValide.value && !ouvertIncomplet.value && !erreurCarte.value)
 
 async function creer() {
   if (!valide.value) return
@@ -55,6 +64,7 @@ async function creer() {
       cycleJours: cycleJours.value,
       bientotDisponible: bientotDisponible.value,
       depuis: depuis.value || null,
+      ...corpsCarte(carte.value, false),
     })
     await queryClient.invalidateQueries({ queryKey: ['packs'] })
     queryClient.invalidateQueries({ queryKey: ['referentiel'] }) // Nouvelle colonne et quantités copiées
@@ -77,7 +87,7 @@ const champ = 'mt-1 w-full px-3 py-2 bg-creme border border-creme2 rounded-lg te
     <div class="flex items-start justify-between gap-3">
       <div>
         <h2 id="creer-pack-titre" class="font-display font-bold text-lg text-noir">Créer un pack</h2>
-        <p class="text-[11px] text-gris">Le pack est aussitôt reconnu dans le catalogue, l'import du référentiel et les simulateurs ; sa carte sur l'accueil, masquée au départ, se règle dans « Site public ».</p>
+        <p class="text-[11px] text-gris">Le pack est aussitôt reconnu dans le catalogue, l'import du référentiel et les simulateurs ; sa carte sur l'accueil se prépare plus bas.</p>
       </div>
       <button type="button" @click="emit('fermer')" aria-label="Fermer la création du pack" class="cursor-pointer p-1.5 rounded-lg hover:bg-creme text-gris">
         <X class="w-4 h-4" />
@@ -100,8 +110,9 @@ const champ = 'mt-1 w-full px-3 py-2 bg-creme border border-creme2 rounded-lg te
           Minuscules et chiffres, sans accent ni espace, 2 à 20 caractères. Il sert de colonne <span class="font-mono">quantite_{{ identifiant || '…' }}</span> dans l'import.
         </p>
       </div>
+      <!-- 60 caractères : la cible s'affiche aussi sur la carte du site, qui n'en accepte pas plus -->
       <label :class="[etiquette, 'sm:col-span-2']">Cible
-        <input id="pack-cible" v-model="cible" type="text" required maxlength="80" placeholder="1 étudiant · par mois" autocomplete="off" :class="champ" />
+        <input id="pack-cible" v-model="cible" type="text" required maxlength="60" placeholder="1 étudiant · par mois" autocomplete="off" :class="champ" />
       </label>
       <div class="sm:col-span-2">
         <label for="pack-depuis" :class="etiquette">Partir des quantités de</label>
@@ -132,6 +143,32 @@ const champ = 'mt-1 w-full px-3 py-2 bg-creme border border-creme2 rounded-lg te
       <p v-if="ouvertIncomplet" role="status" class="sm:col-span-2 -mt-1 text-[11px] font-semibold text-red-700">
         Pour l'ouvrir dès la création, indiquez un prix et un pack de départ ; sinon, gardez la case cochée.
       </p>
+
+      <!-- Carte du site : textes facultatifs, aperçu avec la vraie carte de l'accueil -->
+      <div class="sm:col-span-2 pt-3 border-t border-creme2 min-w-0">
+        <fieldset aria-describedby="pack-carte-aide" class="min-w-0">
+          <legend class="font-bold text-noir text-sm">Carte du site</legend>
+          <div class="mt-2 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+            <div class="space-y-3 min-w-0">
+              <p id="pack-carte-aide" class="text-[11px] text-gris">
+                La carte apparaît sur l'accueil dès que le pack est ouvert à la commande. Vous pourrez la retoucher dans Site public.
+              </p>
+              <ChampsCarte v-model:saisie="carte" prefixe="pack" />
+              <p v-if="erreurCarte" id="pack-carte-erreur" class="text-[11px] font-semibold text-red-700" aria-live="polite">{{ erreurCarte }}</p>
+              <p v-else-if="absents.length" id="pack-carte-manque" class="text-[11px] text-noir" aria-live="polite">
+                Il manque {{ textesManquants(absents) }} : sans ces textes, la carte n'apparaîtra pas sur l'accueil.
+              </p>
+            </div>
+            <div class="min-w-0 space-y-2">
+              <p class="text-[10px] font-bold uppercase text-gris">Aperçu</p>
+              <div class="pt-4 max-w-[300px] mx-auto lg:mx-0">
+                <FormuleCard :formule="apercu" :entete-seule="prix === ''" />
+              </div>
+              <p v-if="prix === ''" class="text-[11px] text-gris">En-tête seulement : repas, heures et prix s'affichent avec le prix du pack.</p>
+            </div>
+          </div>
+        </fieldset>
+      </div>
 
       <p v-if="erreur" role="alert" class="sm:col-span-2 p-3 rounded-xl border bg-red-50 text-red-700 border-red-200 text-xs font-semibold">{{ erreur }}</p>
 
