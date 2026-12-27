@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   FORMULES, FORMULES_DU_CODE, PRIX_D_APPEL, PRIX_D_APPEL_DU_CODE, TEXTES_FORMULES_DU_CODE, appliquerFormules, composerFormules,
@@ -9,7 +9,9 @@ import { donneesCommerce } from '@/services/referencement'
 import type { Pack } from '@/services/packs'
 import {
   PACKS_DU_CODE, champDeLErreur, champsFormules, changements, controlerFormules, formulesAEnvoyer, formulesEnFormulaire, formulesPubliees,
+  lireReponseSite,
 } from '@/components/admin/site/champsSite'
+import OngletFormules from '@/components/admin/site/OngletFormules.vue'
 import FormuleCard from '@/components/ui/FormuleCard.vue'
 import HeroSection from '@/components/sections/HeroSection.vue'
 import NosFormules from '@/components/sections/NosFormules.vue'
@@ -374,5 +376,76 @@ describe('onglet Formules de l’admin : une carte par pack', () => {
     expect(champDeLErreur('formules', 'AHI Découverte : niveau de confort, 1, 2 ou 3.', [], PACKS)).toBe('ahi-decouverte.niveau')
     expect(champDeLErreur('formules', 'Essentiel : couleur, savane, foret, marine ou un code #RRGGBB (ex. #1C2E4A).', [], PACKS)).toBe('ahi-essentiel.couleur')
     expect(champDeLErreur('formules', 'Cartes de l\'accueil : au moins une carte doit être affichée (pack actif).', [], PACKS)).toBe('')
+  })
+})
+
+// Carte automatique : pack ouvert à la commande sans carte publiée, composée par le serveur d'après le pack (fictif)
+describe('carte automatique d’un pack ouvert', () => {
+  const AUTO: TexteFormule = {
+    afficher: true, ordre: 99, emoji: '🎓', couleur: 'savane', niveau: 1, cible: '1 étudiant · par mois',
+    accroche: 'Les bases du mois, sans courir au marché.', repas: '20', heures: '2h', foyer: '', recommandee: false, valeurEstimee: false,
+  }
+  const pack = (type: string, nom: string): Pack => ({ type, slug: `ahi-${type}`, nom, statut: 'actif', bientotDisponible: false, ordre: null })
+  const PACKS_AUTO: Pack[] = [...PACKS, pack('etudiant', 'AHI Étudiant')]
+  // Réponse de GET /api/admin/site : Étudiant a sa carte, Découverte n'en a pas (textes manquants)
+  const reponse = () => lireReponseSite({
+    contenus: {}, prix: { ...PRIX, 'ahi-etudiant': 9000 },
+    cartesAuto: { 'ahi-etudiant': { carte: AUTO, manquants: [] }, 'ahi-decouverte': { carte: null, manquants: ['cible', 'emoji'] } },
+  })
+
+  it('sert de valeur par défaut à la carte du pack ; sans changement, rien n’est à publier', () => {
+    const { cartesAuto } = reponse()
+    const avant = formulesPubliees(undefined, PACKS_AUTO, cartesAuto)
+    expect(avant['ahi-etudiant']).toEqual(AUTO)
+    expect(avant['ahi-decouverte']).toMatchObject({ afficher: false, cible: '', emoji: '🌾' }) // Carte nouvelle
+    const f = formulesEnFormulaire(avant)
+    expect(changements(champsFormules(PACKS_AUTO), avant, formulesAEnvoyer(f))).toEqual([])
+    // Publiée avec une autre carte, elle part telle quelle (4e, Découverte vide n'est pas envoyée) et devient réglée par le porteur
+    expect(formulesAEnvoyer(f)['ahi-etudiant']).toEqual({ ...AUTO, ordre: 3 })
+    expect(controlerFormules(formulesAEnvoyer(f), PACKS_AUTO)).toBeNull()
+  })
+
+  it('une carte publiée l’emporte, même masquée', () => {
+    const publie = { valeurs: { ...publies(), 'ahi-etudiant': { ...AUTO, afficher: false, emoji: '📚' } }, updatedAt: '', versions: [] }
+    expect(formulesPubliees(publie, PACKS_AUTO, reponse().cartesAuto)['ahi-etudiant']).toMatchObject({ afficher: false, emoji: '📚' })
+  })
+
+  it('lit prudemment la réponse : réglage mal formé remplacé, entrée illisible ignorée', () => {
+    const { cartesAuto } = lireReponseSite({ cartesAuto: { 'ahi-etudiant': { carte: { ...AUTO, niveau: 7 }, manquants: ['cible', 3] }, 'ahi-x': 'non' } })
+    expect(Object.keys(cartesAuto)).toEqual(['ahi-etudiant'])
+    expect(cartesAuto['ahi-etudiant']).toMatchObject({ carte: { niveau: 1, emoji: '🎓' }, manquants: ['cible'] })
+    expect(lireReponseSite(undefined).cartesAuto).toEqual({})
+  })
+
+  it('onglet Formules : mention de la carte automatique, et ce qui manque à un pack incomplet', () => {
+    const { cartesAuto, prix } = reponse()
+    const onglet = mount(OngletFormules, {
+      props: { textes: formulesEnFormulaire(formulesPubliees(undefined, PACKS_AUTO, cartesAuto)), packs: PACKS_AUTO, prix, cartesAuto, erreur: { champ: '', message: '' } },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    expect(onglet.get('#carte-auto-ahi-etudiant').text()).toBe(
+      'Carte automatique, créée d\'après le pack. Elle est déjà sur le site. Modifiez-la et publiez pour la régler vous-même.',
+    )
+    expect(onglet.get('#carte-auto-ahi-decouverte').text()).toBe(
+      'Ce pack est ouvert à la commande, mais sa carte n\'apparaît pas : il manque la cible et l\'emoji (à compléter ici ou dans Formules et prix).',
+    )
+    expect(onglet.find('#carte-auto-ahi-essentiel').exists()).toBe(false)
+    // Carte automatique affichée : réglages ouverts, aperçu avec le prix de la base
+    expect((onglet.get('#champ-site-ahi-etudiant-afficher').element as HTMLInputElement).checked).toBe(true)
+    expect((onglet.get('#champ-site-ahi-etudiant-repas').element as HTMLInputElement).value).toBe('20')
+  })
+
+  it('site public : la carte reçue avec son nom, son prix et ses quatre textes s’affiche en dernier', () => {
+    const noms = { ...NOMS, 'ahi-etudiant': 'AHI Étudiant' }
+    const prix = { ...PRIX, 'ahi-etudiant': 9000 }
+    // Rien de publié : le serveur n'envoie que la carte automatique
+    for (const textes of [{ 'ahi-etudiant': AUTO }, { ...publies(), 'ahi-etudiant': AUTO }]) {
+      const cartes = composerFormules(textes, prix, noms)
+      expect(slugs(cartes)).toEqual([...SLUGS, 'ahi-etudiant'])
+      expect(cartes[3]).toEqual({
+        slug: 'ahi-etudiant', nom: 'AHI ÉTUDIANT', emoji: '🎓', couleur: 'savane', niveau: 1, ordre: 99, cible: AUTO.cible,
+        accroche: AUTO.accroche, repas: '20', heures: '2h', prix: 9000, foyer: '', recommandee: false,
+      })
+    }
   })
 })

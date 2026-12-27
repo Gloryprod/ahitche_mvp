@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useToast } from 'vue-toastification'
 import Swal from 'sweetalert2'
@@ -57,8 +57,11 @@ const { data, isLoading, isError } = useQuery({
 })
 const contenusSite = computed(() => data.value?.contenus)
 const prixBase = computed(() => lireReponseSite(data.value).prix) // Prix de vente de la base (lecture seule)
+const cartesAuto = computed(() => data.value?.cartesAuto ?? {}) // Packs ouverts à la commande sans carte publiée
 
-const onglet = ref<CleContenu>('infos')
+// Onglet ouvert : « ?onglet=formules » (lien de « Formules et prix »), sinon les infos pratiques
+const demande = useRoute().query.onglet
+const onglet = ref<CleContenu>(typeof demande === 'string' && Object.keys(TITRES_CONTENUS).includes(demande) ? demande as CleContenu : 'infos')
 
 // Packs de la base : une carte chacun dans l'onglet Formules (rempli seulement avec la liste, pour n'en oublier aucun)
 const { packs, chargementPacks, erreurPacks } = usePacks()
@@ -82,7 +85,7 @@ const variables = computed(() => valeursVariables(infosDuSite.value, PRODUITS_IN
 function remplir(cle: CleContenu, contenus: ContenusSite) {
   if (cle === 'infos') Object.assign(infos, infosPubliees(contenus.infos))
   else if (cle === 'bandeau') Object.assign(bandeau, bandeauPublie(contenus.bandeau))
-  else if (cle === 'formules') formules.value = formulesEnFormulaire(formulesPubliees(contenus.formules, packsCartes.value))
+  else if (cle === 'formules') formules.value = formulesEnFormulaire(formulesPubliees(contenus.formules, packsCartes.value, cartesAuto.value))
   else if (cle === 'faq') faq.value = faqEnFormulaire(faqPubliee(contenus.faq))
   else if (cle === 'photos') Object.assign(photos, copierPhotos(photosPubliees(contenus.photos)))
   else if (cle === 'temoignages') temoignages.value = copierTemoignages(temoignagesPublies(contenus.temoignages))
@@ -104,7 +107,7 @@ const envoiFormules = computed(() => formulesAEnvoyer(formules.value))
 const changementsInfos = computed(() => changements(CHAMPS_INFOS, infosPubliees(contenusSite.value?.infos), envoiInfos.value))
 const changementsBandeau = computed(() => changements(CHAMPS_BANDEAU, bandeauPublie(contenusSite.value?.bandeau), envoiBandeau.value))
 const changementsFormules = computed(() => changements(
-  champsFormules(packsCartes.value), formulesPubliees(contenusSite.value?.formules, packsCartes.value), envoiFormules.value,
+  champsFormules(packsCartes.value), formulesPubliees(contenusSite.value?.formules, packsCartes.value, cartesAuto.value), envoiFormules.value,
 ))
 const envoiFaq = computed(() => faqAEnvoyer(faq.value))
 const envoiActualites = computed(() => actualitesAEnvoyer(actualites.value))
@@ -221,7 +224,10 @@ function enregistrerReponse(cle: CleContenu, contenu: ContenuRecu, message: stri
   // Actualités jamais publiées : la carte « Suivez-nous » du code suit les réseaux publiés, sans brouillon perdu
   const suivreReseaux = cle === 'infos' && !actuel.contenus.actualites && !aChange('actualites')
   const contenus = { ...actuel.contenus, [cle]: contenu } as ContenusSite
-  queryClient.setQueryData<ReponseSite>(CLE_REQUETE, { contenus, prix: actuel.prix })
+  // Une carte publiée n'est plus automatique
+  const publiees = cle === 'formules' && contenu ? (contenu.valeurs as TextesFormules) : {}
+  const restantes = Object.fromEntries(Object.entries(actuel.cartesAuto).filter(([slug]) => !(slug in publiees)))
+  queryClient.setQueryData<ReponseSite>(CLE_REQUETE, { contenus, prix: actuel.prix, cartesAuto: restantes })
   remplir(cle, contenus)
   if (suivreReseaux) remplir('actualites', contenus)
   if (cle === 'infos' && contenus.infos) appliquerInfos(contenus.infos.valeurs)
@@ -320,9 +326,9 @@ function comparerVersion(cle: CleContenu, valeurs: VersionDetaillee['valeurs']):
     const v = actualitesPubliees(enContenu<CarteActualite[]>(valeurs), infosDuSite.value)
     return { lignes: lignesActualites(v), liste: ecartsActualites(actualitesPubliees(contenusSite.value?.actualites, infosDuSite.value), v) }
   }
-  const v = formulesPubliees(enContenu<TextesFormules>(valeurs), packsCartes.value)
+  const v = formulesPubliees(enContenu<TextesFormules>(valeurs), packsCartes.value, cartesAuto.value)
   const champs = champsFormules(packsCartes.value)
-  return { lignes: champs.map(c => ({ libelle: c.libelle, valeur: c.lire(v) })), liste: changements(champs, formulesPubliees(contenusSite.value?.formules, packsCartes.value), v) }
+  return { lignes: champs.map(c => ({ libelle: c.libelle, valeur: c.lire(v) })), liste: changements(champs, formulesPubliees(contenusSite.value?.formules, packsCartes.value, cartesAuto.value), v) }
 }
 
 const fenetre = reactive({ ouverte: false, cle: 'infos' as CleContenu, version: null as Version | null, chargement: false, erreur: '', lignes: [] as LigneVersion[] })
@@ -676,7 +682,7 @@ const erreurChamp = 'mt-1 text-xs font-semibold text-red-700'
             <h2 id="titre-formules" class="font-bold text-noir text-base">Formules</h2>
             <p v-if="jamaisPublie('formules')" class="text-xs p-2.5 rounded-xl bg-creme text-noir">Valeurs actuelles du site (jamais modifiées depuis l'admin)</p>
             <p v-else-if="versions('formules')[0]" class="text-xs">Publié le {{ dateHeure(versions('formules')[0]!.publieLe) }} par {{ versions('formules')[0]!.publiePar.nom || 'un administrateur' }}.</p>
-            <p class="text-xs">Cartes de l'accueil, une par pack de la base : affichage, place, emoji, couleur, niveau et textes. Le nom du pack et son prix viennent de la base (écran « Formules et prix ») ; un pack créé reste masqué tant que sa carte n'est pas affichée ici.</p>
+            <p class="text-xs">Cartes de l'accueil, une par pack de la base : affichage, place, emoji, couleur, niveau et textes. Le nom du pack et son prix viennent de la base (écran « Formules et prix ») ; un pack ouvert à la commande sans carte réglée ici s'affiche avec une carte automatique, créée d'après le pack.</p>
           </div>
           <p v-if="erreurs.formules.message && !erreurs.formules.champ" id="erreur-haut-formules" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-xs font-semibold">{{ erreurs.formules.message }}</p>
 
@@ -684,7 +690,7 @@ const erreurChamp = 'mt-1 text-xs font-semibold text-red-700'
           <p v-else-if="!packsPrets" role="status" class="text-xs">Chargement des packs…</p>
           <fieldset v-else :disabled="!ecriture" class="min-w-0">
             <legend class="sr-only">Cartes des formules du site</legend>
-            <OngletFormules v-model:textes="formules" :packs="packsCartes" :prix="prixBase" :erreur="erreurs.formules" />
+            <OngletFormules v-model:textes="formules" :packs="packsCartes" :prix="prixBase" :cartes-auto="cartesAuto" :erreur="erreurs.formules" />
           </fieldset>
 
           <div v-if="ecriture" class="pt-3 border-t border-creme2 space-y-2">

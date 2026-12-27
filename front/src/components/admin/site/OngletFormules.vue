@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ChevronDown, ChevronUp, Tags } from 'lucide-vue-next'
+import { AlertCircle, ChevronDown, ChevronUp, Sparkles, Tags } from 'lucide-vue-next'
 import FormuleCard from '@/components/ui/FormuleCard.vue'
 import { FORMULES_DU_CODE, TAILLES_FOYER, formaterPrix, type FormuleVitrine } from '@/config/formules'
 import {
@@ -9,17 +9,19 @@ import {
   type ThemeFormule,
 } from '@/services/valeursSite'
 import { BLANC, contraste, contrasteTexte } from '@/services/couleurs'
-import type { Pack } from '@/services/packs'
-import { NOMS_THEMES, formulesAEnvoyer, nomCourt, nomSurLaCarte } from './champsSite'
+import { textesManquants, type Pack } from '@/services/packs'
+import { NOMS_THEMES, formulesAEnvoyer, nomCourt, nomSurLaCarte, type CartesAuto } from './champsSite'
 
 // Onglet « Formules » de l'écran « Site public » : une carte par pack de la base, dans l'ordre de l'accueil
 // (affichage, ordre, emoji, couleur, niveau, textes, foyer), prix de vente en lecture (il se modifie dans
 // « Formules et prix »), aperçu avec la vraie carte du site et choix de la formule recommandée.
+// Un pack ouvert à la commande sans carte publiée part de sa carte automatique (mention en tête de la carte).
 // Publication, confirmation et historique : SitePublic.vue.
 const textes = defineModel<TextesFormules>('textes', { required: true })
 const props = defineProps<{
   packs: readonly Pack[] // Packs de la base, une carte chacun (clés de `textes`)
   prix: PrixSite // Prix de vente de la base par slug ; null ou absent : celui du code, sinon inconnu ici
+  cartesAuto: CartesAuto // Packs ouverts à la commande sans carte publiée (GET /api/admin/site)
   erreur: { champ: string; message: string }
 }>()
 
@@ -151,6 +153,19 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
         </div>
       </div>
       <p v-if="erreurDe(`${slug}.ordre`)" :id="`${idChamp(`${slug}.ordre`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.ordre`) }}</p>
+
+      <!-- Pack ouvert à la commande sans carte publiée : carte automatique du serveur, ou ce qui lui manque -->
+      <p v-if="cartesAuto[slug]?.carte" :id="`carte-auto-${slug}`" class="flex items-start gap-2 p-3 rounded-xl bg-creme text-xs text-noir">
+        <Sparkles class="w-4 h-4 shrink-0 text-foret" aria-hidden="true" />
+        <span>Carte automatique, créée d'après le pack. Elle est déjà sur le site. Modifiez-la et publiez pour la régler vous-même.</span>
+      </p>
+      <p v-else-if="cartesAuto[slug]" :id="`carte-auto-${slug}`" class="flex items-start gap-2 p-3 rounded-xl bg-or/15 text-xs text-noir">
+        <AlertCircle class="w-4 h-4 shrink-0 text-red-700" aria-hidden="true" />
+        <span>
+          Ce pack est ouvert à la commande, mais sa carte n'apparaît pas : il manque {{ textesManquants(cartesAuto[slug]!.manquants) }}
+          (à compléter ici ou dans <RouterLink :to="{ name: 'formulas-page' }" class="font-bold text-foret underline underline-offset-2 hover:text-savane">Formules et prix</RouterLink>).
+        </span>
+      </p>
 
       <label :for="idChamp(`${slug}.afficher`)" class="flex items-center gap-3 min-h-11 p-3 rounded-xl border cursor-pointer text-sm font-semibold text-noir" :class="textes[slug]!.afficher ? 'border-foret bg-foret/5' : 'border-creme2 bg-white'">
         <input :id="idChamp(`${slug}.afficher`)" v-model="textes[slug]!.afficher" type="checkbox" class="w-5 h-5 accent-foret" v-bind="attributsErreur(`${slug}.afficher`, `aide-afficher-${slug}`)" />

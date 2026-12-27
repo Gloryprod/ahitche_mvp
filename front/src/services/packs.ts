@@ -28,6 +28,13 @@ export function nomPack(nom: string): string {
   return nom.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_, espace: string, lettre: string) => espace + lettre.toUpperCase()).replace(/^Ahi\b/, 'AHI')
 }
 
+// Textes de la carte du site qui manquent au pack (« cible », « emoji »…, d'après le serveur) -> « la cible et l'emoji »
+const ARTICLES: Record<string, string> = { cible: 'la cible', accroche: 'l\'accroche', repas: 'les repas', heures: 'les heures', emoji: 'l\'emoji' }
+export function textesManquants(champs: readonly string[]): string {
+  const mots = champs.map(c => ARTICLES[c] ?? c)
+  return mots.length > 1 ? `${mots.slice(0, -1).join(', ')} et ${mots[mots.length - 1]}` : (mots[0] ?? 'des textes')
+}
+
 // « AHI Équilibré » -> « Équilibré »
 export const libelleCourt = (nom: string) => nom.replace(/^AHI\s+/i, '')
 

@@ -12,7 +12,7 @@ import { nomPack, type Pack } from '@/services/packs'
 import {
   BANDEAU_VIDE, annonceLivraison, copierInfos, formaterHoraires, formaterNumero, fusionnerInfos, normaliserNumero,
   JOURS_SEMAINE, REGLES_FORMULE, fusionnerTextesFormules, lirePrix,
-  CARTE_NOUVELLE, emojiValide, estTheme, trierParOrdre, type CouleurFormule, type TexteFormule, type ThemeFormule,
+  CARTE_NOUVELLE, emojiValide, estObjet, estTheme, trierParOrdre, type CouleurFormule, type TexteFormule, type ThemeFormule,
   ICONES_ACTUALITE, ID_CONTENU, VARIABLES_TEXTE, REGLES_ACTUALITE, REGLES_FAQ, accoladeInconnue, fusionnerActualites, fusionnerFaq, lienActualiteValide,
   lienFaqValide,
   EMPLACEMENTS_FRISE, PUBLIC_ID_SITE, REGLES_PHOTO, REGLES_TEMOIGNAGE, fusionnerPhotos, fusionnerTemoignages, jourCotonou, noteValide,
@@ -34,17 +34,31 @@ export interface ContenusSite {
   photos: ContenuEcran<PhotosSite> | null
   temoignages: ContenuEcran<TemoignageSite[]> | null
 }
-// Réponse de GET /api/admin/site : contenus publiés et prix de vente de la base (lecture seule ici, lot B ; les trois
-// cartes du code, et chaque autre pack dont le serveur donne le prix)
-export interface ReponseSite { contenus: ContenusSite; prix: PrixSite }
+// Carte automatique d'un pack ouvert à la commande sans carte publiée : composée par le serveur d'après le pack et
+// déjà sur le site ; `carte` null si un texte manque au pack (`manquants` : « cible », « accroche », « emoji »…)
+export interface CarteAuto { carte: TexteFormule | null; manquants: string[] }
+export type CartesAuto = Record<string, CarteAuto>
 
-export const lireReponseSite = (d: { contenus?: Partial<ContenusSite>; prix?: unknown } | undefined): ReponseSite => ({
+// Réponse de GET /api/admin/site : contenus publiés, prix de vente de la base (lecture seule ici, lot B ; les trois
+// cartes du code, et chaque autre pack dont le serveur donne le prix) et cartes automatiques
+export interface ReponseSite { contenus: ContenusSite; prix: PrixSite; cartesAuto: CartesAuto }
+
+// Lecture prudente : un réglage mal formé de la carte prend celui d'une carte nouvelle
+const lireCartesAuto = (recu: unknown): CartesAuto => Object.fromEntries(Object.entries(estObjet(recu) ? recu : {})
+  .filter((e): e is [string, Record<string, unknown>] => estObjet(e[1]))
+  .map(([slug, a]) => [slug, {
+    carte: estObjet(a.carte) ? fusionnerTextesFormules({}, { [slug]: a.carte }, [slug])[slug]! : null,
+    manquants: Array.isArray(a.manquants) ? a.manquants.filter((m): m is string => typeof m === 'string') : [],
+  }]))
+
+export const lireReponseSite = (d: { contenus?: Partial<ContenusSite>; prix?: unknown; cartesAuto?: unknown } | undefined): ReponseSite => ({
   contenus: {
     infos: d?.contenus?.infos ?? null, bandeau: d?.contenus?.bandeau ?? null, formules: d?.contenus?.formules ?? null,
     faq: d?.contenus?.faq ?? null, actualites: d?.contenus?.actualites ?? null,
     photos: d?.contenus?.photos ?? null, temoignages: d?.contenus?.temoignages ?? null,
   },
   prix: lirePrix([...new Set([...SLUGS_VITRINE, ...Object.keys(typeof d?.prix === 'object' && d.prix ? d.prix : {})])], d?.prix),
+  cartesAuto: lireCartesAuto(d?.cartesAuto),
 })
 
 export const TITRES_CONTENUS: Record<CleContenu, string> = {
@@ -220,9 +234,12 @@ export function bandeauPublie(contenu: ContenusSite['bandeau'] | undefined): Ban
   }
 }
 
-// Réglages du site pour chaque pack (`packs` : ceux de la base ; sans packs, les cartes du code puis les autres publiées)
-export const formulesPubliees = (contenu: ContenusSite['formules'] | undefined, packs?: readonly Pack[]): TextesFormules =>
-  fusionnerTextesFormules(TEXTES_FORMULES_DU_CODE, contenu?.valeurs, packs?.map(p => p.slug))
+// Réglages du site pour chaque pack (`packs` : ceux de la base ; sans packs, les cartes du code puis les autres publiées).
+// Sans carte publiée, un pack part de sa carte automatique (celle du site), sinon de CARTE_NOUVELLE.
+export const formulesPubliees = (contenu: ContenusSite['formules'] | undefined, packs?: readonly Pack[], auto: CartesAuto = {}): TextesFormules => {
+  const cartesAuto = Object.fromEntries(Object.entries(auto).flatMap(([slug, a]) => (a.carte ? [[slug, a.carte]] : [])))
+  return fusionnerTextesFormules({ ...cartesAuto, ...TEXTES_FORMULES_DU_CODE }, contenu?.valeurs, packs?.map(p => p.slug))
+}
 
 // Formulaire : cartes rangées et numérotées 0, 1, 2… (les flèches échangent deux places)
 export const formulesEnFormulaire = (t: TextesFormules): TextesFormules =>

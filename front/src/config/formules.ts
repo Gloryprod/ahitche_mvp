@@ -5,7 +5,8 @@
 // (back/src/scripts/createFormules.js).
 // Réglages des cartes (affichage, ordre, emoji, couleur, niveau, cible, accroche, repas, heures, foyer, formule
 // recommandée) : modifiables dans l'écran « Site public », pour n'importe quel pack de la base ; ceux du code servent
-// tant que rien n'est publié. Un pack créé dans l'admin n'a pas de carte tant qu'elle n'y est pas affichée.
+// tant que rien n'est publié. Un pack ouvert à la commande sans carte publiée reçoit du serveur une carte automatique,
+// lue comme une carte publiée (textes, noms et prix de GET /api/public/site).
 // FORMULES est un tableau réactif de taille variable : il suit les valeurs publiées dès leur arrivée.
 import { computed, reactive } from 'vue'
 import {
