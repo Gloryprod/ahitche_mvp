@@ -4,12 +4,14 @@ import { useQuery, useMutation, useQueryClient, type QueryFunctionContext } from
 import api from '@/stores/api'
 import { useAuthStore } from '@/stores/auth'
 import { peutEcrire, peutLire } from '@/config/roles'
-import { Layers, ShoppingBag, CheckCircle, ShieldAlert, Save, Loader2, Plus, AlertCircle, Info, X } from 'lucide-vue-next'
+import { Layers, ShoppingBag, CheckCircle, ShieldAlert, Save, Loader2, Plus, AlertCircle, Info, X, PenLine } from 'lucide-vue-next'
 import type { Formule, ProductItem } from '@/type'
 import { usePacks } from '@/composables/usePacks'
 import { libelleCourt, textesManquants, type CopieQuantites, type Pack } from '@/services/packs'
 import { messageErreur } from '@/services/erreurs'
+import { SLUGS_VITRINE } from '@/config/formules'
 import CreerPack from './CreerPack.vue'
+import TextesCarte from './TextesCarte.vue'
 
 interface PackDetailsResponse {
   formule: Formule;
@@ -64,6 +66,8 @@ watch(activePack, () => {
   saveSuccess.value = false
   cycleEnregistre.value = false
   disponibiliteMutation.reset() // Un refus d'ouverture concerne le pack qu'on quitte
+  textesOuverts.value = false
+  messageCarte.value = ''
 })
 
 // --- CYCLE DE RELANCE (admin seulement, comme côté serveur) ---
@@ -146,6 +150,17 @@ const carteSite = computed(() => {
 })
 const carteAffichee = computed(() => preparation.value?.carteSite === 'automatique' || preparation.value?.carteSite === 'publiee')
 const peutVoirSite = computed(() => peutLire(authStore.role.value, 'site'))
+
+// « Textes de la carte » (admin) : pack créé dans l'admin, sans carte réglée dans Site public. Les trois cartes du code
+// et les cartes publiées se règlent dans Site public (lien ci-dessus).
+const textesOuverts = ref(false)
+const messageCarte = ref('')
+const textesModifiables = computed(() => estAdmin.value && !!data.value?.formule && !SLUGS_VITRINE.includes(`ahi-${activePack.value}`)
+  && ['automatique', 'incomplete', 'fermee'].includes(preparation.value?.carteSite ?? ''))
+function carteEnregistree(message: string) {
+  textesOuverts.value = false
+  messageCarte.value = message
+}
 const pretAOuvrir = computed(() => !!preparation.value && preparation.value.prixVente !== null && preparation.value.nbProduits > 0)
 // Liste illisible (erreur) : le bouton reste possible, le serveur refuse lui-même un pack incomplet
 const ouvertureBloquee = computed(() => !!data.value?.formule?.bientotDisponible && !erreurPreparation.value && !pretAOuvrir.value)
@@ -489,9 +504,25 @@ const getPeriodText = computed(() => {
               <Info v-else class="w-3.5 h-3.5 shrink-0 mt-px text-gris" aria-hidden="true" />
               <span><strong class="font-bold">Carte du site :</strong> {{ carteSite }}</span>
             </p>
-            <RouterLink v-if="peutVoirSite" to="/dashboard/admin/site?onglet=formules" class="inline-flex items-center min-h-11 text-[11px] font-bold underline underline-offset-2 hover:text-foret">
-              Régler la carte dans Site public
-            </RouterLink>
+            <p v-if="messageCarte" role="status" class="flex items-start gap-1.5 text-[11px] font-bold text-foret">
+              <CheckCircle class="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /> {{ messageCarte }}
+            </p>
+            <div class="flex flex-wrap items-center gap-x-4">
+              <button
+                v-if="textesModifiables" type="button" :aria-expanded="textesOuverts" aria-controls="textes-carte"
+                class="cursor-pointer inline-flex items-center gap-1.5 min-h-11 text-[11px] font-bold underline underline-offset-2 hover:text-foret"
+                @click="textesOuverts = !textesOuverts; messageCarte = ''"
+              >
+                <PenLine class="w-3.5 h-3.5" aria-hidden="true" /> Textes de la carte
+              </button>
+              <RouterLink v-if="peutVoirSite" to="/dashboard/admin/site?onglet=formules" class="inline-flex items-center min-h-11 text-[11px] font-bold underline underline-offset-2 hover:text-foret">
+                Régler la carte dans Site public
+              </RouterLink>
+            </div>
+            <TextesCarte
+              v-if="textesModifiables && textesOuverts && data?.formule" :key="activePack" :type="activePack" :formule="data.formule"
+              @fermer="textesOuverts = false" @enregistre="carteEnregistree"
+            />
           </div>
 
           <div class="border-t border-black/10 pt-3 space-y-2 text-[11px]">
