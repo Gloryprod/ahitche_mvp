@@ -30,7 +30,7 @@ import {
 import {
   CHAMPS_BANDEAU, CHAMPS_INFOS, PACKS_DU_CODE, champsFormules, formulesEnFormulaire, STYLE_SWAL, TITRES_CONTENUS, actualitesAEnvoyer, actualitesEnFormulaire, actualitesPubliees,
   bandeauAEnvoyer, bandeauPublie, champDeLErreur, changements, controlerActualites, controlerFaq, controlerFormules, dateHeure, ecartsActualites,
-  ecartsFaq, faqAEnvoyer, faqEnFormulaire, faqPubliee, formulesAEnvoyer, formulesPubliees, infosAEnvoyer, infosPubliees, lignesActualites, lignesFaq,
+  ecartsFaq, faqAEnvoyer, faqEnFormulaire, faqPubliee, formulesAEnvoyer, formulesApresEnvoi, formulesPubliees, infosAEnvoyer, infosPubliees, lignesActualites, lignesFaq,
   lireReponseSite, periodeBandeau,
   controlerPhotos, controlerTemoignages, copierPhotos, copierTemoignages, ecartsPhotos, ecartsTemoignages, lignesPhotos, lignesTemoignages,
   photosAEnvoyer, photosPubliees, temoignagesAEnvoyer, temoignagesPublies,
@@ -103,11 +103,12 @@ const versions = (cle: CleContenu): Version[] => contenusSite.value?.[cle]?.vers
 // --- Ce qui change par rapport au site ---
 const envoiInfos = computed(() => infosAEnvoyer(infos))
 const envoiBandeau = computed(() => bandeauAEnvoyer(bandeau))
-const envoiFormules = computed(() => formulesAEnvoyer(formules.value))
+const envoiFormules = computed(() => formulesAEnvoyer(formules.value, cartesAuto.value))
 const changementsInfos = computed(() => changements(CHAMPS_INFOS, infosPubliees(contenusSite.value?.infos), envoiInfos.value))
 const changementsBandeau = computed(() => changements(CHAMPS_BANDEAU, bandeauPublie(contenusSite.value?.bandeau), envoiBandeau.value))
 const changementsFormules = computed(() => changements(
-  champsFormules(packsCartes.value), formulesPubliees(contenusSite.value?.formules, packsCartes.value, cartesAuto.value), envoiFormules.value,
+  champsFormules(packsCartes.value), formulesPubliees(contenusSite.value?.formules, packsCartes.value, cartesAuto.value),
+  formulesApresEnvoi(envoiFormules.value, cartesAuto.value),
 ))
 const envoiFaq = computed(() => faqAEnvoyer(faq.value))
 const envoiActualites = computed(() => actualitesAEnvoyer(actualites.value))

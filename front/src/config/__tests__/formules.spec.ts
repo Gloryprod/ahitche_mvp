@@ -8,7 +8,7 @@ import { fusionnerTextesFormules, lirePrix, type TexteFormule } from '@/services
 import { donneesCommerce } from '@/services/referencement'
 import type { Pack } from '@/services/packs'
 import {
-  PACKS_DU_CODE, champDeLErreur, champsFormules, changements, controlerFormules, formulesAEnvoyer, formulesEnFormulaire, formulesPubliees,
+  PACKS_DU_CODE, champDeLErreur, champsFormules, changements, controlerFormules, formulesAEnvoyer, formulesApresEnvoi, formulesEnFormulaire, formulesPubliees,
   lireReponseSite,
 } from '@/components/admin/site/champsSite'
 import OngletFormules from '@/components/admin/site/OngletFormules.vue'
@@ -447,5 +447,62 @@ describe('carte automatique d’un pack ouvert', () => {
         accroche: AUTO.accroche, repas: '20', heures: '2h', prix: 9000, foyer: '', recommandee: false,
       })
     }
+  })
+})
+
+// Carte automatique incomplète : le serveur envoie aussi son brouillon (textes connus du pack, réglages par défaut)
+describe('brouillon d’une carte automatique incomplète', () => {
+  const pack = (type: string, nom: string): Pack => ({ type, slug: `ahi-${type}`, nom, statut: 'actif', bientotDisponible: false, ordre: null })
+  const PACKS_B: Pack[] = [...PACKS_DU_CODE, pack('etudiant', 'AHI Étudiant')]
+  const BROUILLON = {
+    afficher: true, ordre: 99, emoji: '🎓', couleur: 'savane', niveau: 1, cible: '1 étudiant · par mois',
+    accroche: '', repas: '20', heures: '', foyer: '', recommandee: false, valeurEstimee: false,
+  }
+  const { cartesAuto, prix } = lireReponseSite({
+    contenus: {}, prix: { ...PRIX, 'ahi-etudiant': 9000 },
+    cartesAuto: { 'ahi-etudiant': { carte: null, manquants: ['accroche', 'heures'], brouillon: BROUILLON } },
+  })
+  const formulaire = () => formulesEnFormulaire(formulesPubliees(undefined, PACKS_B, cartesAuto))
+
+  it('pré-remplit la carte avec le brouillon, masquée comme sur le site', () => {
+    expect(cartesAuto['ahi-etudiant']!.brouillon).toEqual({ ...BROUILLON, afficher: false })
+    expect(formulaire()['ahi-etudiant']).toEqual({ ...BROUILLON, afficher: false, ordre: 3 })
+  })
+
+  it('laissé tel quel, il n’est pas envoyé et ne compte pas comme un changement', () => {
+    const avant = formulesPubliees(undefined, PACKS_B, cartesAuto)
+    const f = formulaire()
+    f['ahi-essentiel']!.accroche = 'Une autre accroche.'
+    const envoi = formulesAEnvoyer(f, cartesAuto)
+    expect(Object.keys(envoi)).toEqual(SLUGS)
+    expect(controlerFormules(envoi, PACKS_B)).toBeNull()
+    const liste = changements(champsFormules(PACKS_B), avant, formulesApresEnvoi(envoi, cartesAuto))
+    expect(liste.map(c => c.libelle)).toEqual(['Essentiel : accroche'])
+  })
+
+  it('complété et affiché, il est envoyé ; à moitié rempli, les textes manquants sont signalés', () => {
+    const f = formulaire()
+    Object.assign(f['ahi-etudiant']!, { accroche: 'Les bases du mois.', afficher: true })
+    expect(controlerFormules(formulesAEnvoyer(f, cartesAuto), PACKS_B)).toEqual({ champ: 'ahi-etudiant.heures', message: 'Étudiant : heures : obligatoire.' })
+    f['ahi-etudiant']!.heures = '2h'
+    const envoi = formulesAEnvoyer(f, cartesAuto)
+    expect(envoi['ahi-etudiant']).toMatchObject({ afficher: true, cible: '1 étudiant · par mois', accroche: 'Les bases du mois.', repas: '20', heures: '2h' })
+    expect(controlerFormules(envoi, PACKS_B)).toBeNull()
+  })
+
+  it('onglet Formules : carte dépliée, textes du pack repris, champs manquants marqués « À compléter »', async () => {
+    const onglet = mount(OngletFormules, {
+      props: { textes: formulaire(), packs: PACKS_B, prix, cartesAuto, erreur: { champ: '', message: '' } },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    expect(onglet.get('#carte-auto-ahi-etudiant').text()).toContain('il manque l\'accroche et les heures')
+    expect((onglet.get('#champ-site-ahi-etudiant-cible').element as HTMLInputElement).value).toBe('1 étudiant · par mois')
+    const aide = (champ: string) => onglet.get(`#aide-${champ}-ahi-etudiant`).text()
+    expect(aide('accroche')).toContain('À compléter.')
+    expect(aide('heures')).toContain('À compléter.')
+    expect(aide('cible')).not.toContain('À compléter.')
+    expect(aide('repas')).not.toContain('À compléter.')
+    await onglet.get('#champ-site-ahi-etudiant-accroche').setValue('Les bases du mois.')
+    expect(aide('accroche')).not.toContain('À compléter.')
   })
 })

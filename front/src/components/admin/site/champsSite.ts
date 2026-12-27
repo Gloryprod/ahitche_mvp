@@ -35,8 +35,10 @@ export interface ContenusSite {
   temoignages: ContenuEcran<TemoignageSite[]> | null
 }
 // Carte automatique d'un pack ouvert à la commande sans carte publiée : composée par le serveur d'après le pack et
-// déjà sur le site ; `carte` null si un texte manque au pack (`manquants` : « cible », « accroche », « emoji »…)
-export interface CarteAuto { carte: TexteFormule | null; manquants: string[] }
+// déjà sur le site ; `carte` null si un texte manque au pack (`manquants` : « cible », « accroche », « repas »,
+// « heures »). `brouillon` : la même avec les textes connus du pack, masquée (le site ne l'affiche pas), point de
+// départ de l'onglet quand `carte` manque.
+export interface CarteAuto { carte: TexteFormule | null; manquants: string[]; brouillon: TexteFormule | null }
 export type CartesAuto = Record<string, CarteAuto>
 
 // Réponse de GET /api/admin/site : contenus publiés, prix de vente de la base (lecture seule ici, lot B ; les trois
@@ -44,12 +46,21 @@ export type CartesAuto = Record<string, CarteAuto>
 export interface ReponseSite { contenus: ContenusSite; prix: PrixSite; cartesAuto: CartesAuto }
 
 // Lecture prudente : un réglage mal formé de la carte prend celui d'une carte nouvelle
+const lireCarte = (slug: string, v: unknown) => (estObjet(v) ? fusionnerTextesFormules({}, { [slug]: v }, [slug])[slug]! : null)
 const lireCartesAuto = (recu: unknown): CartesAuto => Object.fromEntries(Object.entries(estObjet(recu) ? recu : {})
   .filter((e): e is [string, Record<string, unknown>] => estObjet(e[1]))
-  .map(([slug, a]) => [slug, {
-    carte: estObjet(a.carte) ? fusionnerTextesFormules({}, { [slug]: a.carte }, [slug])[slug]! : null,
-    manquants: Array.isArray(a.manquants) ? a.manquants.filter((m): m is string => typeof m === 'string') : [],
-  }]))
+  .map(([slug, a]) => {
+    const brouillon = lireCarte(slug, a.brouillon)
+    return [slug, {
+      carte: lireCarte(slug, a.carte),
+      manquants: Array.isArray(a.manquants) ? a.manquants.filter((m): m is string => typeof m === 'string') : [],
+      brouillon: brouillon && { ...brouillon, afficher: false, recommandee: false },
+    }]
+  }))
+
+// Brouillons des cartes automatiques incomplètes, par slug
+const brouillonsDe = (auto: CartesAuto): TextesFormules =>
+  Object.fromEntries(Object.entries(auto).flatMap(([slug, a]) => (!a.carte && a.brouillon ? [[slug, a.brouillon]] : [])))
 
 export const lireReponseSite = (d: { contenus?: Partial<ContenusSite>; prix?: unknown; cartesAuto?: unknown } | undefined): ReponseSite => ({
   contenus: {
@@ -235,11 +246,16 @@ export function bandeauPublie(contenu: ContenusSite['bandeau'] | undefined): Ban
 }
 
 // Réglages du site pour chaque pack (`packs` : ceux de la base ; sans packs, les cartes du code puis les autres publiées).
-// Sans carte publiée, un pack part de sa carte automatique (celle du site), sinon de CARTE_NOUVELLE.
+// Sans carte publiée, un pack part de sa carte automatique (celle du site), ou de son brouillon masqué si elle est
+// incomplète, sinon de CARTE_NOUVELLE.
 export const formulesPubliees = (contenu: ContenusSite['formules'] | undefined, packs?: readonly Pack[], auto: CartesAuto = {}): TextesFormules => {
   const cartesAuto = Object.fromEntries(Object.entries(auto).flatMap(([slug, a]) => (a.carte ? [[slug, a.carte]] : [])))
-  return fusionnerTextesFormules({ ...cartesAuto, ...TEXTES_FORMULES_DU_CODE }, contenu?.valeurs, packs?.map(p => p.slug))
+  return fusionnerTextesFormules({ ...brouillonsDe(auto), ...cartesAuto, ...TEXTES_FORMULES_DU_CODE }, contenu?.valeurs, packs?.map(p => p.slug))
 }
+
+// Cartes du site après l'envoi, pour « ce qui change » : une carte automatique incomplète non envoyée reste celle du
+// pack (son brouillon), le serveur n'ayant rien de publié pour elle
+export const formulesApresEnvoi = (envoi: TextesFormules, auto: CartesAuto): TextesFormules => ({ ...brouillonsDe(auto), ...envoi })
 
 // Formulaire : cartes rangées et numérotées 0, 1, 2… (les flèches échangent deux places)
 export const formulesEnFormulaire = (t: TextesFormules): TextesFormules =>
@@ -277,9 +293,15 @@ const sansTexte = (t: TexteFormule) => ![t.cible, t.accroche, t.repas, t.heures]
 
 // Réglages complets de chaque carte, dans l'ordre (numérotée 0, 1, 2…), textes nettoyés et couleur libre en capitales.
 // Le serveur exige les quatre textes de chaque carte envoyée : la carte masquée d'un pack créé, encore sans aucun
-// texte, n'est pas envoyée (elle reste sans publication). Une carte masquée n'est jamais la recommandée.
-export function formulesAEnvoyer(f: TextesFormules): TextesFormules {
-  const envoyees = trierParOrdre(f).filter(slug => estCarteDuCode(slug) || f[slug]!.afficher || !sansTexte(f[slug]!))
+// texte, n'est pas envoyée (elle reste sans publication), pas plus que le brouillon d'une carte automatique
+// incomplète laissé tel quel (`auto`). Une carte masquée n'est jamais la recommandée.
+export function formulesAEnvoyer(f: TextesFormules, auto: CartesAuto = {}): TextesFormules {
+  const brouillons = brouillonsDe(auto)
+  const intact = (slug: string) => {
+    const b = brouillons[slug]
+    return !!b && (Object.keys(b) as (keyof TexteFormule)[]).every(k => k === 'ordre' || f[slug]![k] === b[k])
+  }
+  const envoyees = trierParOrdre(f).filter(slug => !intact(slug) && (estCarteDuCode(slug) || f[slug]!.afficher || !sansTexte(f[slug]!)))
   return Object.fromEntries(envoyees.map((slug, ordre) => {
     const t = f[slug]!
     return [slug, {

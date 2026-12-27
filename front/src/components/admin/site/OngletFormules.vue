@@ -64,7 +64,8 @@ async function deplacer(slug: string, sens: -1 | 1) {
   ;(memeFleche && !memeFleche.disabled ? memeFleche : fleche(sens < 0 ? 'descendre' : 'monter'))?.focus()
 }
 
-// Carte masquée : réglages repliés, à déplier pour la préparer ; dépliée d'office si une erreur la concerne
+// Carte masquée : réglages repliés, à déplier pour la préparer ; dépliée d'office si une erreur la concerne, ou si
+// c'est le brouillon d'une carte automatique incomplète (textes à compléter)
 const depliees = reactive(new Set<string>())
 const ouverte = (slug: string) => textes.value[slug]!.afficher || depliees.has(slug)
 const basculer = (slug: string) => (depliees.has(slug) ? depliees.delete(slug) : depliees.add(slug))
@@ -72,6 +73,12 @@ watch(() => props.erreur.champ, champ => {
   const slug = champ.split('.')[0]
   if (slug && textes.value[slug]) depliees.add(slug)
 })
+watch(() => props.cartesAuto, auto => {
+  for (const [slug, a] of Object.entries(auto)) if (!a.carte) depliees.add(slug)
+}, { immediate: true })
+// Texte qui manque au pack et encore vide ici : signalé sous le champ
+const aCompleter = (slug: string, champ: 'cible' | 'accroche' | 'repas' | 'heures') =>
+  !props.cartesAuto[slug]?.carte && !!props.cartesAuto[slug]?.manquants.includes(champ) && !textes.value[slug]![champ].trim()
 
 // Couleur : trois thèmes prêts à l'emploi, ou une couleur libre (le texte de l'en-tête suit le meilleur contraste)
 const PASTILLES: Record<ThemeFormule, string> = { savane: 'bg-savane/10 ring-1 ring-savane/40', foret: 'bg-foret', marine: 'bg-marine' }
@@ -89,7 +96,7 @@ function alerteCouleur(c: CouleurFormule): string {
 
 // Aperçu : la carte du site avec les valeurs nettoyées comme à l'envoi et le prix que le site affichera.
 // Sans prix connu ici (pack créé : il vient de « Formules et prix »), l'en-tête seulement.
-const envoi = computed(() => formulesAEnvoyer(textes.value))
+const envoi = computed(() => formulesAEnvoyer(textes.value, props.cartesAuto))
 const prixDuCode = (slug: string) => FORMULES_DU_CODE.find(f => f.slug === slug)?.prix ?? null
 const prixAffiche = (slug: string) => props.prix[slug] ?? prixDuCode(slug)
 const apercu = (slug: string): FormuleVitrine => {
@@ -267,14 +274,14 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
           <div>
             <label :for="idChamp(`${slug}.cible`)" :class="etiquette">Cible *</label>
             <input :id="idChamp(`${slug}.cible`)" v-model="textes[slug]!.cible" type="text" required :maxlength="REGLES_FORMULE.cible.max" autocomplete="off" placeholder="1 personne · par mois" :class="champ" v-bind="attributsErreur(`${slug}.cible`, `aide-cible-${slug}`)" />
-            <p :id="`aide-cible-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span>Sous le nom de la formule.</span><span class="shrink-0">{{ textes[slug]!.cible.length }}/{{ REGLES_FORMULE.cible.max }}</span></p>
+            <p :id="`aide-cible-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span><strong v-if="aCompleter(slug, 'cible')" class="text-red-700">À compléter. </strong>Sous le nom de la formule.</span><span class="shrink-0">{{ textes[slug]!.cible.length }}/{{ REGLES_FORMULE.cible.max }}</span></p>
             <p v-if="erreurDe(`${slug}.cible`)" :id="`${idChamp(`${slug}.cible`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.cible`) }}</p>
           </div>
 
           <div>
             <label :for="idChamp(`${slug}.accroche`)" :class="etiquette">Accroche *</label>
             <input :id="idChamp(`${slug}.accroche`)" v-model="textes[slug]!.accroche" type="text" required :maxlength="REGLES_FORMULE.accroche.max" autocomplete="off" :class="champ" v-bind="attributsErreur(`${slug}.accroche`, `aide-accroche-${slug}`)" />
-            <p :id="`aide-accroche-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span>Entre guillemets sur la carte.</span><span class="shrink-0">{{ textes[slug]!.accroche.length }}/{{ REGLES_FORMULE.accroche.max }}</span></p>
+            <p :id="`aide-accroche-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span><strong v-if="aCompleter(slug, 'accroche')" class="text-red-700">À compléter. </strong>Entre guillemets sur la carte.</span><span class="shrink-0">{{ textes[slug]!.accroche.length }}/{{ REGLES_FORMULE.accroche.max }}</span></p>
             <p v-if="erreurDe(`${slug}.accroche`)" :id="`${idChamp(`${slug}.accroche`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.accroche`) }}</p>
           </div>
 
@@ -282,12 +289,12 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
             <div class="min-w-0">
               <label :for="idChamp(`${slug}.repas`)" :class="etiquette">Repas *</label>
               <input :id="idChamp(`${slug}.repas`)" v-model="textes[slug]!.repas" type="text" required :maxlength="REGLES_FORMULE.repas.max" autocomplete="off" placeholder="20–30" :class="champ" v-bind="attributsErreur(`${slug}.repas`, `aide-repas-${slug}`)" />
-              <p :id="`aide-repas-${slug}`" class="mt-1 text-xs">« repas possibles »</p>
+              <p :id="`aide-repas-${slug}`" class="mt-1 text-xs"><strong v-if="aCompleter(slug, 'repas')" class="text-red-700">À compléter. </strong>« repas possibles »</p>
             </div>
             <div class="min-w-0">
               <label :for="idChamp(`${slug}.heures`)" :class="etiquette">Heures *</label>
               <input :id="idChamp(`${slug}.heures`)" v-model="textes[slug]!.heures" type="text" required :maxlength="REGLES_FORMULE.heures.max" autocomplete="off" placeholder="2–4h" :class="champ" v-bind="attributsErreur(`${slug}.heures`, `aide-heures-${slug}`)" />
-              <p :id="`aide-heures-${slug}`" class="mt-1 text-xs">« économisées »</p>
+              <p :id="`aide-heures-${slug}`" class="mt-1 text-xs"><strong v-if="aCompleter(slug, 'heures')" class="text-red-700">À compléter. </strong>« économisées »</p>
             </div>
           </div>
           <p class="text-xs -mt-1">Chiffres, espaces et tirets (20–30), plus « h » pour les heures (2–4h).</p>
