@@ -274,7 +274,7 @@ test('D. Merci, puis OUI, puis offre : un seul de chaque ; durées comptées dep
   verif(r.statut === 200 && awa.statut === 'a_contacter' && !awa.interesseLe && !awa.interessePar && !awa.clientLe && awa.derniereActionLe === null
     && awa.supprimerLe.getTime() === awa.enqueteLe.getTime() + UN_AN && awa.messagesEnvoyes.length === 2, 'correction : de nouveau un an après l’enquête, messages gardés', awa);
   r = await message(cCoord, '22997000001');
-  verif(r.statut === 409 && r.json.message === merciDeja, 'remis à contacter : toujours un seul merci', r);
+  verif(r.statut === 409 && r.json.message === offreDeja, 'remis à contacter après l’offre : plus aucun message', r);
 });
 
 test('E. Sources et import : accord aux offres, date de collecte, simulation sans écriture, motifs, puis écriture', async () => {
@@ -403,6 +403,10 @@ test('F. Garde-fou de l’offre : mode direct seulement pour une source dont l�
   verif(r.statut === 409, 'pas de OUI sans merci, même en direct', r);
   r = await ctx.appel(cAdmin, 'PUT', `${API}/offre`, OFFRE);
   verif(r.statut === 200 && r.json.offre.mode === 'merci_puis_oui', 'retour au mode par défaut', r);
+  const offreDeja = "L'offre a déjà été envoyée à ce participant : une seule fois par numéro.";
+  for (const r2 of [await message(cCoord, '22997000020'), await contacte(cCoord, '22997000020', 'merci')]) {
+    verif(r2.statut === 409 && r2.json.message === offreDeja, 'retour au mode par défaut : pas de merci après l’offre', r2);
+  }
 });
 
 test('G. Offre terminée après sa date de fin (heure de Cotonou)', async () => {

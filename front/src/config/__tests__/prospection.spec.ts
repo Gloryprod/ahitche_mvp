@@ -84,6 +84,9 @@ describe('message suivant d’un participant (jamais de relance)', () => {
     expect(prochainMessage(nouveau, 'direct')).toBe('merci') // Enquête du site : merci d'abord
     expect(prochainMessage({ ...nouveau, source: FICHE }, 'direct')).toBe('offre')
     expect(prochainMessage({ ...nouveau, source: FICHE }, 'merci_puis_oui')).toBe('merci')
+    // Offre directe envoyée, puis retour au mode par défaut : pas de merci après l'offre
+    const servi = { ...nouveau, source: FICHE, statut: 'contacte' as const, messagesEnvoyes: [{ type: 'offre' as const, le: LE }] }
+    expect(prochainMessage(servi, 'merci_puis_oui')).toBeNull()
   })
   it('rien pour un client, un refus, ou sans offre', () => {
     expect(prochainMessage({ ...nouveau, statut: 'client' }, 'direct')).toBeNull()

@@ -174,7 +174,8 @@ export function controlerOffre(o: OffreProspection, aujourdhui: string): string 
 export function prochainMessage(p: Pick<Prospect, 'statut' | 'messagesEnvoyes' | 'source'>, mode: ModeOffre | null): TypeMessageProspect | null {
   if (!mode || p.statut === 'client' || p.statut === 'refus') return null
   const type = p.statut === 'interesse' || (mode === 'direct' && p.source?.accordOffres === true) ? 'offre' : 'merci'
-  return p.messagesEnvoyes.some(m => m.type === type) ? null : type
+  // Après l'offre, plus rien : ni seconde offre, ni merci (même si l'admin a changé de mode)
+  return p.messagesEnvoyes.some(m => m.type === type || m.type === 'offre') ? null : type
 }
 // « A dit OUI » : seulement après le merci, une fois
 export const peutDireOui = (p: Pick<Prospect, 'statut' | 'messagesEnvoyes'>) =>

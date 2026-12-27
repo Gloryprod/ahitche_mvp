@@ -135,7 +135,8 @@ const dejaEnvoye = (p, type) => p.messagesEnvoyes.some(m => m.type === type);
 // Envoi de ce message enregistré par l'équipe : raison du refus (409), ou null. Un seul merci et une seule offre par
 // participant ; l'offre après le OUI (garde-fou). L'offre terminée n'empêche pas d'enregistrer un message déjà parti.
 function refusEnregistrement(p, type, offre, source) {
-  if (dejaEnvoye(p, type)) return type === 'merci' ? REFUS.merciDeja : REFUS.offreDeja;
+  if (dejaEnvoye(p, 'offre')) return REFUS.offreDeja; // Après l'offre, plus rien : ni seconde offre, ni merci (mode changé)
+  if (dejaEnvoye(p, type)) return REFUS.merciDeja;
   if (type === 'offre' && !offrePermise(p, offre, source)) return REFUS.ouiAttendu;
   return null;
 }
