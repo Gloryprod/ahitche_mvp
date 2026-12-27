@@ -75,10 +75,10 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
         Selon la saison, un produit peut être remplacé par un produit de même usage : nous vous le disons sur WhatsApp
         avant de confirmer votre commande, et vous pouvez alors l'annuler sans frais.
       </p>
-      <p>Les packs marqués « Bientôt disponible » ne peuvent pas encore être commandés.</p>
+      <p>Les packs marqués «&nbsp;Bientôt disponible&nbsp;» ne peuvent pas encore être commandés.</p>
       <p>Compléments de la semaine : vous pouvez ajouter des produits, au prix affiché. Ils sont livrés avec votre pack.</p>
       <p>
-        Tant que votre commande est « En attente », vous pouvez, dans votre espace client, changer de pack, ajouter ou retirer
+        Tant que votre commande est «&nbsp;En attente&nbsp;», vous pouvez, dans votre espace client, changer de pack, ajouter ou retirer
         des compléments de la semaine. Si notre équipe a déjà composé votre pack ou vous a accordé une remise, ou si votre pack
         n'est plus proposé, demandez le changement sur WhatsApp.
       </p>
@@ -93,11 +93,11 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
         Vous le voyez dans votre espace client avant d'enregistrer, ou nous vous le donnons sur WhatsApp.
       </p>
       <p>
-        Le montant barré « valeur estimée » est une estimation, faite par Ahitché, de la valeur des produits du pack.
+        Le montant barré «&nbsp;valeur estimée&nbsp;» est une estimation, faite par Ahitché, de la valeur des produits du pack.
         Il n'apparaît que lorsqu'il est connu. Ce n'est pas un prix à payer.
       </p>
       <p>Une remise peut être accordée par Ahitché au cas par cas. Elle ne compte qu'une fois validée par notre équipe.</p>
-      <p>Une offre spéciale (par exemple « clients fondateurs ») s'applique selon les conditions annoncées avec elle.</p>
+      <p>Une offre spéciale (par exemple «&nbsp;clients fondateurs&nbsp;») s'applique selon les conditions annoncées avec elle.</p>
       <p>
         Une offre limitée dans le temps vaut pour les commandes passées jusqu'à sa date de fin incluse, annoncée avec elle.
         Une commande modifiée après cette date est recalculée au tarif du jour, sans l'offre.
@@ -115,21 +115,21 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
         <li>En livraison ;</li>
         <li>Livrée : vous avez reçu et payé votre commande.</li>
       </ul>
-      <p>Une commande peut aussi être « Annulée ». Elle passe en « Échec » si la livraison n'a pas pu se faire.</p>
+      <p>Une commande peut aussi être «&nbsp;Annulée&nbsp;». Elle passe en «&nbsp;Échec&nbsp;» si la livraison n'a pas pu se faire.</p>
       <p>Si nous ne pouvons pas livrer votre quartier, nous vous le disons. Vous n'avez rien payé : rien ne vous est demandé.</p>
     </section>
 
     <section>
       <h2 id="annuler">Annuler</h2>
-      <p>Depuis votre espace client, vous pouvez annuler une commande tant qu'elle est « En attente » ou « Confirmée ».</p>
-      <p>Ensuite, écrivez-nous sur WhatsApp : l'annulation reste possible, sans frais, tant que votre commande est « En préparation ».</p>
+      <p>Depuis votre espace client, vous pouvez annuler une commande tant qu'elle est «&nbsp;En attente&nbsp;» ou «&nbsp;Confirmée&nbsp;».</p>
+      <p>Ensuite, écrivez-nous sur WhatsApp : l'annulation reste possible, sans frais, tant que votre commande est «&nbsp;En préparation&nbsp;».</p>
       <p>Comme rien n'est payé à l'avance, vous n'avez aucun remboursement à demander.</p>
     </section>
 
     <section>
       <h2 id="livraison">Livraison</h2>
       <p>
-        Nous livrons dans 22 zones de Cotonou et d'Abomey-Calavi. Si votre quartier n'est pas dans la liste, choisissez « Autre quartier » :
+        Nous livrons dans 22 zones de Cotonou et d'Abomey-Calavi. Si votre quartier n'est pas dans la liste, choisissez «&nbsp;Autre quartier&nbsp;» :
         nous vous disons si nous pouvons vous livrer.
       </p>
       <p>Nous livrons à jour fixe. Le jour et le créneau de livraison (matin ou après-midi) vous sont confirmés à la commande.</p>
@@ -174,13 +174,13 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
         <li>pour vous proposer de renouveler votre pack ;</li>
         <li>
           pour vous présenter nos offres (promotions, nouveaux packs, compléments de la semaine), si vous l'avez accepté en cochant la case
-          « Recevoir les offres d'Ahitché », ou une fois que vous avez reçu une première commande, sauf si vous les avez refusées.
+          «&nbsp;Recevoir les offres d'Ahitché&nbsp;», ou une fois que vous avez reçu une première commande, sauf si vous les avez refusées.
         </li>
       </ul>
       <p>
-        Vous pouvez refuser ces informations et ces offres dès maintenant ou à tout moment, gratuitement : cliquez sur « {{ LIEN_DESINSCRIPTION }} »
+        Vous pouvez refuser ces informations et ces offres dès maintenant ou à tout moment, gratuitement : cliquez sur «&nbsp;{{ LIEN_DESINSCRIPTION }}&nbsp;»
         en bas de nos e-mails, ou répondez STOP sur WhatsApp. Pour refuser seulement nos offres, vous pouvez aussi décocher
-        « Recevoir les offres d'Ahitché » dans l'onglet Compte de votre espace : vous continuez alors à recevoir nos informations.
+        «&nbsp;Recevoir les offres d'Ahitché&nbsp;» dans l'onglet Compte de votre espace : vous continuez alors à recevoir nos informations.
         Les messages liés à vos commandes et à leur renouvellement continuent ; pour arrêter aussi les rappels de renouvellement, dites-le-nous sur WhatsApp.
         Vous pouvez changer d'avis quand vous voulez.
       </p>
@@ -194,7 +194,7 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
       </p>
       <p>Avec le statut VIP, vous pouvez acheter des produits à l'unité, au prix VIP. Vous le faites depuis votre espace client ou avec notre équipe.</p>
       <p>
-        Vous pouvez aussi demander un produit absent de la liste (« demande libre »). Nous vous confirmons son prix avant la livraison.
+        Vous pouvez aussi demander un produit absent de la liste («&nbsp;demande libre&nbsp;»). Nous vous confirmons son prix avant la livraison.
         Si nous ne pouvons pas le fournir, nous le retirons de la commande et vous en donnons la raison.
         Votre commande n'est confirmée qu'une fois chaque demande chiffrée ou retirée.
       </p>
@@ -235,7 +235,7 @@ const editeur = computed(() => editeurAvecMention(infosSite.editeur))
       <p>
         L'analyse de vos livraisons ne démarre qu'avec votre accord, donné à part. Elle donne une estimation calculée sur les seuls produits
         livrés par Ahitché : elle ne connaît pas les quantités que vous achetez ailleurs. Si vous indiquez les familles d'aliments que vous
-        achetez aussi ailleurs, elles sont signalées « complétées hors Ahitché » et ne donnent aucun repère « à compléter ».
+        achetez aussi ailleurs, elles sont signalées «&nbsp;complétées hors Ahitché&nbsp;» et ne donnent aucun repère «&nbsp;à compléter&nbsp;».
       </p>
       <p>Les produits proposés à l'achat sont présentés à part et signalés comme des offres.</p>
       <p>
