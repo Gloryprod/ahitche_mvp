@@ -358,25 +358,27 @@ function packOuvert(pack) {
 const fourchette = (f, unite = '') => (Number.isFinite(f?.min) && Number.isFinite(f?.max)
   ? `${f.min === f.max ? f.min : `${f.min}–${f.max}`}${unite}` : '');
 
-// Vrai si le contrôle passe ; une erreur autre qu'une saisie refusée remonte
-function passe(controle) {
-  try { controle(); return true; } catch (e) { if (e instanceof ErreurSaisie) return false; throw e; }
+// Valeur renvoyée par le contrôle, ou undefined s'il refuse la saisie ; toute autre erreur remonte
+function essai(controle) {
+  try { return controle(); } catch (e) { if (e instanceof ErreurSaisie) return undefined; throw e; }
 }
 
-// { carte, manquants } : carte aux contrôles de validerFormule, ou null avec les textes à compléter
+// { carte, manquants, brouillon } : brouillon = textes valides du pack ('' pour les autres) et réglages par défaut, pour
+// pré-remplir l'écran ; carte = brouillon passé par validerFormule, ou null tant qu'un texte manque (liste : manquants)
 function carteAutomatique(pack) {
-  const textes = { cible: pack.cible, accroche: pack.phraseAccroche, repas: fourchette(pack.estimationRepas), heures: fourchette(pack.heuresEconomisees, 'h') };
-  const manquants = Object.keys(TEXTES_CARTE).filter((champ) => !passe(() => texteCarte(textes[champ], champ, pack.nom)));
-  if (manquants.length) return { carte: null, manquants };
-  const emoji = passe(() => emojiCarte(pack.emoji, pack.nom)) ? pack.emoji : EMOJI_AUTO;
-  return { carte: validerFormule({ ...REGLAGES_AUTO, emoji, ...textes }, pack.nom, true), manquants };
+  const bruts = { cible: pack.cible, accroche: pack.phraseAccroche, repas: fourchette(pack.estimationRepas), heures: fourchette(pack.heuresEconomisees, 'h') };
+  const textes = Object.fromEntries(Object.keys(TEXTES_CARTE).map((champ) => [champ, essai(() => texteCarte(bruts[champ], champ, pack.nom))]));
+  const manquants = Object.keys(textes).filter((champ) => textes[champ] === undefined);
+  const brouillon = { ...REGLAGES_AUTO, emoji: essai(() => emojiCarte(pack.emoji, pack.nom)) ?? EMOJI_AUTO };
+  for (const champ of Object.keys(textes)) brouillon[champ] = textes[champ] ?? '';
+  return { carte: manquants.length ? null : validerFormule(brouillon, pack.nom, true), manquants, brouillon };
 }
 
 /**
  * Cartes automatiques des packs ouverts à la commande, hors cartes du code, sans entrée dans la publication.
  * @param {object | null} publication valeurs publiées de « formules », déjà validées
  * @param {object[]} packs detailsPacks()
- * @returns {Record<string, { carte: object | null, manquants: string[] }>}
+ * @returns {Record<string, { carte: object | null, manquants: string[], brouillon: object }>}
  */
 function cartesAutomatiques(publication, packs) {
   return Object.fromEntries(packs

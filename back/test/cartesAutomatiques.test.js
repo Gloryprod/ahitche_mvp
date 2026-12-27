@@ -85,11 +85,12 @@ test('valeur estimée : jamais pour une carte automatique ; les cartes du code l
 test('GET /api/admin/site : cartesAuto des packs ouverts sans entrée, incomplets avec leurs champs manquants ; droits', async () => {
   const r = await ctx.appel(admin, 'GET', '/api/admin/site');
   assert.strictEqual(r.statut, 200, JSON.stringify(r));
+  // brouillon : la carte, ou pour un pack incomplet ses textes valides ('' pour les autres) et les réglages par défaut
   assert.deepStrictEqual(r.json.cartesAuto, {
-    'ahi-etudiant': { carte: ETUDIANT, manquants: [] },
-    'ahi-duo': { carte: DUO, manquants: [] },
-    'ahi-masque': { carte: MASQUE, manquants: [] },
-    'ahi-incomplet': { carte: null, manquants: ['cible', 'accroche', 'repas'] },
+    'ahi-etudiant': { carte: ETUDIANT, manquants: [], brouillon: ETUDIANT },
+    'ahi-duo': { carte: DUO, manquants: [], brouillon: DUO },
+    'ahi-masque': { carte: MASQUE, manquants: [], brouillon: MASQUE },
+    'ahi-incomplet': { carte: null, manquants: ['cible', 'accroche', 'repas'], brouillon: carteAttendue({ emoji: '🌾', cible: '', accroche: '', repas: '' }) },
   });
   assert.strictEqual((await ctx.appel(coord, 'GET', '/api/admin/site')).statut, 200);
   assert.strictEqual((await ctx.appel(gestionnaire, 'GET', '/api/admin/site')).statut, 403);
