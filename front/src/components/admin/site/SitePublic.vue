@@ -515,6 +515,12 @@ const noteBarre = computed(() => {
 
 // Élément qui a le focus (saisie, Tab) caché par la barre, ou barre apparue sur le champ en cours : ramené au milieu
 const barre = ref<HTMLElement | null>(null)
+// Focus donné à la souris ou au doigt : pas de défilement entre l'appui et le relâchement, sinon le clic est perdu
+let focusPointeur = false
+const appuiPointeur = () => { focusPointeur = true }
+const appuiClavier = () => { focusPointeur = false }
+const surFocus = () => { if (!focusPointeur) garderChampVisible() }
+
 function garderChampVisible() {
   const el = document.activeElement
   if (!barre.value || !(el instanceof HTMLElement) || el === document.body || barre.value.contains(el)) return
@@ -577,7 +583,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 </script>
 
 <template>
-  <div class="text-sm text-gris xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start" @focusin="garderChampVisible">
+  <div class="text-sm text-gris xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start" @pointerdown.capture="appuiPointeur" @keydown.capture="appuiClavier" @focusin="surFocus">
     <!-- Annonces des lecteurs d'écran : toujours présentes, leur texte change -->
     <p class="sr-only" role="status">{{ annonceBarre }}</p>
     <p class="sr-only" role="status">{{ annonceSucces }}</p>
