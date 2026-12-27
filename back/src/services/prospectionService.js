@@ -62,12 +62,18 @@ function besoinsEnquete(reponse) {
 
 // --- Exclusions (section 3) ---
 
+// Un numéro béninois s'écrit sur 8 chiffres (ancien plan) ou sur 10 avec « 01 » devant (plan de novembre 2024) : les
+// deux formes désignent la même ligne. Doublons, exclusions et effacements valent pour les deux.
+const formesNumero = (n) => (/^229\d{8}$/.test(n) ? [n, `22901${n.slice(3)}`] : /^22901\d{8}$/.test(n) ? [n, `229${n.slice(5)}`] : [n]);
+
 // Numéros en opposition (STOP, NON, « ce n'est pas moi », effacement d'un import) parmi des numéros saisis sous
-// n'importe quelle forme -> Set des numéros normalisés opposés. Lu aussi par les messages groupés (file WhatsApp).
+// n'importe quelle forme -> Set des numéros normalisés opposés, sous leurs deux formes. Lu aussi par les messages
+// groupés (file WhatsApp).
 async function numerosOpposes(telephones) {
   const numeros = [...new Set(telephones.map(normaliserTelephone).filter(Boolean))];
   if (!numeros.length) return new Set();
-  return new Set((await OppositionProspection.find({ telephone: { $in: numeros } }).select('telephone').lean()).map(o => o.telephone));
+  return new Set((await OppositionProspection.find({ telephone: { $in: numeros.flatMap(formesNumero) } }).select('telephone').lean())
+    .flatMap(o => formesNumero(o.telephone)));
 }
 
 // Numéros de comptes clients désinscrits des messages ou qui ont refusé les offres : un oui ou un non par numéro, rien
@@ -79,7 +85,7 @@ async function numerosRefus(numeros) {
   if (!voulus.size) return new Set();
   const comptes = await User.find({ role: 'user', telephone: { $gt: '' }, $or: [{ desinscritMessagesLe: { $ne: null } }, { refusOffresLe: { $ne: null } }] })
     .select('telephone').lean();
-  return new Set(comptes.map(c => normaliserTelephone(c.telephone)).filter(n => voulus.has(n)));
+  return new Set(comptes.flatMap(c => formesNumero(normaliserTelephone(c.telephone))).filter(n => voulus.has(n)));
 }
 
 // Exclusion de chaque numéro, en deux requêtes quel que soit leur nombre -> (numero) => 'opposition' | 'refus' | null
@@ -98,6 +104,10 @@ const offreActive = (offre, maintenant = new Date()) => !!offre && jourDe(offre.
 const formaterAvantage = ({ type, valeur }) => (type === 'pourcentage' ? `-${valeur} %` : `-${formaterMontant(valeur)} F`);
 const formaterJour = (date) => jourDe(date).split('-').reverse().join('/'); // « 31/01/2027 »
 
+// Besoins vides : la phrase qui les cite est retirée (avis de conformité, message 1). Une phrase finit par . ! ? ou
+// un retour à la ligne.
+const PHRASE_BESOINS = /(?<=^|[.!?\n])[ \t]*[^.!?\n]*\{besoins\}[^.!?\n]*[.!?]?/g;
+
 // Texte envoyé : variables remplies (un prénom vide donne « Bonjour, »), puis la ligne STOP, toujours ajoutée.
 // Fonction de remplacement : un « $& » dans un prénom ou des besoins reste tel quel.
 function construireMessage(modele, prospect, offre) {
@@ -105,8 +115,9 @@ function construireMessage(modele, prospect, offre) {
     prenom: prospect.prenom || '', besoins: prospect.besoins || '', avantage: formaterAvantage(offre.avantage),
     date_fin: formaterJour(offre.dateFin), conditions: offre.conditions || ''
   };
-  const texte = (valeurs.prenom ? modele : modele.replace(/[ \t]*\{prenom\}/g, ''))
-    .replace(new RegExp(`\\{(${VARIABLES.join('|')})\\}`, 'g'), (_, nom) => valeurs[nom]);
+  let texte = valeurs.besoins ? modele : modele.replace(PHRASE_BESOINS, '');
+  if (!valeurs.prenom) texte = texte.replace(/[ \t]*\{prenom\}/g, '');
+  texte = texte.replace(new RegExp(`\\{(${VARIABLES.join('|')})\\}`, 'g'), (_, nom) => valeurs[nom]);
   return `${texte.trim()}\n\n${LIGNE_STOP}`;
 }
 
@@ -141,7 +152,7 @@ function prochainMessage(p, offre, source, maintenant = new Date()) {
 
 module.exports = {
   NOM_ENQUETE, ACCORD_ENQUETE, VARIABLES, INTERDITES, LIGNE_STOP, MOTIFS_EXCLUSION, REFUS,
-  echeance, sourceEnquete, besoinsEnquete, numerosOpposes, etatNumeros,
+  echeance, sourceEnquete, besoinsEnquete, formesNumero, numerosOpposes, etatNumeros,
   variablesInconnues, jourDe, offreActive, formaterAvantage, formaterJour, construireMessage, lienWhatsApp,
   offrePermise, refusEnregistrement, prochainMessage
 };

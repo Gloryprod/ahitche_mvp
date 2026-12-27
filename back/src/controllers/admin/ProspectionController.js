@@ -8,7 +8,7 @@ const Order = require('../../models/order');
 const { journaliser } = require('../../services/journalService');
 const { jourCotonou } = require('../../services/contenuSiteService');
 const {
-  VARIABLES, INTERDITES, MOTIFS_EXCLUSION, REFUS, echeance, sourceEnquete, besoinsEnquete, etatNumeros, variablesInconnues, jourDe,
+  VARIABLES, INTERDITES, MOTIFS_EXCLUSION, REFUS, echeance, sourceEnquete, besoinsEnquete, formesNumero, etatNumeros, variablesInconnues, jourDe,
   offreActive, formaterAvantage, formaterJour, construireMessage, lienWhatsApp, refusEnregistrement, prochainMessage
 } = require('../../services/prospectionService');
 const { echapperRegex, normaliserTelephone } = require('../../utils/texte');
@@ -69,10 +69,10 @@ const versProspect = (p) => ({
 
 const trouverProspect = (id) => (idValide(id) ? Prospect.findById(id).populate('source', 'nom type accordOffres').lean() : null);
 const opposer = (telephone) => OppositionProspection.updateOne({ telephone }, { $setOnInsert: { le: new Date() } }, { upsert: true });
-// Réponses à l'enquête liées ou au même numéro : téléphone et prénom retirés, la réponse reste (anonyme)
+// Réponses à l'enquête liées ou au même numéro (sous ses deux formes) : téléphone et prénom retirés, la réponse reste (anonyme)
 async function anonymiserEnquete(p) {
   const { modifiedCount } = await ReponseEnquete.updateMany(
-    { $or: [{ _id: p.reponseEnquete }, { 'contact.telephone': p.telephone }], contact: { $exists: true } },
+    { $or: [{ _id: p.reponseEnquete }, { 'contact.telephone': { $in: formesNumero(p.telephone) } }], contact: { $exists: true } },
     { $unset: { contact: 1 } }
   );
   return modifiedCount;
@@ -154,14 +154,14 @@ async function synchroniser(req, res) {
     const parNumero = new Map();
     for (const r of reponses) {
       const numero = normaliserTelephone(r.contact.telephone);
-      if (numero && !parNumero.has(numero)) parNumero.set(numero, r);
+      if (numero && !formesNumero(numero).some(f => parNumero.has(f))) parNumero.set(numero, r);
     }
     const numeros = [...parNumero.keys()];
     const [existants, exclusion] = await Promise.all([
-      Prospect.find({ telephone: { $in: numeros } }).select('telephone').lean(),
+      Prospect.find({ telephone: { $in: numeros.flatMap(formesNumero) } }).select('telephone').lean(),
       etatNumeros(numeros)
     ]);
-    const deja = new Set(existants.map(x => x.telephone));
+    const deja = new Set(existants.flatMap(x => formesNumero(x.telephone)));
     const nouveaux = [];
     let exclus = 0;
     for (const [numero, r] of parNumero) {
@@ -176,10 +176,10 @@ async function synchroniser(req, res) {
       await Prospect.insertMany(nouveaux, { ordered: false });
       await journaliser(req, {
         action: 'Import', entite: 'Prospection', entiteId: source._id,
-        resume: `Mise à jour depuis l'enquête : ${nb(nouveaux.length, 'participant créé', 'participants créés')}, ${nb(deja.size, 'déjà présent', 'déjà présents')}, ${nb(exclus, 'exclu')}`
+        resume: `Mise à jour depuis l'enquête : ${nb(nouveaux.length, 'participant créé', 'participants créés')}, ${nb(existants.length, 'déjà présent', 'déjà présents')}, ${nb(exclus, 'exclu')}`
       });
     }
-    return res.status(200).json({ crees: nouveaux.length, deja: deja.size, exclus });
+    return res.status(200).json({ crees: nouveaux.length, deja: existants.length, exclus });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ message: "Des participants viennent d'être ajoutés par une autre requête : recommencez." });
     console.error('Erreur synchroniser (prospection):', error);
@@ -487,11 +487,11 @@ async function importer(req, res) {
     const lues = lignes.map(lireLigne);
     const numeros = [...new Set(lues.filter(l => l.telephone).map(l => l.telephone))];
     const [existants, exclusion] = await Promise.all([
-      Prospect.find({ telephone: { $in: numeros } }).select('telephone').lean(),
+      Prospect.find({ telephone: { $in: numeros.flatMap(formesNumero) } }).select('telephone').lean(),
       etatNumeros(numeros)
     ]);
-    const deja = new Set(existants.map(p => p.telephone));
-    const vus = new Set();
+    const deja = new Set(existants.flatMap(p => formesNumero(p.telephone)));
+    const vus = new Set(); // Numéros déjà lus dans le collage, sous leurs deux formes
     const nouveaux = [];
     const invalides = [];
     let doublons = 0;
@@ -504,7 +504,7 @@ async function importer(req, res) {
         else if (deja.has(l.telephone)) { motif = MOTIFS_IMPORT.deja; doublons++; }
         else if (exclu) { motif = MOTIFS_IMPORT[exclu]; exclus++; }
         else nouveaux.push({ ...l, source: src._id, enqueteLe: src.collecteLe, supprimerLe: echeance(src.collecteLe) });
-        vus.add(l.telephone);
+        formesNumero(l.telephone).forEach(f => vus.add(f));
       }
       if (motif) invalides.push({ ligne: i + 1, motif });
     });

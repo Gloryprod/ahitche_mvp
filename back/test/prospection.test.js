@@ -64,7 +64,8 @@ before(async () => {
 
   const reponse = (jours, contact, extra = {}) => ({ noteGlobale: 4, produitsPlus: [], produitsMoins: [], detail: [], contact, createdAt: ilYa(jours), ...extra });
   await ReponseEnquete.collection.insertMany([
-    reponse(25, { prenom: 'Ancienne', telephone: '22997000001', accordRecontact: true }, { formule: 'ahi-equilibre' }),
+    // Même numéro qu'Awa, écrit sur 10 chiffres (« 01 » devant) : la même personne
+    reponse(25, { prenom: 'Ancienne', telephone: '2290197000001', accordRecontact: true }, { formule: 'ahi-equilibre' }),
     reponse(10, { prenom: 'Awa', telephone: '22997000001', accordRecontact: true }, {
       formule: 'ahi-confort', produitsPlus: [P.riz._id, P.sucre._id], produitSouhaite: 'Lait en poudre', suggestion: 'Texte libre à ne pas copier',
       detail: [{ produit: P.sel._id, avis: 'plus' }, { produit: P.riz._id, avis: 'plus' }, { produit: P.sucre._id, avis: 'moins' }],
@@ -77,6 +78,7 @@ before(async () => {
     reponse(16, { prenom: 'Déjà cliente', telephone: '2290197000012', accordRecontact: true }, { formule: 'ne-sait-pas' }),
     reponse(16, { telephone: '22997000013', accordRecontact: true }, { produitSouhaite: 'Gari' }),
     reponse(16, { prenom: 'Yao', telephone: '22997000014', accordRecontact: true }),
+    reponse(30, { prenom: 'Yao', telephone: '2290197000014', accordRecontact: true }),
   ]);
   cAdmin = await ctx.connexion('admin');
   cCoord = await ctx.connexion('coordinateur');
@@ -212,6 +214,9 @@ test('D. Merci, puis OUI, puis offre : un seul de chaque ; durées comptées dep
   verif(r.json.lien === `https://wa.me/22997000001?text=${encodeURIComponent(merci)}`, 'lien wa.me', r.json.lien);
   r = await message(cAdmin, '22997000013');
   verif(r.statut === 200 && r.json.texte.startsWith('Bonjour, ici Ahitché.') && r.json.texte.endsWith(STOP), 'prénom vide : « Bonjour, »', r.json);
+  r = await message(cAdmin, '22997000014');
+  verif(r.statut === 200 && r.json.texte === 'Bonjour Yao, ici Ahitché. Vous avez répondu à notre enquête : merci ! Voulez-vous recevoir nos offres ? Répondez OUI.' + STOP,
+    'besoins vides : la phrase qui les cite est retirée', r.json);
 
   for (const corps of [{}, { type: 'sms' }, { type: ['merci'] }]) {
     r = await ctx.appel(cCoord, 'POST', await chemin('22997000001', '/contacte'), corps);
@@ -336,14 +341,20 @@ test('E. Sources et import : accord aux offres, date de collecte, simulation san
     { prenom: { $ne: 1 }, telephone: '97000022' },
     { prenom: ' ', telephone: '0197000023', besoins: '' },
     { besoins: 'b'.repeat(301), telephone: '97000024' },
+    // Mêmes numéros écrits sur 10 chiffres (« 01 » devant) : Mariam (ligne 1), le participant sans prénom de l'enquête
+    // (« 22997000013 »), le compte désinscrit (« 97000011 »)
+    { telephone: '01 97 00 00 20' },
+    { telephone: '01 97 00 00 13' },
+    { telephone: '01 97 00 00 11' },
   ];
   const attendu = {
-    nouveaux: 2, doublons: 2, exclus: 2,
+    nouveaux: 2, doublons: 4, exclus: 3,
     invalides: [
       { ligne: 2, motif: 'Doublon dans le collage' }, { ligne: 3, motif: 'Déjà présent' }, { ligne: 4, motif: 'Opposé (STOP)' },
       { ligne: 5, motif: 'Compte qui a refusé les offres' }, { ligne: 6, motif: 'Numéro invalide' },
       { ligne: 7, motif: 'Prénom : 50 caractères au plus' }, { ligne: 8, motif: 'Ligne illisible' },
-      { ligne: 10, motif: 'Besoins : 300 caractères au plus' },
+      { ligne: 10, motif: 'Besoins : 300 caractères au plus' }, { ligne: 11, motif: 'Doublon dans le collage' },
+      { ligne: 12, motif: 'Déjà présent' }, { ligne: 13, motif: 'Compte qui a refusé les offres' },
     ],
   };
   const avant = { prospects: await Prospect.countDocuments(), journal: await AuditLog.countDocuments() };
@@ -360,7 +371,7 @@ test('E. Sources et import : accord aux offres, date de collecte, simulation san
     && mariam.derniereActionLe === null, 'Mariam : effacement un an après la collecte', mariam);
   verif((await prospect('2290197000023')).prenom === '', 'prénom vide');
   const journal = await AuditLog.findOne({ action: 'Import', entiteId: S.salon }).lean();
-  verif(journal?.resume === 'Import de participants : 2 créés, 2 doublons, 2 exclus, 4 lignes invalides', 'journal : les nombres', journal);
+  verif(journal?.resume === 'Import de participants : 2 créés, 4 doublons, 3 exclus, 4 lignes invalides', 'journal : les nombres', journal);
   r = await importer([ligne], S.salon);
   verif(r.statut === 200 && r.json.nouveaux === 0 && r.json.doublons === 1 && r.json.invalides[0].motif === 'Déjà présent', 'réimport : déjà présent', r.json);
 
@@ -421,18 +432,21 @@ test('I. STOP, NON ou « ce n’est pas moi » : opposition, participant supprim
   const opposition = await OppositionProspection.findOne({ telephone: '22997000014' }).lean();
   verif(opposition && Date.now() - opposition.le.getTime() < 60000, 'numéro et date dans l’opposition', opposition);
   const reponse = await ReponseEnquete.findOne({ noteGlobale: 4, createdAt: { $lt: ilYa(15.9), $gt: ilYa(16.1) }, contact: { $exists: false } }).lean();
-  verif(reponse && await ReponseEnquete.countDocuments({ 'contact.prenom': 'Yao' }) === 0 && await ReponseEnquete.countDocuments() === 10, 'réponse gardée, sans téléphone ni prénom', reponse);
-  verif(await AuditLog.exists({ entiteId: id, resume: "Refus (STOP, NON ou mauvais numéro) : numéro ajouté à l'opposition, participant supprimé, contact retiré de 1 réponse à l'enquête" }), 'journalisé');
+  // Ses deux réponses (numéro sur 8 et sur 10 chiffres) perdent leur contact
+  verif(reponse && await ReponseEnquete.countDocuments({ 'contact.prenom': 'Yao' }) === 0 && await ReponseEnquete.countDocuments() === 11, 'réponses gardées, sans téléphone ni prénom', reponse);
+  verif(await AuditLog.exists({ entiteId: id, resume: "Refus (STOP, NON ou mauvais numéro) : numéro ajouté à l'opposition, participant supprimé, contact retiré de 2 réponses à l'enquête" }), 'journalisé');
   r = await ctx.appel(cCoord, 'POST', `${API}/prospects/${id}/refus`);
   verif(r.statut === 404, 'deuxième refus : 404', r);
 
-  // Il répond de nouveau à l'enquête avec son numéro, puis son numéro arrive dans une liste importée
-  await ReponseEnquete.collection.insertOne({ noteGlobale: 5, produitsPlus: [], produitsMoins: [], detail: [], contact: { prenom: 'Yao', telephone: '22997000014', accordRecontact: true }, createdAt: ilYa(1) });
+  // Il répond de nouveau à l'enquête (numéro sur 10 chiffres), puis son numéro arrive dans des listes importées
+  await ReponseEnquete.collection.insertOne({ noteGlobale: 5, produitsPlus: [], produitsMoins: [], detail: [], contact: { prenom: 'Yao', telephone: '2290197000014', accordRecontact: true }, createdAt: ilYa(1) });
   r = await ctx.appel(cCoord, 'POST', `${API}/synchroniser`);
   verif(r.statut === 200 && r.json.crees === 0 && r.json.exclus === 4, 'mise à jour : exclu', r);
-  r = await importer([{ prenom: 'Yao', telephone: '97 00 00 14' }], S.salon);
-  verif(r.statut === 200 && r.json.nouveaux === 0 && r.json.exclus === 1 && r.json.invalides[0].motif === 'Opposé (STOP)', 'import : exclu', r.json);
-  verif(!(await prospect('22997000014')), 'jamais recréé');
+  for (const telephone of ['97 00 00 14', '01 97 00 00 14']) {
+    r = await importer([{ prenom: 'Yao', telephone }], S.salon);
+    verif(r.statut === 200 && r.json.nouveaux === 0 && r.json.exclus === 1 && r.json.invalides[0].motif === 'Opposé (STOP)', `import (${telephone}) : exclu`, r.json);
+  }
+  verif(!(await prospect('22997000014')) && !(await prospect('2290197000014')), 'jamais recréé');
 });
 
 test('J. Effacement à la demande (admin) : enquête anonymisée ; un numéro importé entre dans l’opposition', async () => {
@@ -460,7 +474,7 @@ test('K. Messages groupés : un numéro de la liste d’opposition sort de la fi
   const etat = (json) => Object.fromEntries(json.destinataires.map(d => [d.username, d.whatsapp]));
   verif(r.statut === 201 && JSON.stringify(etat(r.json)) === JSON.stringify({ 'Client mg': null, 'Client mg2': 'a_faire' }), 'à l’envoi : pas de lien vers un numéro opposé', r.json);
   verif((await EnvoiGroupe.findById(r.json._id).lean()).destinataires[0].whatsapp === null, 'enregistré hors de la file');
-  await OppositionProspection.create({ telephone: '22997000031' }); // STOP reçu après l'envoi
+  await OppositionProspection.create({ telephone: '2290197000031' }); // STOP reçu après l'envoi, numéro noté sur 10 chiffres (compte : « 97000031 »)
   r = await ctx.appel(cCoord, 'GET', `/api/admin/messages/${r.json._id}`);
   verif(r.statut === 200 && JSON.stringify(etat(r.json)) === JSON.stringify({ 'Client mg': null, 'Client mg2': null }), 'après un STOP : le lien disparaît de la file', r.json);
 });
