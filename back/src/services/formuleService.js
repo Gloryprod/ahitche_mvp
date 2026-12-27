@@ -35,4 +35,4 @@ async function prixVitrine(slugs) {
   }));
 }
 
-module.exports = { lienWhatsAppFormule, prixDeVente, prixVitrine };
+module.exports = { lienWhatsAppFormule, prixDeVente, prixVitrine, formaterMontant };
