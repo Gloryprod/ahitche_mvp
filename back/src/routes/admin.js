@@ -371,6 +371,10 @@ router.route('/prospection/sources')
   .get(prospectionC.listerSources)
   .post(prospectionC.creerSource);
 router.put('/prospection/sources/:id', prospectionC.modifierSource);
+// Import d'une liste collée (500 lignes au plus, simulation puis écriture) : 30 appels par compte en 10 minutes
+router.post('/prospection/import', limiteTentatives({
+  nom: 'importProspection', minutes: 10, maxParCompte: 30, maxParIp: 60, compteDe: (req) => String(req.user?.id ?? ''), message: "Trop d'imports à la suite."
+}), prospectionC.importer); // { source, lignes: [{ prenom, telephone, besoins }], appliquer }
 
 module.exports = router;
         

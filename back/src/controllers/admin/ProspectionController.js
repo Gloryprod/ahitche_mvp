@@ -417,7 +417,81 @@ async function modifierSource(req, res) {
   }
 }
 
+const LIGNES_MAX = 500;
+const MOTIFS_IMPORT = {
+  invalide: 'Numéro invalide', doublon: 'Doublon dans le collage', deja: 'Déjà présent',
+  opposition: 'Opposé (STOP)', refus: 'Compte qui a refusé les offres'
+};
+
+// Ligne collée -> { prenom, telephone, besoins } ou { motif }
+function lireLigne(l) {
+  if (!objet(l) || [l.prenom, l.telephone, l.besoins].some(v => v !== undefined && v !== null && typeof v !== 'string')) return { motif: 'Ligne illisible' };
+  const telephone = normaliserTelephone(l.telephone);
+  if (!telephone) return { motif: MOTIFS_IMPORT.invalide };
+  const prenom = (l.prenom ?? '').trim();
+  const besoins = (l.besoins ?? '').trim();
+  if (prenom.length > 50) return { motif: 'Prénom : 50 caractères au plus' };
+  if (besoins.length > 300) return { motif: 'Besoins : 300 caractères au plus' };
+  return { prenom, telephone, besoins };
+}
+
+// POST /api/admin/prospection/import (admin) { source, lignes: [{ prenom, telephone, besoins }], appliquer }
+// -> { nouveaux, doublons, exclus, invalides: [{ ligne, motif }] }. « invalides » : toutes les lignes refusées
+// (ligne = rang dans « lignes », à partir de 1) ; doublons (dans le collage ou déjà présents) et exclus (STOP, compte
+// qui a refusé les offres) en sont des sous-totaux. appliquer: false : simulation, rien n'est écrit.
+// Exclusions et doublons lus en quatre requêtes, quel que soit le nombre de lignes.
+async function importer(req, res) {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ message: "Seul l'admin importe une liste." });
+    const { source, lignes, appliquer } = req.body ?? {};
+    if (typeof appliquer !== 'boolean') return res.status(400).json({ message: 'Indiquez appliquer : false pour la simulation, true pour importer.' });
+    if (!Array.isArray(lignes) || !lignes.length || lignes.length > LIGNES_MAX) return res.status(400).json({ message: `Collez de 1 à ${LIGNES_MAX} lignes.` });
+    const src = idValide(source) ? await SourceProspection.findById(source).lean() : null;
+    if (!src) return res.status(400).json({ message: "Choisissez la source de la liste, avec le texte de l'accord donné par les participants." });
+    if (src.type !== 'import') return res.status(400).json({ message: "L'enquête du site se met à jour par son bouton, pas par un import." });
+
+    const lues = lignes.map(lireLigne);
+    const numeros = [...new Set(lues.filter(l => l.telephone).map(l => l.telephone))];
+    const [existants, etat] = await Promise.all([
+      Prospect.find({ telephone: { $in: numeros } }).select('telephone').lean(),
+      etatNumeros(numeros)
+    ]);
+    const deja = new Set(existants.map(p => p.telephone));
+    const vus = new Set();
+    const maintenant = new Date();
+    const nouveaux = [];
+    const invalides = [];
+    let doublons = 0;
+    let exclus = 0;
+    lues.forEach((l, i) => {
+      let motif = l.motif;
+      if (!motif) {
+        const e = etat(l.telephone);
+        if (vus.has(l.telephone)) { motif = MOTIFS_IMPORT.doublon; doublons++; }
+        else if (deja.has(l.telephone)) { motif = MOTIFS_IMPORT.deja; doublons++; }
+        else if (e.exclusion) { motif = MOTIFS_IMPORT[e.exclusion]; exclus++; }
+        else nouveaux.push({ ...l, source: src._id, dejaClient: e.dejaClient, ...datesAction(maintenant) });
+        vus.add(l.telephone);
+      }
+      if (motif) invalides.push({ ligne: i + 1, motif });
+    });
+
+    if (appliquer) {
+      if (nouveaux.length) await Prospect.insertMany(nouveaux, { ordered: false });
+      await journaliser(req, {
+        action: 'Import', entite: 'Prospection', entiteId: src._id,
+        resume: `Import de participants : ${nb(nouveaux.length, 'créé')}, ${nb(doublons, 'doublon')}, ${nb(exclus, 'exclu')}, ${nb(invalides.length - doublons - exclus, 'ligne invalide', 'lignes invalides')}`
+      });
+    }
+    return res.status(200).json({ nouveaux: nouveaux.length, doublons, exclus, invalides });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: "Des numéros viennent d'être ajoutés par une autre requête : relancez la simulation." });
+    console.error('Erreur importer (prospection):', error);
+    return res.status(500).json({ message: "Erreur lors de l'import de la liste." });
+  }
+}
+
 module.exports = {
   resume, listerProspects, synchroniser, message, marquerContacte, changerStatut, enregistrerRefus, supprimerProspect,
-  lireOffre, enregistrerOffre, listerSources, creerSource, modifierSource
+  lireOffre, enregistrerOffre, listerSources, creerSource, modifierSource, importer
 };
