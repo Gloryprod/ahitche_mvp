@@ -124,7 +124,7 @@ const USAGES: Usage[] = [
       ['Durée', 'effacement automatique un an après votre dernier entretien ou, s\'il n\'y en a pas eu, un an après vos dernières réponses. Effacement immédiat si vous retirez votre accord, si votre suivi alimentaire est effacé ou si votre compte est supprimé. Une copie chiffrée peut rester 35 jours au plus dans nos sauvegardes.'],
       ['Qui les voit', 'vous (vos réponses), la nutritionniste et l\'administrateur. Personne d\'autre dans l\'équipe. Elles ne sont ni vendues ni cédées.'],
       ['Vos droits', 'vos réponses sont dans votre espace. Sur WhatsApp, vous pouvez demander à voir aussi les calculs de la nutritionniste, et faire corriger ou supprimer vos données. Vous pouvez retirer votre accord à tout moment depuis votre espace. En cas de difficulté, vous pouvez saisir l\'APDP.'],
-      ['Hébergement', 'vos réponses sont enregistrées dans notre base de données MongoDB Atlas, hébergée [À COMPLÉTER : pays ou région du cluster], donc hors du Bénin. Si un entretien se fait par WhatsApp, nos messages restent dans WhatsApp ; nous les effaçons à votre demande.'],
+      ['Hébergement', 'vos réponses sont enregistrées dans notre base de données MongoDB Atlas, hébergée hors du Bénin. Si un entretien se fait par WhatsApp, nos messages restent dans WhatsApp ; nous les effaçons à votre demande.'],
     ],
   },
   {
