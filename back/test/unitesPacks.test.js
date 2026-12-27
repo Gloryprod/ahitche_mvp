@@ -217,7 +217,7 @@ test('ouverture d’un pack : refus sans prix, sans produit ; ouverture quand to
 
   let r = await ouvrir();
   assert.ok(r.statut === 409 && r.json.message === 'Pour ouvrir AHI Ouverture test à la commande, il manque : le prix de vente ; les produits du pack (Référentiel).', JSON.stringify(r));
-  assert.deepStrictEqual(await preparation(), { prixVente: null, nbProduits: 0, carteSiteVisible: false, ouvert: false });
+  assert.deepStrictEqual(await preparation(), { prixVente: null, nbProduits: 0, carteSiteVisible: false, ouvert: false, carteSite: 'fermee', champsManquants: [] });
   assert.strictEqual((await ctx.appel(c.admin, 'PATCH', `${F}/ouvtest/price`, { prixFixe: 4000 })).statut, 200);
   // Matière première ou produit supprimé avec une quantité : jamais comptés
   await col('products').updateMany({ _id: { $in: [P.mais._id, P.ancien._id] } }, { $set: { 'quantites.ouvtest': 2 } });
@@ -226,7 +226,7 @@ test('ouverture d’un pack : refus sans prix, sans produit ; ouverture quand to
   assert.strictEqual((await col('formules').findOne({ slug: 'ahi-ouvtest' })).bientotDisponible, true, 'refus : rien de changé');
 
   assert.strictEqual((await enregistrer(c.admin, [{ reference: 'P04', produit: 'Huile test', quantites: { ouvtest: 1 } }], true)).statut, 201);
-  assert.deepStrictEqual(await preparation(), { prixVente: 4000, nbProduits: 1, carteSiteVisible: false, ouvert: false });
+  assert.deepStrictEqual(await preparation(), { prixVente: 4000, nbProduits: 1, carteSiteVisible: false, ouvert: false, carteSite: 'fermee', champsManquants: [] });
   r = await ouvrir();
   assert.strictEqual(r.statut, 200, JSON.stringify(r));
   assert.ok(await col('auditlogs').findOne({ entite: 'Formule', resume: 'AHI Ouverture test : ouvert à la commande' }));
@@ -250,7 +250,7 @@ test('preparation : forme, droits (données de base en lecture), entrées invali
   assert.strictEqual((await ctx.appel(c.admin, 'GET', `${F}/Ess!/preparation`)).statut, 400);
   assert.strictEqual((await ctx.appel(c.admin, 'GET', `${F}/inconnu/preparation`)).statut, 404);
   // Essentiel : prix vide dans les tests, 3 produits (P01, P02, P03), carte par défaut affichée (rien de publié)
-  assert.deepStrictEqual((await ctx.appel(c.admin, 'GET', `${F}/essentiel/preparation`)).json, { prixVente: null, nbProduits: 3, carteSiteVisible: true, ouvert: true });
+  assert.deepStrictEqual((await ctx.appel(c.admin, 'GET', `${F}/essentiel/preparation`)).json, { prixVente: null, nbProduits: 3, carteSiteVisible: true, ouvert: true, carteSite: 'fermee', champsManquants: [] });
   const ContenuSite = modele('contenuSite');
   await ContenuSite.collection.insertOne({ cle: 'formules', valeurs: 'illisible', versions: [] });
   assert.strictEqual((await ctx.appel(c.admin, 'GET', `${F}/essentiel/preparation`)).json.carteSiteVisible, null, 'contenu illisible : inconnu');

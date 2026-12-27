@@ -7,7 +7,7 @@ const { calculerCompositionPack, nbProduitsDuPack } = require('../../services/co
 const { TYPE_PACK, listerPacks } = require('../../services/packService');
 const { journaliser } = require('../../services/journalService');
 const { lienWhatsAppFormule, prixDeVente } = require('../../services/formuleService');
-const { CONTENUS, cartesAffichees } = require('../../services/contenuSiteService');
+const { CONTENUS, cartesAffichees, publicationEffective, etatCarte } = require('../../services/contenuSiteService');
 const { annulerTransaction } = require('../../services/transactionService');
 
 // Composition et valeur catalogue d'un pack (lecture seule, voir services/compositionService.js)
@@ -214,8 +214,9 @@ async function creerPack(req, res) {
 }
 
 // GET /api/admin/formulas/:packType/preparation (section données de base, lecture) : ce qu'il faut pour ouvrir le pack.
-// carteSiteVisible : carte du pack affichée sur l'accueil d'après le contenu publié « formules » (règle de
-// cartesAffichees ; rien de publié = cartes par défaut) ; null si ce contenu est illisible.
+// carteSiteVisible : carte du pack affichée sur l'accueil d'après la publication effective « formules » (règle de
+// cartesAffichees ; rien de publié = cartes par défaut, plus les cartes automatiques) ; null si ce contenu est illisible.
+// carteSite et champsManquants : contenuSiteService.etatCarte (contenu illisible : lu comme rien de publié, comme le site).
 async function getPackPreparation(req, res) {
   try {
     const type = String(req.params.packType).toLowerCase();
@@ -226,11 +227,14 @@ async function getPackPreparation(req, res) {
       nbProduitsDuPack(type), ContenuSite.findOne({ cle: 'formules' }).select('valeurs').lean(), listerPacks()
     ]);
     const publie = doc ? CONTENUS.formules.valider(doc.valeurs) : { valeurs: null };
+    const publication = publie.valeurs ?? null;
     return res.status(200).json({
       prixVente: prixDeVente(formule),
       nbProduits,
-      carteSiteVisible: publie.erreur ? null : cartesAffichees(publie.valeurs, packs).some(p => p.slug === formule.slug),
-      ouvert: !formule.bientotDisponible
+      // Seule la carte de ce pack compte : sa carte automatique suffit
+      carteSiteVisible: publie.erreur ? null : cartesAffichees(publicationEffective(publication, [formule]), packs).some(p => p.slug === formule.slug),
+      ouvert: !formule.bientotDisponible,
+      ...etatCarte(publication, formule)
     });
   } catch (error) {
     console.error('Erreur getPackPreparation:', error.name, error.code ?? '');

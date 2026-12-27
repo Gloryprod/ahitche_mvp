@@ -15,8 +15,10 @@
 // formules.ts, faq.ts, actualites.ts, photos.ts, temoignages.ts) ; seul llms.txt en garde une copie côté serveur
 // (services/llmsService.js).
 
+const Formule = require('../models/formules');
 const { echapperRegex } = require('../utils/texte');
 const { TYPE_PACK, typeDepuisSlug, listerPacks } = require('./packService');
+const { prixDeVente } = require('./formuleService');
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -262,6 +264,25 @@ function cartesAffichees(publication, packs) {
     .sort((a, b) => ordre(a.slug) - ordre(b.slug) || rang(a.slug) - rang(b.slug));
 }
 
+// Textes d'une carte : longueur maximale et, pour les fourchettes, motif et refus. Contrôles communs à validerFormule et
+// aux cartes automatiques, dont les champs manquants portent ces noms (ceux de l'onglet Formules)
+const TEXTES_CARTE = {
+  cible: [60],
+  accroche: [120],
+  repas: [15, REPAS, 'chiffres et tiret seulement (ex. 20–30)'],
+  heures: [15, HEURES, 'chiffres, tiret et « h » seulement (ex. 2–4h)'],
+};
+function texteCarte(valeur, champ, nom) {
+  const [max, motif, refus] = TEXTES_CARTE[champ];
+  const propre = texte(valeur, `${nom} : ${champ}`, 1, max);
+  if (motif && !motif.test(propre)) refuser(`${nom} : ${champ}, ${refus}.`);
+  return propre;
+}
+function emojiCarte(valeur, nom) {
+  const emoji = texte(valeur, `${nom} : emoji`, 1, 8);
+  return /\p{Cc}/u.test(emoji) ? refuser(`${nom} : emoji, caractère invalide.`) : emoji;
+}
+
 // `publication` : tous les champs sont obligatoires. À la relecture par le site, les réglages de la carte (afficher,
 // ordre, emoji, couleur, niveau) peuvent manquer, dans une publication plus ancienne (textes seulement) : ils sont omis.
 function validerFormule(v, nom, publication) {
@@ -270,19 +291,11 @@ function validerFormule(v, nom, publication) {
   const reglage = (champ, controle) => { if (publication || v[champ] !== undefined) carte[champ] = controle(v[champ]); };
   reglage('afficher', (x) => (typeof x === 'boolean' ? x : refuser(`${nom} : afficher sur l'accueil, oui ou non.`)));
   reglage('ordre', (x) => (Number.isInteger(x) && x >= 0 && x <= 99 ? x : refuser(`${nom} : ordre, un nombre entier de 0 à 99.`)));
-  reglage('emoji', (x) => {
-    const emoji = texte(x, `${nom} : emoji`, 1, 8);
-    return /\p{Cc}/u.test(emoji) ? refuser(`${nom} : emoji, caractère invalide.`) : emoji;
-  });
+  reglage('emoji', (x) => emojiCarte(x, nom));
   reglage('couleur', (x) => (COULEURS.includes(x) || (typeof x === 'string' && HEXA.test(x))
     ? x : refuser(`${nom} : couleur, savane, foret, marine ou un code #RRGGBB (ex. #1C2E4A).`)));
   reglage('niveau', (x) => ([1, 2, 3].includes(x) ? x : refuser(`${nom} : niveau de confort, 1, 2 ou 3.`)));
-  const cible = texte(v.cible, `${nom} : cible`, 1, 60);
-  const accroche = texte(v.accroche, `${nom} : accroche`, 1, 120);
-  const repas = texte(v.repas, `${nom} : repas`, 1, 15);
-  if (!REPAS.test(repas)) refuser(`${nom} : repas, chiffres et tiret seulement (ex. 20–30).`);
-  const heures = texte(v.heures, `${nom} : heures`, 1, 15);
-  if (!HEURES.test(heures)) refuser(`${nom} : heures, chiffres, tiret et « h » seulement (ex. 2–4h).`);
+  const [cible, accroche, repas, heures] = Object.keys(TEXTES_CARTE).map((champ) => texteCarte(v[champ], champ, nom));
   if (!FOYERS.includes(v.foyer)) refuser(`${nom} : taille de foyer, 1, 2-3, 4-6 ou aucune.`);
   if (typeof v.recommandee !== 'boolean') refuser(`${nom} : recommandée, oui ou non.`);
   // Valeur estimée barrée (D-03) : affichée sauf « false » (offre dont la valeur doit d'abord être validée par un juriste,
@@ -327,6 +340,75 @@ function resumerFormules(avant, apres, packs) {
     liste.push(nouvelle ? `formule recommandée : ${nomCarte(nouvelle, packs)}` : 'plus de formule recommandée');
   }
   return phrase('Formules publiées', avant, liste);
+}
+
+// Cartes automatiques : un pack ouvert à la commande (actif, commandable, prix de vente positif) hors des 3 cartes du
+// code reçoit une carte construite depuis le pack, tant que « Site public » n'a pas d'entrée pour lui (une entrée publiée
+// l'emporte, même masquée). Calculée à la lecture, jamais écrite en base ; pas de valeur estimée barrée (non relue).
+const EMOJI_AUTO = '🌾';
+const REGLAGES_AUTO = { afficher: true, ordre: 99, couleur: 'savane', niveau: 1, foyer: '', recommandee: false, valeurEstimee: false };
+const CHAMPS_PACK = 'slug nom statut bientotDisponible prixActuel prixCommercial emoji cible phraseAccroche estimationRepas heuresEconomisees';
+
+function packOuvert(pack) {
+  const prix = prixDeVente(pack);
+  return pack.statut === 'actif' && !pack.bientotDisponible && Number.isFinite(prix) && prix > 0;
+}
+
+// « 20 » (min = max) ou « 20–30 », suivi de `unite` ; vide s'il manque une borne
+const fourchette = (f, unite = '') => (Number.isFinite(f?.min) && Number.isFinite(f?.max)
+  ? `${f.min === f.max ? f.min : `${f.min}–${f.max}`}${unite}` : '');
+
+// Vrai si le contrôle passe ; une erreur autre qu'une saisie refusée remonte
+function passe(controle) {
+  try { controle(); return true; } catch (e) { if (e instanceof ErreurSaisie) return false; throw e; }
+}
+
+// { carte, manquants } : carte aux contrôles de validerFormule, ou null avec les textes à compléter
+function carteAutomatique(pack) {
+  const textes = { cible: pack.cible, accroche: pack.phraseAccroche, repas: fourchette(pack.estimationRepas), heures: fourchette(pack.heuresEconomisees, 'h') };
+  const manquants = Object.keys(TEXTES_CARTE).filter((champ) => !passe(() => texteCarte(textes[champ], champ, pack.nom)));
+  if (manquants.length) return { carte: null, manquants };
+  const emoji = passe(() => emojiCarte(pack.emoji, pack.nom)) ? pack.emoji : EMOJI_AUTO;
+  return { carte: validerFormule({ ...REGLAGES_AUTO, emoji, ...textes }, pack.nom, true), manquants };
+}
+
+/**
+ * Cartes automatiques des packs ouverts à la commande, hors cartes du code, sans entrée dans la publication.
+ * @param {object | null} publication valeurs publiées de « formules », déjà validées
+ * @param {object[]} packs detailsPacks()
+ * @returns {Record<string, { carte: object | null, manquants: string[] }>}
+ */
+function cartesAutomatiques(publication, packs) {
+  return Object.fromEntries(packs
+    .filter((p) => packOuvert(p) && !SLUGS_VITRINE.includes(p.slug) && !Object.hasOwn(publication ?? {}, p.slug))
+    .map((p) => [p.slug, carteAutomatique(p)]));
+}
+
+/**
+ * Publication qui décide de l'affichage (site, valeurs estimées, llms.txt, préparation d'un pack) : cartes automatiques
+ * complètes, publication par-dessus. null si rien n'est publié et qu'aucune carte automatique n'existe.
+ */
+function publicationEffective(publication, packs) {
+  const auto = Object.entries(cartesAutomatiques(publication, packs)).filter(([, a]) => a.carte);
+  return auto.length ? { ...Object.fromEntries(auto.map(([slug, a]) => [slug, a.carte])), ...publication } : publication;
+}
+
+/**
+ * Carte d'un pack, pour sa préparation dans l'admin. `publiee` vaut aussi pour une carte du code sans entrée (affichée).
+ * @returns {{ carteSite: 'publiee' | 'automatique' | 'masquee' | 'incomplete' | 'fermee', champsManquants: string[] }}
+ */
+function etatCarte(publication, pack) {
+  if (!packOuvert(pack)) return { carteSite: 'fermee', champsManquants: [] };
+  if (Object.hasOwn(publication ?? {}, pack.slug) || SLUGS_VITRINE.includes(pack.slug)) {
+    return { carteSite: afficherCarte(publication, pack.slug) ? 'publiee' : 'masquee', champsManquants: [] };
+  }
+  const { carte, manquants } = carteAutomatique(pack);
+  return { carteSite: carte ? 'automatique' : 'incomplete', champsManquants: manquants };
+}
+
+// Packs de la base avec les champs de leur carte, en une requête (même filtre que packService.listerPacks)
+async function detailsPacks() {
+  return (await Formule.find({}).select(CHAMPS_PACK).lean()).filter((f) => TYPE_PACK.test(typeDepuisSlug(f.slug)));
 }
 
 // ------------------------------------------------------------------
@@ -643,4 +725,7 @@ const CLES = Object.keys(CONTENUS);
 // Définition d'une clé, ou null (jamais une propriété héritée comme « constructor » ou « __proto__ »)
 const contenu = (cle) => (typeof cle === 'string' && Object.hasOwn(CONTENUS, cle) ? CONTENUS[cle] : null);
 
-module.exports = { CONTENUS, CLES, contenu, bandeauVisible, jourCotonou, egal, SLUGS_VITRINE, cartesAffichees, valeurEstimeeAffichee, VARIABLES, refusPhoto };
+module.exports = {
+  CONTENUS, CLES, contenu, bandeauVisible, jourCotonou, egal, SLUGS_VITRINE, cartesAffichees, valeurEstimeeAffichee, VARIABLES, refusPhoto,
+  cartesAutomatiques, publicationEffective, etatCarte, detailsPacks,
+};

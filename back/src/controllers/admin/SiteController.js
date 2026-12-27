@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const ContenuSite = require('../../models/contenuSite');
 const { NB_VERSIONS } = require('../../models/contenuSite');
 const User = require('../../models/user');
-const { CLES, contenu, egal, refusPhoto } = require('../../services/contenuSiteService');
+const { CLES, contenu, egal, refusPhoto, cartesAutomatiques, detailsPacks } = require('../../services/contenuSiteService');
 const { prixVitrine } = require('../../services/formuleService');
 const { listerPacks } = require('../../services/packService');
 const { journaliser } = require('../../services/journalService');
@@ -70,16 +70,21 @@ async function publier(req, cle, def, valeurs, contexte, versionRestauree = null
 
 // GET /api/admin/site -> { contenus: { infos: { valeurs, updatedAt, versions: [{ _id, publieLe, publiePar: { nom } }] } | null, bandeau: …, formules: …,
 //   faq: … (toutes les questions, masquées comprises), actualites: …, photos: …, temoignages: … (tous, avec accordLe et visible) },
-//   prix: { [slug]: number | null } } (prix de vente de la vitrine, en lecture : il se modifie dans « Formules et prix »)
+//   prix: { [slug]: number | null } (prix de vente de la vitrine, en lecture : il se modifie dans « Formules et prix »),
+//   cartesAuto: { [slug]: { carte: <carte> | null, manquants: string[] } } } (packs ouverts à la commande sans entrée
+//   publiée : carte automatique servie au site, valeur par défaut de l'onglet ; null si un texte manque, voir manquants)
 async function listerContenus(req, res) {
   try {
-    const [docs, prix] = await Promise.all([
+    const [docs, prix, packs] = await Promise.all([
       ContenuSite.find({ cle: { $in: CLES } }).select(SANS_VALEURS_DES_VERSIONS).lean(),
       // Prix de chaque pack : l'aperçu d'une carte de pack créé l'affiche aussi
       listerPacks().then(packs => prixVitrine(packs.map(p => p.slug))),
+      detailsPacks(),
     ]);
     const contenus = Object.fromEntries(CLES.map(cle => [cle, versEcran(docs.find(d => d.cle === cle))]));
-    return res.status(200).json({ contenus, prix });
+    // Publication relue comme le fait le site (illisible : rien de publié)
+    const formules = contenus.formules ? (contenu('formules').valider(contenus.formules.valeurs).valeurs ?? null) : null;
+    return res.status(200).json({ contenus, prix, cartesAuto: cartesAutomatiques(formules, packs) });
   } catch (error) {
     console.error("Erreur listerContenus:", error);
     return res.status(500).json({ message: "Erreur lors du chargement des contenus du site." });
