@@ -40,7 +40,7 @@ describe('menu du back-office', () => {
     expect(noms('témoignages')).toEqual(['Site public'])
     expect(noms('témoignage')).toEqual(['Avis clients', 'Site public'])
     expect(noms('formules')).toEqual(['Site public', 'Formules et prix'])
-    expect(noms('whatsapp')).toEqual(['Commandes', 'Messages', 'Site public'])
+    expect(noms('whatsapp')).toEqual(['Commandes', 'Messages', 'Prospection', 'Site public'])
     const ids = (role: Parameters<typeof filtrerMenu>[0]) => filtrerMenu(role).flatMap(g => g.entrees.map(e => e.id))
     expect(ids('coordinateur')).toContain('site')
     expect(ids('gestionnaire')).not.toContain('site')
@@ -55,7 +55,7 @@ describe('menu du back-office', () => {
 
   it('range « Bonus clients » avec les clients, lisible par l’admin et le coordinateur seulement', () => {
     const ids = (role: Parameters<typeof filtrerMenu>[0]) => filtrerMenu(role).flatMap(g => g.entrees.map(e => e.id))
-    expect(filtrerMenu('admin').find(g => g.id === 'clients')?.entrees.map(e => e.id)).toEqual(['clients', 'avis', 'enquete', 'vip', 'bonus', 'messages'])
+    expect(filtrerMenu('admin').find(g => g.id === 'clients')?.entrees.map(e => e.id)).toEqual(['clients', 'avis', 'enquete', 'vip', 'bonus', 'messages', 'prospection'])
     expect(ids('coordinateur')).toContain('bonus')
     for (const role of ['gestionnaire', 'comptable', 'nutritionniste', 'auditeur'] as const) expect(ids(role)).not.toContain('bonus')
     expect(ACCES.bonus).toEqual({ lecture: ['admin', 'coordinateur'], ecriture: ['admin'] })
@@ -68,6 +68,14 @@ describe('menu du back-office', () => {
     for (const role of ['gestionnaire', 'comptable', 'nutritionniste', 'auditeur'] as const) expect(ids(role)).not.toContain('messages')
     expect(ACCES.messages).toEqual({ lecture: ['admin', 'coordinateur'], ecriture: ['admin', 'coordinateur'] })
     expect(noms('désinscription')).toEqual(['Messages'])
+  })
+
+  it('ouvre « Prospection » à l’admin et au coordinateur seulement, à côté de « Messages »', () => {
+    const ids = (role: Parameters<typeof filtrerMenu>[0]) => filtrerMenu(role).flatMap(g => g.entrees.map(e => e.id))
+    for (const role of ['admin', 'coordinateur'] as const) expect(ids(role)).toContain('prospection')
+    for (const role of ['gestionnaire', 'comptable', 'nutritionniste', 'auditeur'] as const) expect(ids(role)).not.toContain('prospection')
+    expect(ACCES.prospection).toEqual({ lecture: ['admin', 'coordinateur'], ecriture: ['admin', 'coordinateur'] })
+    expect(noms('participant')).toEqual(['Prospection'])
   })
 
   it('n’affiche que les sections que le rôle peut lire', () => {
