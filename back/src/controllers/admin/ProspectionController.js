@@ -4,26 +4,28 @@ const {
   STATUTS_PROSPECT, TYPES_MESSAGE, MODES_OFFRE, TYPES_AVANTAGE
 } = require('../../models/prospection');
 const { ReponseEnquete } = require('../../models/reponseEnquete');
+const Order = require('../../models/order');
 const { journaliser } = require('../../services/journalService');
-const { desinscrire } = require('../../services/desabonnementService');
 const { jourCotonou } = require('../../services/contenuSiteService');
 const {
-  VARIABLES, VARIABLES_OFFRE, MOTIFS_EXCLUSION, datesAction, sourceEnquete, besoinsEnquete, comptesParNumero, etatNumeros,
-  commandesDepuisContact, variablesInconnues, jourDe, offreActive, formaterAvantage, formaterJour, construireMessage,
-  lienWhatsApp, prochainMessage
+  VARIABLES, INTERDITES, MOTIFS_EXCLUSION, REFUS, echeance, sourceEnquete, besoinsEnquete, etatNumeros, variablesInconnues, jourDe,
+  offreActive, formaterAvantage, formaterJour, construireMessage, lienWhatsApp, refusEnregistrement, prochainMessage
 } = require('../../services/prospectionService');
 const { echapperRegex, normaliserTelephone } = require('../../utils/texte');
 const { lireDate } = require('../../utils/dates');
 
 // Prospection des participants aux enquêtes (section « prospection » : lecture et écriture admin et coordinateur).
 // Réservé à l'admin, contrôlé ici : régler l'offre, créer ou modifier une source, importer une liste, supprimer un
-// participant. Contrat : docs-internes/prospection/CONTRAT.md. Ni numéro ni prénom dans le journal : des nombres et
-// des identifiants seulement.
+// participant. Contrat : docs-internes/prospection/CONTRAT.md, corrigé par l'avis de conformité du 27/12/2026
+// (aucun lien avec les comptes clients, offre après un OUI, durées comptées depuis l'enquête ou la personne).
+// Ni numéro ni prénom dans le journal : des nombres et des identifiants seulement.
 
 const PAR_PAGE = 50;
-const STATUTS_MODIFIABLES = ['interesse', 'client', 'a_contacter']; // « contacte » : POST …/contacte ; « refus » : STOP
+const STATUTS_MODIFIABLES = ['interesse', 'client', 'a_contacter']; // « contacte » : POST …/contacte ; STOP : POST …/refus
 const JOUR = /^\d{4}-\d{2}-\d{2}$/;
 const CLE_OFFRE = { cle: 'courante' };
+// Résultat mesuré sans rapprochement : commandes dont la remise validée porte le motif « Offre enquête »
+const MOTIF_OFFRE = /^\s*offre enqu[êe]te/i;
 
 class ErreurSaisie extends Error {}
 const refuser = (message) => { throw new ErreurSaisie(message); };
@@ -46,7 +48,10 @@ function jour(v, libelle) {
   return date || refuser(`${libelle} : date au format AAAA-MM-JJ attendue.`);
 }
 
-const versSource = (s) => ({ _id: s._id, nom: s.nom, type: s.type, texteAccord: s.texteAccord, collecteLe: s.collecteLe ? jourDe(s.collecteLe) : null });
+const versSource = (s) => ({
+  _id: s._id, nom: s.nom, type: s.type, texteAccord: s.texteAccord, accordOffres: s.accordOffres === true,
+  collecteLe: s.collecteLe ? jourDe(s.collecteLe) : null
+});
 const champsOffre = (o) => ({
   titre: o.titre, avantage: { type: o.avantage.type, valeur: o.avantage.valeur }, dateFin: jourDe(o.dateFin),
   conditions: o.conditions, mode: o.mode, messageOffre: o.messageOffre, messageMerci: o.messageMerci
@@ -54,44 +59,43 @@ const champsOffre = (o) => ({
 const versOffre = (o) => (o ? { ...champsOffre(o), active: offreActive(o), modifieeLe: o.updatedAt } : null);
 const versSuivi = (p) => ({
   _id: p._id, statut: p.statut, contacteLe: p.contacteLe, interesseLe: p.interesseLe, clientLe: p.clientLe,
+  derniereActionLe: p.derniereActionLe, supprimerLe: p.supprimerLe, besoins: p.besoins,
   messagesEnvoyes: p.messagesEnvoyes.map(m => ({ type: m.type, le: m.le }))
 });
-// dejaClient et commandesDepuisContact recalculés à chaque lecture (comptes et commandes du moment)
-const versProspect = (p, etat, commandes) => ({
-  ...versSuivi(p),
-  prenom: p.prenom, telephone: p.telephone, besoins: p.besoins,
-  source: p.source ? { _id: p.source._id, nom: p.source.nom, type: p.source.type } : null,
-  dejaClient: etat(p.telephone).dejaClient, commandesDepuisContact: commandes.get(String(p._id)) ?? 0,
-  derniereActionLe: p.derniereActionLe, createdAt: p.createdAt
+const versProspect = (p) => ({
+  ...versSuivi(p), prenom: p.prenom, telephone: p.telephone, enqueteLe: p.enqueteLe, createdAt: p.createdAt,
+  source: p.source ? { _id: p.source._id, nom: p.source.nom, type: p.source.type, accordOffres: p.source.accordOffres === true } : null
 });
 
-async function trouverProspect(id, lean = false) {
-  if (!idValide(id)) return null;
-  const requete = Prospect.findById(id);
-  return lean ? requete.lean() : requete;
+const trouverProspect = (id) => (idValide(id) ? Prospect.findById(id).populate('source', 'nom type accordOffres').lean() : null);
+const opposer = (telephone) => OppositionProspection.updateOne({ telephone }, { $setOnInsert: { le: new Date() } }, { upsert: true });
+// Réponses à l'enquête liées ou au même numéro : téléphone et prénom retirés, la réponse reste (anonyme)
+async function anonymiserEnquete(p) {
+  const { modifiedCount } = await ReponseEnquete.updateMany(
+    { $or: [{ _id: p.reponseEnquete }, { 'contact.telephone': p.telephone }], contact: { $exists: true } },
+    { $unset: { contact: 1 } }
+  );
+  return modifiedCount;
 }
 
 // GET /api/admin/prospection/resume
-// -> { parStatut: { a_contacter, contacte, interesse, client, refus }, dejaClients, commandesDepuisContact, offre: { active, dateFin } }
-// « refus » compte aussi les numéros STOP (participant supprimé, numéro gardé dans l'opposition).
+// -> { parStatut: { a_contacter, contacte, interesse, client, refus }, commandesOffreEnquete, offre: { active, dateFin } }
+// « refus » : numéros de la liste d'opposition (STOP, NON, « ce n'est pas moi », effacement d'un import), dont le
+// participant est supprimé. commandesOffreEnquete : commandes non annulées dont la remise validée a le motif « Offre enquête ».
 async function resume(req, res) {
   try {
-    // shortcut: tous les participants en mémoire (quelques centaines, effacés après un an) ; passer à une agrégation au-delà de quelques milliers
-    const [prospects, oppositions, offre] = await Promise.all([
-      Prospect.find().select('telephone statut contacteLe').lean(),
+    const [groupes, oppositions, offre, commandesOffreEnquete] = await Promise.all([
+      Prospect.aggregate([{ $group: { _id: '$statut', n: { $sum: 1 } } }]),
       OppositionProspection.countDocuments(),
-      OffreProspection.findOne(CLE_OFFRE).lean()
+      OffreProspection.findOne(CLE_OFFRE).lean(),
+      Order.countDocuments({ 'remise.statut': 'Validée', 'remise.motif': MOTIF_OFFRE, statut: { $ne: 'Annulée' }, deletedAt: null })
     ]);
-    const etat = await etatNumeros(prospects.map(p => p.telephone));
-    const commandes = await commandesDepuisContact(prospects, etat);
     const parStatut = Object.fromEntries(STATUTS_PROSPECT.map(s => [s, 0]));
-    for (const p of prospects) parStatut[p.statut]++;
+    for (const g of groupes) parStatut[g._id] = g.n;
     parStatut.refus += oppositions;
     res.set('Cache-Control', 'no-store');
     return res.status(200).json({
-      parStatut,
-      dejaClients: prospects.filter(p => etat(p.telephone).dejaClient).length,
-      commandesDepuisContact: [...commandes.values()].reduce((s, n) => s + n, 0),
+      parStatut, commandesOffreEnquete,
       offre: { active: offreActive(offre), dateFin: offre ? jourDe(offre.dateFin) : null }
     });
   } catch (error) {
@@ -126,12 +130,11 @@ async function listerProspects(req, res) {
     const page = Math.min(10000, Math.max(1, parseInt(p, 10) || 1));
     const [total, prospects] = await Promise.all([
       Prospect.countDocuments(filtre),
-      Prospect.find(filtre).sort({ createdAt: 1, _id: 1 }).skip((page - 1) * PAR_PAGE).limit(PAR_PAGE).populate('source', 'nom type').lean()
+      Prospect.find(filtre).sort({ createdAt: 1, _id: 1 }).skip((page - 1) * PAR_PAGE).limit(PAR_PAGE)
+        .populate('source', 'nom type accordOffres').lean()
     ]);
-    const etat = await etatNumeros(prospects.map(x => x.telephone));
-    const commandes = await commandesDepuisContact(prospects, etat);
     res.set('Cache-Control', 'no-store');
-    return res.status(200).json({ prospects: prospects.map(x => versProspect(x, etat, commandes)), total, page, parPage: PAR_PAGE });
+    return res.status(200).json({ prospects: prospects.map(versProspect), total, page, parPage: PAR_PAGE });
   } catch (error) {
     console.error('Erreur listerProspects (prospection):', error);
     return res.status(500).json({ message: 'Erreur lors du chargement des participants.' });
@@ -139,7 +142,8 @@ async function listerProspects(req, res) {
 }
 
 // POST /api/admin/prospection/synchroniser -> { crees, deja, exclus } (par numéro) : participants de l'enquête du site
-// qui ont coché l'accord et laissé leur numéro ; un par numéro (la réponse la plus récente), exclusions appliquées
+// qui ont coché l'accord et laissé leur numéro ; un par numéro (la réponse la plus récente), exclusions appliquées.
+// Effacement prévu un an après la réponse.
 async function synchroniser(req, res) {
   try {
     const [source, reponses] = await Promise.all([
@@ -153,21 +157,19 @@ async function synchroniser(req, res) {
       if (numero && !parNumero.has(numero)) parNumero.set(numero, r);
     }
     const numeros = [...parNumero.keys()];
-    const [existants, etat] = await Promise.all([
+    const [existants, exclusion] = await Promise.all([
       Prospect.find({ telephone: { $in: numeros } }).select('telephone').lean(),
       etatNumeros(numeros)
     ]);
     const deja = new Set(existants.map(x => x.telephone));
-    const maintenant = new Date();
     const nouveaux = [];
     let exclus = 0;
     for (const [numero, r] of parNumero) {
       if (deja.has(numero)) continue;
-      const e = etat(numero);
-      if (e.exclusion) { exclus++; continue; }
+      if (exclusion(numero)) { exclus++; continue; }
       nouveaux.push({
         prenom: r.contact.prenom || '', telephone: numero, source: source._id, reponseEnquete: r._id,
-        besoins: besoinsEnquete(r), dejaClient: e.dejaClient, ...datesAction(maintenant)
+        besoins: besoinsEnquete(r), enqueteLe: r.createdAt, supprimerLe: echeance(r.createdAt)
       });
     }
     if (nouveaux.length) {
@@ -186,21 +188,16 @@ async function synchroniser(req, res) {
 }
 
 // GET /api/admin/prospection/prospects/:id/message -> { type: 'merci' | 'offre', texte, lien }
-// 409 si le participant est exclu (passé « refus »), si l'offre manque ou est terminée, si le OUI est attendu, ou si
-// l'offre est déjà partie. Exclusions et « déjà client » recalculés avant chaque message.
+// 409 si le numéro est exclu (STOP, compte qui refuse : relu à chaque fois, rien n'est gardé), si le participant a déjà
+// commandé, si l'offre manque ou est terminée, si le merci est déjà parti sans OUI noté, ou si l'offre est déjà partie.
 async function message(req, res) {
   try {
-    const p = await trouverProspect(req.params.id, true);
+    const p = await trouverProspect(req.params.id);
     if (!p) return res.status(404).json({ message: 'Participant introuvable.' });
-    const [etat, offre] = await Promise.all([etatNumeros([p.telephone]), OffreProspection.findOne(CLE_OFFRE).lean()]);
-    const e = etat(p.telephone);
-    if (e.exclusion) {
-      // Compté « refus » ; sa date d'effacement ne bouge pas (ce n'est pas une action de l'équipe)
-      if (p.statut !== 'refus' || p.dejaClient !== e.dejaClient) await Prospect.updateOne({ _id: p._id }, { $set: { statut: 'refus', dejaClient: e.dejaClient } });
-      return res.status(409).json({ message: MOTIFS_EXCLUSION[e.exclusion] });
-    }
-    if (p.dejaClient !== e.dejaClient) await Prospect.updateOne({ _id: p._id }, { $set: { dejaClient: e.dejaClient } });
-    const suite = prochainMessage(p, offre);
+    const [exclusion, offre] = await Promise.all([etatNumeros([p.telephone]), OffreProspection.findOne(CLE_OFFRE).lean()]);
+    const motif = exclusion(p.telephone);
+    if (motif) return res.status(409).json({ message: MOTIFS_EXCLUSION[motif] });
+    const suite = prochainMessage(p, offre, p.source);
     if (suite.refus) return res.status(409).json({ message: suite.refus });
     const texteMessage = construireMessage(suite.type === 'merci' ? offre.messageMerci : offre.messageOffre, p, offre);
     res.set('Cache-Control', 'no-store');
@@ -211,21 +208,30 @@ async function message(req, res) {
   }
 }
 
-// POST /api/admin/prospection/prospects/:id/contacte { type } : message ouvert dans WhatsApp par l'équipe ;
-// « à contacter » devient « contacté » (sans journal, comme la file WhatsApp des messages groupés)
+// POST /api/admin/prospection/prospects/:id/contacte { type } : message ouvert dans WhatsApp par l'équipe.
+// Un seul merci et une seule offre par participant (409 au second), l'offre après le OUI. « À contacter » devient
+// « contacté ». Un envoi de l'équipe ne prolonge jamais le dossier. Sans journal, comme la file des messages groupés.
 async function marquerContacte(req, res) {
   try {
     const type = req.body?.type;
     if (!TYPES_MESSAGE.includes(type)) return res.status(400).json({ message: 'Indiquez le message envoyé : merci ou offre.' });
     const p = await trouverProspect(req.params.id);
     if (!p) return res.status(404).json({ message: 'Participant introuvable.' });
+    const offre = type === 'offre' ? await OffreProspection.findOne(CLE_OFFRE).lean() : null;
+    const refus = refusEnregistrement(p, type, offre, p.source);
+    if (refus) return res.status(409).json({ message: refus });
     const maintenant = new Date();
-    p.messagesEnvoyes.push({ type, le: maintenant, par: req.user.id });
-    p.contacteLe ??= maintenant;
-    if (p.statut === 'a_contacter') p.statut = 'contacte';
-    Object.assign(p, datesAction(maintenant));
-    await p.save();
-    return res.status(200).json(versSuivi(p));
+    // Filtre sur le type : deux enregistrements simultanés du même message n'en gardent qu'un
+    const maj = await Prospect.findOneAndUpdate(
+      { _id: p._id, 'messagesEnvoyes.type': { $ne: type } },
+      {
+        $push: { messagesEnvoyes: { type, le: maintenant, par: req.user.id } },
+        $set: { contacteLe: p.contacteLe ?? maintenant, ...(p.statut === 'a_contacter' && { statut: 'contacte' }) }
+      },
+      { returnDocument: 'after', lean: true }
+    );
+    if (!maj) return res.status(409).json({ message: type === 'merci' ? REFUS.merciDeja : REFUS.offreDeja });
+    return res.status(200).json(versSuivi(maj));
   } catch (error) {
     console.error('Erreur marquerContacte (prospection):', error);
     return res.status(500).json({ message: "Erreur lors de l'enregistrement du message envoyé." });
@@ -233,19 +239,28 @@ async function marquerContacte(req, res) {
 }
 
 // PATCH /api/admin/prospection/prospects/:id/statut { statut: 'interesse' | 'client' | 'a_contacter' }
-// « intéressé » : date du OUI (preuve en mode merci_puis_oui) ; « client » : date de la commande ;
-// « à contacter » : tout reprend du début (dates effacées, messages gardés)
+// « intéressé » (A répondu OUI, seulement après le merci) et « client » (a commandé) : actions de la personne, le
+// dossier est effacé un an après, et les besoins sont vidés. « À contacter » corrige une erreur : OUI et commande
+// effacés, effacement de nouveau un an après l'enquête (messages envoyés gardés).
 async function changerStatut(req, res) {
   try {
     const statut = req.body?.statut;
     if (!STATUTS_MODIFIABLES.includes(statut)) return res.status(400).json({ message: 'Statut invalide : intéressé, client ou à contacter.' });
-    const p = await trouverProspect(req.params.id);
+    const p = idValide(req.params.id) ? await Prospect.findById(req.params.id) : null;
     if (!p) return res.status(404).json({ message: 'Participant introuvable.' });
     const maintenant = new Date();
-    if (statut === 'interesse') Object.assign(p, { interesseLe: p.interesseLe ?? maintenant, clientLe: null });
+    if (statut === 'interesse') {
+      if (!p.messagesEnvoyes.some(m => m.type === 'merci')) return res.status(409).json({ message: "Le OUI se note seulement après l'envoi du merci." });
+      Object.assign(p, { interesseLe: p.interesseLe ?? maintenant, clientLe: null });
+    }
     if (statut === 'client') p.clientLe ??= maintenant;
-    if (statut === 'a_contacter') Object.assign(p, { contacteLe: null, interesseLe: null, clientLe: null });
-    Object.assign(p, { statut }, datesAction(maintenant));
+    if (statut === 'a_contacter') {
+      Object.assign(p, { interesseLe: null, clientLe: null, derniereActionLe: null, supprimerLe: echeance(p.enqueteLe) });
+    } else {
+      const le = statut === 'interesse' ? p.interesseLe : p.clientLe; // Un second clic ne prolonge pas le dossier
+      Object.assign(p, { besoins: '', derniereActionLe: le, supprimerLe: echeance(le) });
+    }
+    p.statut = statut;
     await p.save();
     return res.status(200).json(versSuivi(p));
   } catch (error) {
@@ -254,45 +269,42 @@ async function changerStatut(req, res) {
   }
 }
 
-// POST /api/admin/prospection/prospects/:id/refus : réponse STOP. Le numéro entre dans l'opposition (avant la
-// suppression : un échec entre les deux laisse le participant exclu), le participant est supprimé. « Nos messages » :
-// les comptes clients au même numéro sont aussi désinscrits des messages groupés.
+// POST /api/admin/prospection/prospects/:id/refus : STOP, NON ou « ce n'est pas moi », traités pareil. Le numéro et la
+// date entrent dans l'opposition (avant la suppression : un échec entre les deux laisse le numéro exclu), le
+// participant est supprimé, et la réponse à l'enquête liée perd son téléphone et son prénom.
 async function enregistrerRefus(req, res) {
   try {
-    const p = await trouverProspect(req.params.id, true);
+    const p = await trouverProspect(req.params.id);
     if (!p) return res.status(404).json({ message: 'Participant introuvable.' });
-    await OppositionProspection.updateOne({ telephone: p.telephone }, { $setOnInsert: { le: new Date() } }, { upsert: true });
+    await opposer(p.telephone);
     await Prospect.deleteOne({ _id: p._id });
-    for (const compte of (await comptesParNumero([p.telephone])).get(p.telephone) ?? []) {
-      if (await desinscrire(compte._id)) {
-        await journaliser(req, {
-          action: 'Modification', entite: 'Client', entiteId: compte._id,
-          resume: 'Désinscription des messages groupés enregistrée (réponse STOP à la prospection)'
-        });
-      }
-    }
+    const anonymisees = await anonymiserEnquete(p);
     await journaliser(req, {
       action: 'Suppression', entite: 'Participant (prospection)', entiteId: p._id,
-      resume: "Réponse STOP : numéro ajouté à l'opposition, participant supprimé"
+      resume: `Refus (STOP, NON ou mauvais numéro) : numéro ajouté à l'opposition, participant supprimé${anonymisees ? `, contact retiré de ${nb(anonymisees, "réponse à l'enquête", "réponses à l'enquête")}` : ''}`
     });
     return res.status(200).json({ ok: true });
   } catch (error) {
     console.error('Erreur enregistrerRefus (prospection):', error);
-    return res.status(500).json({ message: "Erreur lors de l'enregistrement du STOP." });
+    return res.status(500).json({ message: "Erreur lors de l'enregistrement du refus." });
   }
 }
 
-// DELETE /api/admin/prospection/prospects/:id (admin) -> 204 : droit à l'effacement, sans opposition. Le contact est
-// aussi retiré des réponses à l'enquête (elles restent, anonymes) : la mise à jour suivante ne le recrée pas.
+// DELETE /api/admin/prospection/prospects/:id (admin) -> 204 : effacement à la demande. La réponse à l'enquête liée
+// perd son téléphone et son prénom (la mise à jour suivante ne recrée pas le participant) ; un numéro importé entre
+// dans l'opposition, pour qu'un nouvel import ne le recrée pas.
 async function supprimerProspect(req, res) {
   try {
     if (req.user.role !== 'admin') return res.status(403).json({ message: "Seul l'admin supprime un participant." });
-    const p = idValide(req.params.id) ? await Prospect.findByIdAndDelete(req.params.id).lean() : null;
+    const p = await trouverProspect(req.params.id);
     if (!p) return res.status(404).json({ message: 'Participant introuvable.' });
-    const { modifiedCount } = await ReponseEnquete.updateMany({ 'contact.telephone': p.telephone }, { $unset: { contact: 1 } });
+    const importe = p.source?.type === 'import';
+    if (importe) await opposer(p.telephone);
+    await Prospect.deleteOne({ _id: p._id });
+    const anonymisees = await anonymiserEnquete(p);
     await journaliser(req, {
       action: 'Suppression', entite: 'Participant (prospection)', entiteId: p._id,
-      resume: `Participant supprimé (droit à l'effacement)${modifiedCount ? `, contact retiré de ${nb(modifiedCount, "réponse à l'enquête", "réponses à l'enquête")}` : ''}`
+      resume: `Participant supprimé (effacement demandé)${importe ? ", numéro ajouté à l'opposition" : ''}${anonymisees ? `, contact retiré de ${nb(anonymisees, "réponse à l'enquête", "réponses à l'enquête")}` : ''}`
     });
     return res.status(204).end();
   } catch (error) {
@@ -311,6 +323,24 @@ async function lireOffre(req, res) {
   }
 }
 
+// Modèle de message : 1 à 700 caractères, variables permises, nomme Ahitché, sans repère entre crochets à remplir.
+// Le merci ne contient pas l'offre ; l'offre ne rappelle pas les réponses ({besoins}).
+function lireMessage(v, libelle, type) {
+  const t = texte(v, 700, libelle, 1);
+  const [inconnue] = variablesInconnues(t);
+  if (inconnue !== undefined) refuser(`${libelle} : variable inconnue {${inconnue}}. Variables permises : ${VARIABLES.map(n => `{${n}}`).join(', ')}.`);
+  const interdite = INTERDITES[type].find(n => t.includes(`{${n}}`));
+  if (interdite) {
+    refuser(type === 'merci'
+      ? `${libelle} : {${interdite}} est réservé à l'offre, qui part seulement après un OUI.`
+      : `${libelle} : {${interdite}} n'y a pas sa place, l'offre est la même pour tous.`);
+  }
+  if (!/ahitché/i.test(t)) refuser(`${libelle} : nommez Ahitché dans le message.`);
+  const repere = t.match(/\[[^\]]*\]/);
+  if (repere) refuser(`${libelle} : remplacez le repère ${repere[0]} par le vrai texte.`);
+  return t;
+}
+
 function lireCorpsOffre(corps) {
   if (!objet(corps)) refuser('Offre invalide.');
   const titre = texte(corps.titre, 80, 'Titre', 1);
@@ -323,19 +353,16 @@ function lireCorpsOffre(corps) {
   const dateFin = jour(corps.dateFin, 'Date de fin');
   if (jourDe(dateFin) < jourCotonou()) refuser("La date de fin est passée : choisissez aujourd'hui ou plus tard.");
   const conditions = texte(corps.conditions, 300, 'Conditions');
-  if (!MODES_OFFRE.includes(corps.mode)) refuser("Choisissez le mode d'envoi : offre directe, ou merci puis offre après un OUI.");
-  const messageOffre = texte(corps.messageOffre, 700, "Message de l'offre", 1);
-  const messageMerci = texte(corps.messageMerci, 700, 'Message de remerciement', corps.mode === 'merci_puis_oui' ? 1 : 0);
-  for (const [libelle, m] of [["Message de l'offre", messageOffre], ['Message de remerciement', messageMerci]]) {
-    const [inconnue] = variablesInconnues(m);
-    if (inconnue !== undefined) refuser(`${libelle} : variable inconnue {${inconnue}}. Variables permises : ${VARIABLES.map(v => `{${v}}`).join(', ')}.`);
-  }
-  const reservee = VARIABLES_OFFRE.find(v => messageMerci.includes(`{${v}}`));
-  if (reservee) refuser(`Message de remerciement : {${reservee}} est réservé à l'offre, qui part seulement après un OUI.`);
-  return { titre, avantage: { type: a.type, valeur: a.valeur }, dateFin, conditions, mode: corps.mode, messageOffre, messageMerci };
+  const mode = corps.mode ?? 'merci_puis_oui';
+  if (!MODES_OFFRE.includes(mode)) refuser("Choisissez le mode d'envoi : merci puis offre après un OUI, ou offre directe.");
+  return {
+    titre, avantage: { type: a.type, valeur: a.valeur }, dateFin, conditions, mode,
+    messageOffre: lireMessage(corps.messageOffre, "Message de l'offre", 'offre'),
+    messageMerci: lireMessage(corps.messageMerci, 'Message de remerciement', 'merci')
+  };
 }
 
-// PUT /api/admin/prospection/offre (admin) -> { offre } ; journalisée
+// PUT /api/admin/prospection/offre (admin) -> { offre } ; journalisée (le texte du merci se retrouve à une date donnée)
 async function enregistrerOffre(req, res) {
   try {
     if (req.user.role !== 'admin') return res.status(403).json({ message: "Seul l'admin règle l'offre." });
@@ -355,7 +382,7 @@ async function enregistrerOffre(req, res) {
   }
 }
 
-// GET /api/admin/prospection/sources -> { sources: [{ _id, nom, type, texteAccord, collecteLe }] } (enquête d'abord)
+// GET /api/admin/prospection/sources -> { sources: [{ _id, nom, type, texteAccord, accordOffres, collecteLe }] } (enquête d'abord)
 async function listerSources(req, res) {
   try {
     await sourceEnquete();
@@ -367,18 +394,19 @@ async function listerSources(req, res) {
   }
 }
 
+// Source d'import : nom, texte exact de l'accord, accord aux offres déclaré, date de collecte (aujourd'hui au plus tard)
 function lireCorpsSource(corps) {
   if (!objet(corps)) refuser('Source invalide.');
-  return {
-    nom: texte(corps.nom, 80, 'Nom de la source', 1),
-    texteAccord: texte(corps.texteAccord, 500, "Texte de l'accord", 1),
-    collecteLe: [undefined, null, ''].includes(corps.collecteLe) ? null : jour(corps.collecteLe, 'Date de collecte')
-  };
+  const valeurs = { nom: texte(corps.nom, 80, 'Nom de la source', 1), texteAccord: texte(corps.texteAccord, 500, "Texte de l'accord", 1) };
+  if (typeof corps.accordOffres !== 'boolean') refuser("Indiquez si l'accord couvre aussi les offres (accordOffres : true ou false).");
+  const collecteLe = jour(corps.collecteLe, 'Date de collecte');
+  if (jourDe(collecteLe) > jourCotonou()) refuser("Date de collecte : aujourd'hui au plus tard.");
+  return { ...valeurs, accordOffres: corps.accordOffres, collecteLe };
 }
 
 const sansId = ({ _id, ...reste }) => reste;
 
-// POST /api/admin/prospection/sources (admin) { nom, texteAccord, collecteLe? } -> 201 { source } (type « import »)
+// POST /api/admin/prospection/sources (admin) { nom, texteAccord, accordOffres, collecteLe } -> 201 { source } (type « import »)
 async function creerSource(req, res) {
   try {
     if (req.user.role !== 'admin') return res.status(403).json({ message: "Seul l'admin gère les sources." });
@@ -395,7 +423,8 @@ async function creerSource(req, res) {
   }
 }
 
-// PUT /api/admin/prospection/sources/:id (admin) { nom, texteAccord, collecteLe? } -> { source } ; l'enquête du site est intouchable
+// PUT /api/admin/prospection/sources/:id (admin) { nom, texteAccord, accordOffres, collecteLe } -> { source } ;
+// l'enquête du site est intouchable. Une nouvelle date de collecte déplace l'effacement des participants sans réponse.
 async function modifierSource(req, res) {
   try {
     if (req.user.role !== 'admin') return res.status(403).json({ message: "Seul l'admin gère les sources." });
@@ -404,6 +433,9 @@ async function modifierSource(req, res) {
     if (avant.type === 'enquete_site') return res.status(403).json({ message: 'La source « Enquête du site » ne se modifie pas.' });
     const valeurs = lireCorpsSource(req.body);
     const source = versSource(await SourceProspection.findByIdAndUpdate(avant._id, { $set: valeurs }, { returnDocument: 'after', runValidators: true, lean: true }));
+    if (source.collecteLe !== (avant.collecteLe ? jourDe(avant.collecteLe) : null)) {
+      await Prospect.updateMany({ source: avant._id, derniereActionLe: null }, { $set: { enqueteLe: valeurs.collecteLe, supprimerLe: echeance(valeurs.collecteLe) } });
+    }
     await journaliser(req, {
       action: 'Modification', entite: 'Source de prospection', entiteId: source._id,
       resume: `Source de prospection « ${source.nom} » modifiée`, avant: sansId(versSource(avant)), apres: sansId(source)
@@ -437,9 +469,9 @@ function lireLigne(l) {
 
 // POST /api/admin/prospection/import (admin) { source, lignes: [{ prenom, telephone, besoins }], appliquer }
 // -> { nouveaux, doublons, exclus, invalides: [{ ligne, motif }] }. « invalides » : toutes les lignes refusées
-// (ligne = rang dans « lignes », à partir de 1) ; doublons (dans le collage ou déjà présents) et exclus (STOP, compte
-// qui a refusé les offres) en sont des sous-totaux. appliquer: false : simulation, rien n'est écrit.
-// Exclusions et doublons lus en quatre requêtes, quel que soit le nombre de lignes.
+// (ligne = rang dans « lignes », à partir de 1) ; doublons (dans le collage ou déjà présents) et exclus (opposition,
+// compte qui a refusé les offres) en sont des sous-totaux. appliquer: false : simulation, rien n'est écrit.
+// Exclusions et doublons lus en trois requêtes, quel que soit le nombre de lignes. Effacement un an après la collecte.
 async function importer(req, res) {
   try {
     if (req.user.role !== 'admin') return res.status(403).json({ message: "Seul l'admin importe une liste." });
@@ -449,16 +481,17 @@ async function importer(req, res) {
     const src = idValide(source) ? await SourceProspection.findById(source).lean() : null;
     if (!src) return res.status(400).json({ message: "Choisissez la source de la liste, avec le texte de l'accord donné par les participants." });
     if (src.type !== 'import') return res.status(400).json({ message: "L'enquête du site se met à jour par son bouton, pas par un import." });
+    if (!src.collecteLe) return res.status(400).json({ message: "Indiquez la date de collecte de la source avant d'importer." });
+    if (echeance(src.collecteLe) <= new Date()) return res.status(400).json({ message: "Cette liste a été collectée il y a plus d'un an : elle ne s'importe plus." });
 
     const lues = lignes.map(lireLigne);
     const numeros = [...new Set(lues.filter(l => l.telephone).map(l => l.telephone))];
-    const [existants, etat] = await Promise.all([
+    const [existants, exclusion] = await Promise.all([
       Prospect.find({ telephone: { $in: numeros } }).select('telephone').lean(),
       etatNumeros(numeros)
     ]);
     const deja = new Set(existants.map(p => p.telephone));
     const vus = new Set();
-    const maintenant = new Date();
     const nouveaux = [];
     const invalides = [];
     let doublons = 0;
@@ -466,11 +499,11 @@ async function importer(req, res) {
     lues.forEach((l, i) => {
       let motif = l.motif;
       if (!motif) {
-        const e = etat(l.telephone);
+        const exclu = exclusion(l.telephone);
         if (vus.has(l.telephone)) { motif = MOTIFS_IMPORT.doublon; doublons++; }
         else if (deja.has(l.telephone)) { motif = MOTIFS_IMPORT.deja; doublons++; }
-        else if (e.exclusion) { motif = MOTIFS_IMPORT[e.exclusion]; exclus++; }
-        else nouveaux.push({ ...l, source: src._id, dejaClient: e.dejaClient, ...datesAction(maintenant) });
+        else if (exclu) { motif = MOTIFS_IMPORT[exclu]; exclus++; }
+        else nouveaux.push({ ...l, source: src._id, enqueteLe: src.collecteLe, supprimerLe: echeance(src.collecteLe) });
         vus.add(l.telephone);
       }
       if (motif) invalides.push({ ligne: i + 1, motif });
