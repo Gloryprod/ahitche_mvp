@@ -29,7 +29,7 @@ import {
 } from '@/services/valeursSite'
 import {
   CHAMPS_BANDEAU, CHAMPS_INFOS, PACKS_DU_CODE, champsFormules, formulesEnFormulaire, STYLE_SWAL, TITRES_CONTENUS, actualitesAEnvoyer, actualitesEnFormulaire, actualitesPubliees,
-  bandeauAEnvoyer, bandeauPublie, champDeLErreur, changements, controlerActualites, controlerFaq, controlerFormules, dateHeure, ecartsActualites,
+  bandeauAEnvoyer, bandeauPublie, cartesAutoCompletes, champDeLErreur, changements, controlerActualites, controlerFaq, controlerFormules, dateHeure, ecartsActualites,
   ecartsFaq, faqAEnvoyer, faqEnFormulaire, faqPubliee, formulesAEnvoyer, formulesApresEnvoi, formulesPubliees, infosAEnvoyer, infosPubliees, lignesActualites, lignesFaq,
   lireReponseSite, periodeBandeau,
   controlerPhotos, controlerTemoignages, copierPhotos, copierTemoignages, ecartsPhotos, ecartsTemoignages, lignesPhotos, lignesTemoignages,
@@ -103,12 +103,12 @@ const versions = (cle: CleContenu): Version[] => contenusSite.value?.[cle]?.vers
 // --- Ce qui change par rapport au site ---
 const envoiInfos = computed(() => infosAEnvoyer(infos))
 const envoiBandeau = computed(() => bandeauAEnvoyer(bandeau))
-const envoiFormules = computed(() => formulesAEnvoyer(formules.value, cartesAuto.value))
+const formulesDuSite = computed(() => formulesPubliees(contenusSite.value?.formules, packsCartes.value, cartesAuto.value))
+const envoiFormules = computed(() => formulesAEnvoyer(formules.value, cartesAuto.value, formulesDuSite.value))
 const changementsInfos = computed(() => changements(CHAMPS_INFOS, infosPubliees(contenusSite.value?.infos), envoiInfos.value))
 const changementsBandeau = computed(() => changements(CHAMPS_BANDEAU, bandeauPublie(contenusSite.value?.bandeau), envoiBandeau.value))
 const changementsFormules = computed(() => changements(
-  champsFormules(packsCartes.value), formulesPubliees(contenusSite.value?.formules, packsCartes.value, cartesAuto.value),
-  formulesApresEnvoi(envoiFormules.value, cartesAuto.value),
+  champsFormules(packsCartes.value), formulesDuSite.value, formulesApresEnvoi(envoiFormules.value, formulesDuSite.value, cartesAuto.value),
 ))
 const envoiFaq = computed(() => faqAEnvoyer(faq.value))
 const envoiActualites = computed(() => actualitesAEnvoyer(actualites.value))
@@ -232,9 +232,11 @@ function enregistrerReponse(cle: CleContenu, contenu: ContenuRecu, message: stri
   remplir(cle, contenus)
   if (suivreReseaux) remplir('actualites', contenus)
   if (cle === 'infos' && contenus.infos) appliquerInfos(contenus.infos.valeurs)
-  // Site de cet onglet : cartes des packs actifs, comme le serveur
+  // Site de cet onglet : cartes des packs actifs, cartes automatiques restantes comprises, comme le serveur
   const nomsActifs = packs.value.length ? Object.fromEntries(packs.value.filter(p => p.statut === 'actif').map(p => [p.slug, p.nom])) : undefined
-  if (cle === 'formules' && contenus.formules) appliquerFormules(contenus.formules.valeurs, actuel.prix, nomsActifs)
+  if (cle === 'formules' && contenus.formules) {
+    appliquerFormules({ ...cartesAutoCompletes(restantes), ...contenus.formules.valeurs }, actuel.prix, nomsActifs)
+  }
   if (cle === 'faq' && contenus.faq) appliquerFaq(contenus.faq.valeurs)
   if (cle === 'actualites' && contenus.actualites) appliquerActualites(contenus.actualites.valeurs)
   if (cle === 'photos' && contenus.photos) appliquerPhotos(contenus.photos.valeurs)
