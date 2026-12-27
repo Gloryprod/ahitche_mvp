@@ -362,8 +362,8 @@ router.post('/prospection/synchroniser', limiteTentatives({
 router.get('/prospection/prospects/:id/message', prospectionC.message);
 router.post('/prospection/prospects/:id/contacte', prospectionC.marquerContacte); // { type: 'merci' | 'offre' }
 router.patch('/prospection/prospects/:id/statut', prospectionC.changerStatut); // { statut: 'interesse' | 'client' | 'a_contacter' }
-router.post('/prospection/prospects/:id/refus', prospectionC.enregistrerRefus); // Réponse STOP : opposition, participant supprimé
-router.delete('/prospection/prospects/:id', prospectionC.supprimerProspect); // Droit à l'effacement, sans opposition
+router.post('/prospection/prospects/:id/refus', prospectionC.enregistrerRefus); // STOP, NON ou « ce n'est pas moi » : opposition, participant supprimé, enquête anonymisée
+router.delete('/prospection/prospects/:id', prospectionC.supprimerProspect); // Effacement demandé (admin) : enquête anonymisée ; numéro importé mis en opposition
 router.route('/prospection/offre')
   .get(prospectionC.lireOffre)
   .put(prospectionC.enregistrerOffre);
