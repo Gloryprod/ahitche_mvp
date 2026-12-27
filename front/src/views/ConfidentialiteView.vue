@@ -120,7 +120,7 @@ const USAGES: Usage[] = [
       ]],
       ['Pour quoi faire', 'connaître les habitudes de repas de votre foyer, pour préparer avec vous des conseils et des idées de repas adaptés à votre foyer.'],
       ['Comment', 'vous répondez dans votre espace. Pendant un entretien sur rendez-vous, la nutritionniste revoit vos réponses avec vous, les corrige ou les complète, puis les valide. Ses calculs (variété et fréquence des repas du foyer, variété de votre journée) restent dans son outil : ils ne s\'affichent pas dans votre espace. Nous ne vous demandons rien sur votre santé ni sur votre religion.'],
-      ['Base', 'votre accord, distinct de celui du suivi alimentaire et de l\'analyse de vos livraisons, et l\'autorisation de l\'APDP n° [À COMPLÉTER] du [À COMPLÉTER].'],
+      ['Base', 'votre accord, distinct de celui du suivi alimentaire et de l\'analyse de vos livraisons, et l\'autorisation de l\'APDP.'],
       ['Durée', 'effacement automatique un an après votre dernier entretien ou, s\'il n\'y en a pas eu, un an après vos dernières réponses. Effacement immédiat si vous retirez votre accord, si votre suivi alimentaire est effacé ou si votre compte est supprimé. Une copie chiffrée peut rester 35 jours au plus dans nos sauvegardes.'],
       ['Qui les voit', 'vous (vos réponses), la nutritionniste et l\'administrateur. Personne d\'autre dans l\'équipe. Elles ne sont ni vendues ni cédées.'],
       ['Vos droits', 'vos réponses sont dans votre espace. Sur WhatsApp, vous pouvez demander à voir aussi les calculs de la nutritionniste, et faire corriger ou supprimer vos données. Vous pouvez retirer votre accord à tout moment depuis votre espace. En cas de difficulté, vous pouvez saisir l\'APDP.'],
