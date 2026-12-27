@@ -745,6 +745,8 @@ export const lignesTemoignages = (liste: TemoignageSite[]): LigneVersion[] => (l
 // Historique : ce qui change entre deux contenus enregistrés (deux versions, ou une version et le site)
 // ------------------------------------------------------------------
 
+export const NB_VERSIONS = 10 // Versions gardées par le serveur (models/ContenuSite.js)
+
 // Packs, cartes automatiques et infos du site : nécessaires pour lire les cartes et la carte « Suivez-nous »
 export interface ContexteEcarts { packs: readonly Pack[]; cartesAuto: CartesAuto; infos: InfosSite }
 
@@ -765,4 +767,16 @@ export function ecartsValeurs(cle: CleContenu, avant: unknown, apres: unknown, c
     formulesPubliees(enContenu(avant), c.packs, c.cartesAuto),
     formulesPubliees(enContenu(apres), c.packs, c.cartesAuto),
   )
+}
+
+// Changements d'une version de l'historique et ce à quoi elle est comparée
+export interface EcartsVersion { liste: Changement[]; reference: 'precedente' | 'defaut' | 'inconnue' }
+
+// Une version se compare à la précédente ; sans elle, au contenu par défaut (première publication), sauf si
+// l'historique est plein : la précédente n'est alors plus gardée
+export function versionPrecedente(versions: readonly Version[], id: string): { precedente: Version | null; reference: EcartsVersion['reference'] } {
+  const i = versions.findIndex(v => v._id === id)
+  const precedente = i >= 0 ? versions[i + 1] : undefined
+  if (precedente) return { precedente, reference: 'precedente' }
+  return { precedente: null, reference: versions.length >= NB_VERSIONS ? 'inconnue' : 'defaut' }
 }

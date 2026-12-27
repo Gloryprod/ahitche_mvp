@@ -4,7 +4,8 @@ import type { Pack } from '@/services/packs'
 import type { TemoignageSite } from '@/services/valeursSite'
 import { alertesSite, estCleContenu, etatPartie, heureCourte, texteModifications } from '../etatSite'
 import {
-  CHAMPS_BANDEAU, PACKS_DU_CODE, bandeauPublie, changements, ecartsValeurs, type ContenusSite,
+  CHAMPS_BANDEAU, NB_VERSIONS, PACKS_DU_CODE, bandeauPublie, changements, ecartsValeurs, versionPrecedente,
+  type ContenusSite, type Version,
 } from '../champsSite'
 
 const AUCUN: ContenusSite = { infos: null, bandeau: null, formules: null, faq: null, actualites: null, photos: null, temoignages: null }
@@ -88,8 +89,9 @@ describe('alertes de chaque partie', () => {
   })
 })
 
-describe('retour à une version : ce qui change', () => {
+describe('historique : ce qu\'une version a changé', () => {
   const contexte = { packs: PACKS_DU_CODE, cartesAuto: {}, infos: INFOS_PAR_DEFAUT }
+  const v = (id: string): Version => ({ _id: id, publieLe: '2026-12-20T10:00:00Z', publiePar: { nom: 'Gloria' } })
 
   it('différence entre deux versions, avec les libellés de la confirmation', () => {
     const b1 = { actif: true, message: 'Commandez avant le 22.', ton: 'info', lien: '', texteLien: '', debut: '', fin: '2026-12-24' }
@@ -107,5 +109,13 @@ describe('retour à une version : ce qui change', () => {
     const faq = [{ id: 'paiement', question: 'Comment payer ?', reponse: 'À la livraison : {paiement}.', visible: true, lien: null }]
     expect(ecartsValeurs('faq', faq, [...faq, { ...faq[0]!, id: 'zones', question: 'Où livrez-vous ?' }], contexte))
       .toEqual([{ libelle: 'Question 2 ajoutée', avant: '—', apres: 'Où livrez-vous ?' }])
+  })
+
+  it('version à comparer : la précédente, sinon le contenu par défaut, sauf historique plein', () => {
+    const liste = [v('c'), v('b'), v('a')]
+    expect(versionPrecedente(liste, 'c')).toEqual({ precedente: v('b'), reference: 'precedente' })
+    expect(versionPrecedente(liste, 'a')).toEqual({ precedente: null, reference: 'defaut' })
+    const pleine = Array.from({ length: NB_VERSIONS }, (_, i) => v(`v${i}`))
+    expect(versionPrecedente(pleine, `v${NB_VERSIONS - 1}`)).toEqual({ precedente: null, reference: 'inconnue' })
   })
 })

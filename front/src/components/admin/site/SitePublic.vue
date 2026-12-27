@@ -39,8 +39,8 @@ import {
   ecartsFaq, faqAEnvoyer, faqEnFormulaire, faqPubliee, formulesAEnvoyer, formulesApresEnvoi, formulesPubliees, infosAEnvoyer, infosPubliees, lignesActualites, lignesFaq,
   lireReponseSite, periodeBandeau,
   controlerPhotos, controlerTemoignages, copierPhotos, copierTemoignages, ecartsPhotos, ecartsTemoignages, lignesPhotos, lignesTemoignages,
-  photosAEnvoyer, photosPubliees, temoignagesAEnvoyer, temoignagesPublies, ecartsValeurs,
-  type CarteFormulaire, type Changement, type CleContenu, type ContenuEcran, type ContenusSite, type LigneVersion,
+  photosAEnvoyer, photosPubliees, temoignagesAEnvoyer, temoignagesPublies, ecartsValeurs, versionPrecedente,
+  type CarteFormulaire, type Changement, type CleContenu, type ContenuEcran, type ContenusSite, type EcartsVersion, type LigneVersion,
   type QuestionFormulaire, type ReponseSite, type Version,
 } from './champsSite'
 
@@ -335,6 +335,13 @@ const contexteEcarts = () => ({ packs: packsCartes.value, cartesAuto: cartesAuto
 const ecartsAvecLeSite = (cle: CleContenu, valeurs: VersionDetaillee['valeurs']): Changement[] =>
   ecartsValeurs(cle, contenusSite.value?.[cle]?.valeurs, valeurs, contexteEcarts())
 
+// Ce qu'une version a changé : par rapport à la précédente (deux contenus chargés à l'ouverture), ou au contenu par défaut
+async function ecartsVersion(cle: CleContenu, version: Version): Promise<EcartsVersion> {
+  const { precedente, reference } = versionPrecedente(versions(cle), version._id)
+  if (reference === 'inconnue') return { liste: [], reference }
+  const [actuelle, avant] = await Promise.all([chargerVersion(cle, version._id), precedente ? chargerVersion(cle, precedente._id) : null])
+  return { liste: ecartsValeurs(cle, avant?.valeurs, actuelle.valeurs, contexteEcarts()), reference }
+}
 
 const fenetre = reactive({ ouverte: false, cle: 'infos' as CleContenu, version: null as Version | null, chargement: false, erreur: '', lignes: [] as LigneVersion[] })
 let declencheur: HTMLElement | null = null
@@ -790,7 +797,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
           </aside>
 
           <!-- Historique -->
-          <HistoriqueVersions cle="infos" :versions="versions('infos')" :ecriture="ecriture" :occupe="envoi !== ''" class="lg:col-span-2" @voir="voir('infos', $event)" @revenir="revenir('infos', $event)" />
+          <HistoriqueVersions cle="infos" :versions="versions('infos')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('infos', v)" class="lg:col-span-2" @voir="voir('infos', $event)" @revenir="revenir('infos', $event)" />
         </section>
 
         <!-- ============ BANDEAU D'ANNONCE ============ -->
@@ -868,7 +875,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p>{{ periodeBandeau(envoiBandeau) }}</p>
           </aside>
 
-          <HistoriqueVersions cle="bandeau" :versions="versions('bandeau')" :ecriture="ecriture" :occupe="envoi !== ''" class="lg:col-span-2" @voir="voir('bandeau', $event)" @revenir="revenir('bandeau', $event)" />
+          <HistoriqueVersions cle="bandeau" :versions="versions('bandeau')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('bandeau', v)" class="lg:col-span-2" @voir="voir('bandeau', $event)" @revenir="revenir('bandeau', $event)" />
         </section>
 
         <!-- ============ FORMULES ============ -->
@@ -889,7 +896,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">Repas et heures : des estimations, pas des promesses. Pas de promesse de santé.</p>
           </form>
 
-          <HistoriqueVersions cle="formules" :versions="versions('formules')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('formules', $event)" @revenir="revenir('formules', $event)" />
+          <HistoriqueVersions cle="formules" :versions="versions('formules')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('formules', v)" @voir="voir('formules', $event)" @revenir="revenir('formules', $event)" />
         </section>
         <!-- ============ QUESTIONS FRÉQUENTES ============ -->
         <section v-show="partie === 'faq'" id="panneau-faq" aria-labelledby="titre-partie" class="space-y-4">
@@ -902,7 +909,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
           </form>
 
-          <HistoriqueVersions cle="faq" :versions="versions('faq')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('faq', $event)" @revenir="revenir('faq', $event)" />
+          <HistoriqueVersions cle="faq" :versions="versions('faq')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('faq', v)" @voir="voir('faq', $event)" @revenir="revenir('faq', $event)" />
         </section>
 
         <!-- ============ ACTUALITÉS ============ -->
@@ -916,7 +923,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
           </form>
 
-          <HistoriqueVersions cle="actualites" :versions="versions('actualites')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('actualites', $event)" @revenir="revenir('actualites', $event)" />
+          <HistoriqueVersions cle="actualites" :versions="versions('actualites')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('actualites', v)" @voir="voir('actualites', $event)" @revenir="revenir('actualites', $event)" />
         </section>
 
         <!-- ============ PHOTOS DE LA FRISE ============ -->
@@ -930,7 +937,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des photos prises par l'équipe Ahitché, ou fournies avec l'accord écrit de leur auteur et des personnes visibles ; le site change dès la publication.</p>
           </form>
 
-          <HistoriqueVersions cle="photos" :versions="versions('photos')" :ecriture="ecriture" :occupe="envoi !== '' || televersement !== ''" @voir="voir('photos', $event)" @revenir="revenir('photos', $event)" />
+          <HistoriqueVersions cle="photos" :versions="versions('photos')" :ecriture="ecriture" :occupe="envoi !== '' || televersement !== ''" :ecarts="v => ecartsVersion('photos', v)" @voir="voir('photos', $event)" @revenir="revenir('photos', $event)" />
         </section>
 
         <!-- ============ TÉMOIGNAGES ============ -->
@@ -947,7 +954,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             </p>
           </form>
 
-          <HistoriqueVersions cle="temoignages" :versions="versions('temoignages')" :ecriture="ecriture" :occupe="envoi !== ''" @voir="voir('temoignages', $event)" @revenir="revenir('temoignages', $event)" />
+          <HistoriqueVersions cle="temoignages" :versions="versions('temoignages')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('temoignages', v)" @voir="voir('temoignages', $event)" @revenir="revenir('temoignages', $event)" />
         </section>
 
         <!-- ============ BARRE DE PUBLICATION ============ -->
