@@ -168,7 +168,7 @@ async function creerPack(req, res) {
     const nomPack = typeof nom === 'string' ? nom.trim() : '';
     if (nomPack.length < 2 || nomPack.length > 40) return res.status(400).json({ message: 'Nom du pack : 2 à 40 caractères (ex. AHI Étudiant).' });
     const ciblePack = typeof cible === 'string' ? cible.trim() : '';
-    if (!ciblePack || ciblePack.length > 80) return res.status(400).json({ message: 'Cible du pack : 1 à 80 caractères (ex. 1 étudiant · par mois).' });
+    if (!ciblePack || ciblePack.length > 60) return res.status(400).json({ message: 'Cible du pack : 1 à 60 caractères (ex. 1 étudiant · par mois).' });
     if (prix !== null && (typeof prix !== 'number' || !Number.isFinite(prix) || prix < 0 || prix > 10000000)) {
       return res.status(400).json({ message: 'Prix invalide : nombre de FCFA, ou vide (à définir).' });
     }

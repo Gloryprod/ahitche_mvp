@@ -71,6 +71,7 @@ test('création refusée : textes de la carte invalides, message clair, rien de 
     [{ emoji: 5 }, /^AHI Invalide test : emoji : texte attendu\.$/],
     [{ accroche: 'x'.repeat(121) }, /^AHI Invalide test : accroche : 120 caractères au plus\.$/],
     [{ accroche: 'Deux\nlignes' }, /^AHI Invalide test : accroche : les retours à la ligne ne sont pas acceptés\.$/],
+    [{ cible: 'x'.repeat(61) }, /^Cible du pack : 1 à 60 caractères/], // Même limite que sur la carte du site
     ...[{ min: 30, max: 20 }, { min: 0, max: 10 }, { min: 20.5, max: 30 }, { min: 20 }, { min: '20', max: '30' }, { min: 1, max: 1000 }, '20–30', [20, 30]]
       .map((repas) => [{ repas }, REPAS]),
     ...[{ min: 1, max: 100 }, { min: 4, max: 2 }, { max: 4 }].map((heures) => [{ heures }, HEURES]),
