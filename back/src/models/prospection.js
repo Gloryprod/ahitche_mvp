@@ -1,25 +1,28 @@
 const mongoose = require('mongoose');
 
 // Prospection des participants aux enquêtes (section « prospection » : admin et coordinateur).
-// Contrat : docs-internes/prospection/CONTRAT.md. Les numéros sont normalisés (« 229… », utils/texte.js) ;
-// le journal n'en contient jamais, ni les prénoms.
+// Contrat : docs-internes/prospection/CONTRAT.md, corrigé par l'avis de conformité du 27/12/2026
+// (docs-internes/conformite/AVIS-prospection-enquete-2026-12-27.md). Les numéros sont normalisés (« 229… »,
+// utils/texte.js) ; le journal n'en contient jamais, ni les prénoms. Aucun lien avec les comptes clients.
 
 const TYPES_SOURCE = ['enquete_site', 'import'];
 const STATUTS_PROSPECT = ['a_contacter', 'contacte', 'interesse', 'client', 'refus'];
 const TYPES_MESSAGE = ['merci', 'offre'];
 const MODES_OFFRE = ['direct', 'merci_puis_oui'];
 const TYPES_AVANTAGE = ['pourcentage', 'montant'];
-// Dossier d'un participant effacé un an après la dernière action de l'équipe (index TTL sur supprimerLe)
+// Un an : après l'enquête pour un participant sans réponse, après son OUI ou sa commande sinon (index TTL sur supprimerLe)
 const CONSERVATION_MS = 365 * 24 * 3600 * 1000;
 const NUMERO = /^229(\d{8}|\d{10})$/;
 const { ObjectId } = mongoose.Schema.Types;
 
 // Origine d'une liste : l'enquête du site (créée d'office, intouchable) ou une fiche du porteur importée.
-// texteAccord : le texte exact de l'accord donné par les participants.
+// texteAccord : le texte exact de l'accord donné. accordOffres : l'accord couvre aussi les offres (déclaré par l'admin,
+// toujours faux pour l'enquête du site). collecteLe : obligatoire pour un import, la durée de conservation en dépend.
 const sourceSchema = new mongoose.Schema({
   nom: { type: String, required: true, trim: true, minlength: 1, maxlength: 80, unique: true },
   type: { type: String, enum: TYPES_SOURCE, required: true },
   texteAccord: { type: String, required: true, trim: true, minlength: 1, maxlength: 500 },
+  accordOffres: { type: Boolean, default: false },
   collecteLe: { type: Date, default: null }
 }, { timestamps: true });
 
@@ -34,15 +37,17 @@ const prospectSchema = new mongoose.Schema({
   telephone: { type: String, required: true, unique: true, match: NUMERO },
   source: { type: ObjectId, ref: 'SourceProspection', required: true },
   reponseEnquete: { type: ObjectId, ref: 'ReponseEnquete', default: null },
-  besoins: { type: String, trim: true, maxlength: 300, default: '' },
-  dejaClient: { type: Boolean, default: false }, // Compte client au même numéro avec une commande « Livrée »
+  besoins: { type: String, trim: true, maxlength: 300, default: '' }, // Vidé au OUI, à la commande ou au refus
   statut: { type: String, enum: STATUTS_PROSPECT, default: 'a_contacter' },
+  enqueteLe: { type: Date, required: true }, // Date de la réponse (enquête du site) ou de la collecte (import)
   contacteLe: { type: Date, default: null },
-  interesseLe: { type: Date, default: null }, // Preuve du OUI en mode merci_puis_oui
+  interesseLe: { type: Date, default: null }, // Preuve du OUI
   clientLe: { type: Date, default: null },
-  derniereActionLe: { type: Date, required: true },
+  // Dernière action de la personne (OUI, commande) ; jamais un envoi de l'équipe
+  derniereActionLe: { type: Date, default: null },
   messagesEnvoyes: { type: [messageEnvoyeSchema], default: [] },
-  supprimerLe: { type: Date, required: true } // derniereActionLe + 365 jours
+  // enqueteLe + 365 jours, ou derniereActionLe + 365 jours après un OUI ou une commande
+  supprimerLe: { type: Date, required: true }
 }, { timestamps: true });
 
 prospectSchema.index({ supprimerLe: 1 }, { expireAfterSeconds: 0, name: 'effacement_un_an_apres_derniere_action' });
@@ -64,9 +69,10 @@ const offreSchema = new mongoose.Schema({
   },
   dateFin: { type: Date, required: true }, // Jour à 0 h UTC : dernier jour de l'offre, à l'heure de Cotonou
   conditions: { type: String, trim: true, maxlength: 300, default: '' },
-  mode: { type: String, enum: MODES_OFFRE, required: true },
+  // direct : l'offre sans OUI, seulement pour une source dont l'accord couvre les offres (services/prospectionService.js)
+  mode: { type: String, enum: MODES_OFFRE, default: 'merci_puis_oui' },
   messageOffre: { type: String, required: true, trim: true, minlength: 1, maxlength: 700 },
-  messageMerci: { type: String, trim: true, maxlength: 700, default: '' }
+  messageMerci: { type: String, required: true, trim: true, minlength: 1, maxlength: 700 }
 }, { timestamps: true });
 
 module.exports = {
