@@ -32,7 +32,7 @@ export const statutProspect = (id: StatutProspect) => STATUTS_PROSPECT.find(s =>
 export type ModeOffre = 'direct' | 'merci_puis_oui'
 export const MODES_OFFRE: { id: ModeOffre; libelle: string; aide: string }[] = [
   { id: 'merci_puis_oui', libelle: 'Merci d’abord, offre après un OUI', aide: 'Un seul merci, sans offre ; l’offre part seulement quand la personne a répondu OUI.' },
-  { id: 'direct', libelle: 'Offre directe', aide: 'L’offre part dès le premier message, sans attendre de OUI.' },
+  { id: 'direct', libelle: 'Offre directe', aide: 'L’offre part dès le premier message, seulement pour une source dont l’accord couvre les offres ; les autres reçoivent d’abord le merci.' },
 ]
 export const ALERTE_OFFRE_DIRECTE = 'Réservé aux participants d’une source dont l’accord couvre les offres. Pour l’enquête du site, l’offre ne part qu’après un OUI (avis de conformité du 27/12).'
 
