@@ -20,7 +20,7 @@ import { CLASSES_FORMULAIRE, idChamp, idPhoto, photosAEnvoyer } from './champsSi
 const photos = defineModel<PhotosSite>('photos', { required: true })
 const televersement = defineModel<EmplacementFrise | ''>('televersement', { default: '' }) // Emplacement en cours d'envoi
 const props = defineProps<{
-  publiees: PhotosSite // Photos du site, pour « Annuler la modification »
+  publiees: PhotosSite // Photos du site, pour « Remettre la photo du site »
   erreur: { champ: string; message: string }
   lectureSeule: boolean
 }>()
@@ -196,7 +196,7 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
             <RotateCcw class="w-4 h-4" aria-hidden="true" /> Revenir à la photo par défaut<span class="sr-only"> « {{ TITRES_FRISE[cle] }} »</span>
           </button>
           <button v-if="modifiee(cle)" type="button" :disabled="televersement !== ''" :class="[bouton, 'bg-creme text-gris hover:bg-creme2']" @click="annuler(cle)">
-            <Undo2 class="w-4 h-4" aria-hidden="true" /> Annuler la modification<span class="sr-only"> « {{ TITRES_FRISE[cle] }} »</span>
+            <Undo2 class="w-4 h-4" aria-hidden="true" /> Remettre la photo du site<span class="sr-only"> « {{ TITRES_FRISE[cle] }} »</span>
           </button>
         </div>
         <p v-if="!lectureSeule" :id="`aide-photo-${cle}`" class="text-sm">JPEG, PNG ou WebP<span class="pointer-coarse:hidden">, à choisir ou à glisser sur cette carte</span>, réduite à 1600 px avant l'envoi.</p>

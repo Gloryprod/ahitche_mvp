@@ -437,7 +437,7 @@ async function revenir(cle: CleContenu, version: Version) {
   const brouillon = modifiee(cle)
   const choix = await confirmer({
     title: `Revenir à la version du ${dateHeure(version.publieLe)} ?`,
-    html: `<p style="font-size:.875rem;margin-bottom:.5rem">Elle est republiée tout de suite, comme une nouvelle publication.${brouillon ? ' Vos modifications non publiées du formulaire seront remplacées.' : ''}</p>${liste.length ? listeChangements(liste) : '<p style="font-size:.875rem">Aucune différence avec le site actuel.</p>'}`,
+    html: `<p style="font-size:.875rem;margin-bottom:.5rem">Elle remplace tout de suite le contenu du site.${brouillon ? ' Vos modifications non publiées seront effacées.' : ''}</p>${liste.length ? listeChangements(liste) : '<p style="font-size:.875rem">Aucune différence avec le site actuel.</p>'}`,
     showCancelButton: true, confirmButtonText: 'Revenir à cette version', cancelButtonText: 'Annuler', focusCancel: true,
   })
   if (!choix.isConfirmed) return
@@ -459,13 +459,13 @@ async function revenir(cle: CleContenu, version: Version) {
 const compte = computed(() => auth.user.value?.id ?? '')
 const brouillonTrouve = reactive<Record<CleContenu, Brouillon | null>>({
   infos: null, bandeau: null, formules: null, faq: null, actualites: null, photos: null, temoignages: null,
-}) // Brouillon d'une visite précédente, en attente de « Reprendre » ou « Jeter » : rien n'est écrit par-dessus
+}) // Brouillon d'une visite précédente, en attente de « Reprendre » ou « Effacer » : rien n'est écrit par-dessus
 const brouillonRefuse = ref(false) // Le navigateur refuse de garder les brouillons (navigation privée, stockage plein)
 // Aucun brouillon possible (navigateur qui refuse, compte inconnu) : la barre et l'avertissement le disent
 const sansBrouillon = computed(() => brouillonRefuse.value || !compte.value)
 const versionEnLigne = (cle: CleContenu) => versions(cle)[0] ?? null
 const modifiee = (cle: CleContenu) => touchee(cle) && aChange(cle)
-// Brouillon en attente de « Reprendre » ou « Jeter » : champs bloqués, pour que rien ne soit saisi sans être gardé
+// Brouillon en attente de « Reprendre » ou « Effacer » : champs bloqués, pour que rien ne soit saisi sans être gardé
 const figee = (cle: CleContenu) => !ecriture.value || !!brouillonTrouve[cle]
 // Partie modifiée ici alors que quelqu'un a publié depuis (autre poste, autre onglet)
 const depassee = (cle: CleContenu) => !brouillonTrouve[cle] && touchee(cle) && depart[cle].version !== (versionEnLigne(cle)?._id ?? null)
@@ -555,7 +555,7 @@ const bloquee = computed(() => envoi.value !== '' || (partie.value === 'photos' 
   || (partie.value === 'formules' && !packsPrets.value))
 const noteBarre = computed(() => {
   if (partie.value === 'photos' && televersement.value) return 'Envoi d\'une photo en cours…'
-  if (sansBrouillon.value) return 'Ce navigateur ne garde pas les brouillons : publiez avant de fermer la page.'
+  if (sansBrouillon.value) return 'Ce navigateur ne garde pas vos modifications : publiez avant de fermer la page.'
   return 'Gardées sur cet appareil jusqu\'à la publication.'
 })
 
@@ -584,9 +584,9 @@ async function annulerModifications(cle: CleContenu) {
   const choix = await Swal.fire({
     ...STYLE_SWAL,
     icon: 'warning',
-    title: 'Annuler les modifications ?',
-    text: `${TITRES_CONTENUS[cle]} : ${texteModifications(n)} ${n > 1 ? 'seront effacées' : 'sera effacée'}, ici et sur cet appareil. Le formulaire reprend ${jamaisPublie(cle) ? 'le contenu par défaut' : 'la version en ligne'}.`,
-    showCancelButton: true, confirmButtonText: 'Annuler les modifications', cancelButtonText: 'Garder', focusCancel: true,
+    title: 'Effacer les modifications ?',
+    text: `${TITRES_CONTENUS[cle]} : ${texteModifications(n)} ${n > 1 ? 'seront effacées' : 'sera effacée'}. Vous retrouverez ${jamaisPublie(cle) ? 'le contenu par défaut' : 'la version en ligne'}.`,
+    showCancelButton: true, confirmButtonText: 'Effacer', cancelButtonText: 'Garder', focusCancel: true,
   })
   if (choix.isConfirmed && contenusSite.value) remplir(cle, contenusSite.value) // Formulaire = site : brouillon effacé
 }
@@ -601,7 +601,7 @@ async function confirmerDepart(cles: CleContenu[]): Promise<boolean> {
     icon: 'warning',
     title: 'Modifications non publiées',
     text: `${noms} : le site ne change qu'après « Publier ». ${sansBrouillon.value
-      ? 'Ce navigateur ne garde pas les brouillons : vos modifications seront perdues.'
+      ? 'Ce navigateur ne garde pas vos modifications : elles seront perdues.'
       : 'Vos modifications restent gardées sur cet appareil.'}`,
     showCancelButton: true, confirmButtonText: 'Quitter quand même', cancelButtonText: 'Rester', focusCancel: true,
   })
@@ -732,25 +732,25 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
           <!-- Brouillon d'une visite précédente -->
           <div v-if="ecriture && brouillonTrouve[partie]" class="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2 text-amber-900">
             <p class="flex items-start gap-2 font-bold">
-              <History class="w-5 h-5 shrink-0" aria-hidden="true" /> Brouillon retrouvé (modifié le {{ dateHeure(brouillonTrouve[partie]!.modifieLe) }})
+              <History class="w-5 h-5 shrink-0" aria-hidden="true" /> Modifications retrouvées (du {{ dateHeure(brouillonTrouve[partie]!.modifieLe) }})
             </p>
             <p v-if="brouillonTrouve[partie]!.base !== (versionEnLigne(partie)?._id ?? null)">
-              Quelqu'un a publié entre-temps<template v-if="versionEnLigne(partie)"> (le {{ dateHeure(versionEnLigne(partie)!.publieLe) }} par {{ auteur(versionEnLigne(partie)!) }})</template> :
-              ce brouillon part d'une version plus ancienne. Vérifiez « Ce qui change » avant de publier.
+              Quelqu'un a publié cette partie pendant que vous la modifiiez<template v-if="versionEnLigne(partie)"> (le {{ dateHeure(versionEnLigne(partie)!.publieLe) }} par {{ auteur(versionEnLigne(partie)!) }})</template>.
+              Si vous publiez, votre version remplacera la sienne : relisez la liste des changements.
             </p>
             <p v-else>Vos modifications non publiées de la dernière fois, gardées sur cet appareil.</p>
-            <p class="font-semibold">Choisissez d'abord : Reprendre ou Jeter. Les champs restent bloqués jusque-là.</p>
+            <p class="font-semibold">Choisissez Reprendre ou Effacer pour pouvoir modifier.</p>
             <div class="flex flex-wrap gap-2">
               <button type="button" class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl bg-foret text-white font-bold hover:bg-savane focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret" @click="reprendre(partie)">Reprendre</button>
-              <button type="button" class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-amber-300 bg-white text-noir font-bold hover:bg-creme focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret" @click="jeter(partie)">Jeter</button>
+              <button type="button" class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-amber-300 bg-white text-noir font-bold hover:bg-creme focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret" @click="jeter(partie)">Effacer</button>
             </div>
           </div>
           <!-- Modifiée ici pendant que quelqu'un publiait -->
           <p v-if="ecriture && depassee(partie)" class="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
             <TriangleAlert class="w-5 h-5 shrink-0 text-amber-700" aria-hidden="true" />
             <span class="min-w-0">
-              Quelqu'un a publié cette partie depuis le début de vos modifications<template v-if="versionEnLigne(partie)"> (le {{ dateHeure(versionEnLigne(partie)!.publieLe) }} par {{ auteur(versionEnLigne(partie)!) }})</template> :
-              elles partent d'une version plus ancienne. Vérifiez « Ce qui change » avant de publier.
+              Quelqu'un a publié cette partie pendant que vous la modifiiez<template v-if="versionEnLigne(partie)"> (le {{ dateHeure(versionEnLigne(partie)!.publieLe) }} par {{ auteur(versionEnLigne(partie)!) }})</template>.
+              Si vous publiez, votre version remplacera la sienne : relisez la liste des changements.
             </span>
           </p>
 
@@ -1069,7 +1069,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
                 class="cursor-pointer flex-1 sm:flex-none inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-white/50 font-bold hover:bg-white/10 disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-or"
                 @click="annulerModifications(partie)"
               >
-                Annuler
+                Effacer
               </button>
               <button
                 type="button" :disabled="bloquee"

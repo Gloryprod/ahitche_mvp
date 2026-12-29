@@ -72,10 +72,10 @@ describe('brouillon retrouvé', () => {
   it('champs bloqués jusqu\'au choix : rien ne peut être saisi sans être gardé', async () => {
     ecrireBrouillon('u1', 'infos', { ...copierInfos(INFOS_PAR_DEFAUT), paiement: 'Espèces seulement' }, 'v1')
     const { vue } = await monter()
-    expect(vue.text()).toContain('Brouillon retrouvé')
-    expect(vue.text()).toContain('Choisissez d\'abord : Reprendre ou Jeter.')
+    expect(vue.text()).toContain('Modifications retrouvées')
+    expect(vue.text()).toContain('Choisissez Reprendre ou Effacer pour pouvoir modifier.')
     expect(bloque(vue)).toBe(true)
-    await vue.findAll('button').find(b => b.text() === 'Jeter')!.trigger('click')
+    await vue.findAll('button').find(b => b.text() === 'Effacer')!.trigger('click')
     expect(bloque(vue)).toBe(false)
     expect(lireBrouillon('u1', 'infos')).toBeNull()
     await paiement(vue).setValue('Espèces')
@@ -99,7 +99,7 @@ describe('nouvelle réponse du serveur', () => {
     expect(vue.text()).not.toContain('Quelqu\'un a publié cette partie')
     await recharger('v2', 'MTN MoMo, Moov Money ou espèces')
     expect(paiement(vue).element.value).toBe('Espèces')
-    expect(vue.text()).toContain('Quelqu\'un a publié cette partie depuis le début de vos modifications')
+    expect(vue.text()).toContain('Quelqu\'un a publié cette partie pendant que vous la modifiiez')
     expect(lireBrouillon('u1', 'infos')?.base).toBe('v1') // Le brouillon part toujours de la version d'origine
   })
 })
