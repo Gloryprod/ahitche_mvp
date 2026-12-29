@@ -666,7 +666,7 @@ function validerPhoto(v, nom) {
   if (!alt) refuser(`${nom} : description obligatoire (ce que montre la photo, lue aux personnes malvoyantes).`);
   if (Array.from(alt).length < 10) refuser(`${nom} : description : 10 caractères au moins.`);
   if (v.droits !== true) {
-    refuser(`${nom} : cochez la case des droits (photo prise par l'équipe Ahitché, ou fournie avec l'accord écrit de son auteur et des personnes visibles).`);
+    refuser(`${nom} : cochez la case des droits (photo de l'équipe Ahitché, de son auteur avec son accord écrit, ou sous licence ; et accord écrit de chaque personne visible).`);
   }
   return { url, publicId: v.publicId, alt, droits: true };
 }

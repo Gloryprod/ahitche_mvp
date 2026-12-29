@@ -347,7 +347,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
                 <p :id="`aide-${c.champ}-${ouverte}`" class="mt-1 text-sm"><strong v-if="aCompleter(ouverte, c.champ)" class="text-red-700">À compléter · </strong>Ex. {{ c.exemple }}</p>
               </div>
             </div>
-            <p class="text-sm -mt-1">Chiffres et tiret (20–30), plus « h » pour les heures (2–4h) : des estimations, pas des promesses.</p>
+            <p class="text-sm -mt-1">Chiffres et tiret (20–30), plus « h » pour les heures (2–4h) : des estimations prudentes, tirées du contenu du pack.</p>
             <template v-for="c in CHIFFRES" :key="c.champ">
               <p v-if="erreurDe(`${ouverte}.${c.champ}`)" :id="`${idChamp(`${ouverte}.${c.champ}`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${ouverte}.${c.champ}`) }}</p>
             </template>
@@ -461,8 +461,9 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
                 Prix barré (valeur estimée)
               </label>
               <p :id="`aide-valeur-${ouverte}`" class="mt-1 text-sm">
-                Montant barré au-dessus du prix, calculé par le serveur quand il est connu. Décochez pour une offre dont la valeur
-                doit d'abord être validée par un juriste (par exemple un prix de lancement bien plus bas que la valeur).
+                Montant barré au-dessus du prix, calculé par le serveur quand il est connu. Ce n'est ni un ancien prix ni une remise :
+                ne parlez jamais de réduction à partir de ce montant. Décochez pour une offre dont la valeur doit d'abord être validée
+                par un juriste (par exemple un prix de lancement bien plus bas que la valeur).
               </p>
               <p v-if="erreurDe(`${ouverte}.valeurEstimee`)" :id="`${idChamp(`${ouverte}.valeurEstimee`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${ouverte}.valeurEstimee`) }}</p>
             </div>

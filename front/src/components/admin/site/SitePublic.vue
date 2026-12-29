@@ -197,7 +197,7 @@ const MESSAGES = [
 ] as const
 // Libellés identiques à ceux de CHAMPS_INFOS (messages d'erreur du serveur)
 const CHAMPS_MENTIONS = [
-  { id: 'editeur', libelle: 'Éditeur du site', exemple: 'Nom du porteur du projet', aide: 'Mentions légales et conditions générales, suivi de « (projet en cours d\'immatriculation) ».' },
+  { id: 'editeur', libelle: 'Éditeur du site', exemple: 'Nom du porteur du projet', aide: 'Nom et prénoms complets du porteur. Affiché dans les Mentions légales et les CG ; « (projet en cours d\'immatriculation) » s\'ajoute seul.' },
   { id: 'responsablePublication', libelle: 'Responsable de la publication', exemple: 'Nom et fonction', aide: 'Mentions légales.' },
   { id: 'responsableDonnees', libelle: 'Responsable des données', exemple: 'Nom ou entité', aide: 'Politique de confidentialité.' },
 ] as const
@@ -859,7 +859,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
                 <div v-for="r in CHAMPS_MENTIONS" :key="r.id">
                   <label :for="idChamp(r.id)" :class="etiquette">{{ r.libelle }}</label>
                   <input :id="idChamp(r.id)" v-model="infos[r.id]" type="text" maxlength="120" autocomplete="off" :placeholder="r.exemple" :class="champ" :aria-describedby="`aide-${r.id}`" v-bind="attributsErreur('infos', r.id)" />
-                  <p :id="`aide-${r.id}`" class="mt-1 text-sm">{{ r.aide }} Vide : la ligne n'apparaît pas.</p>
+                  <p :id="`aide-${r.id}`" class="mt-1 text-sm">{{ r.aide }} À remplir : vide, la ligne manque sur le site.</p>
                   <p v-if="erreurDe('infos', r.id)" :id="`${idChamp(r.id)}-erreur`" :class="erreurChamp">{{ erreurDe('infos', r.id) }}</p>
                 </div>
               </div>
@@ -880,7 +880,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <section v-show="partie === 'bandeau'" id="panneau-bandeau" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('bandeau')">
             <p>Barre en bas de l'écran, sur les pages publiques seulement ; le visiteur peut la fermer.</p>
-            <EncadreRegle :icone="ShieldCheck">Pas de promesse de santé ni de prix non validé. Le site change dès la publication.</EncadreRegle>
+            <EncadreRegle :icone="ShieldCheck">Pas de promesse de santé. Prix : ceux du site, au mois, jamais par jour. Promotion ou date de livraison : seulement si elle est confirmée. Le site change dès la publication.</EncadreRegle>
             <p v-if="erreurs.bandeau.message && !erreurs.bandeau.champ" id="erreur-haut-bandeau" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.bandeau.message }}</p>
 
             <fieldset :disabled="figee('bandeau')" class="space-y-4 min-w-0">
@@ -959,7 +959,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ FORMULES ============ -->
         <section v-show="partie === 'formules'" id="panneau-formules" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('formules')">
-            <EncadreRegle :icone="ShieldCheck">Repas et heures gagnées : des estimations, pas des promesses. Pas de promesse de santé.</EncadreRegle>
+            <EncadreRegle :icone="ShieldCheck">Repas et heures économisées : des estimations prudentes, tirées du contenu du pack. Pas de promesse de santé.</EncadreRegle>
             <p v-if="erreurs.formules.message && !erreurs.formules.champ" id="erreur-haut-formules" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.formules.message }}</p>
 
             <p v-if="erreurPacks" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">La liste des packs n'a pas pu être chargée : rechargez la page avant de modifier les cartes.</p>
@@ -1005,7 +1005,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <section v-show="partie === 'photos'" id="panneau-photos" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('photos')">
             <p>Les 5 photos de la section « De la ferme à votre porte » de l'accueil. La grande photo du haut de l'accueil ne se change pas ici.</p>
-            <EncadreRegle :icone="ShieldCheck">Uniquement des photos prises par l'équipe Ahitché, ou fournies avec l'accord écrit de leur auteur et des personnes visibles.</EncadreRegle>
+            <EncadreRegle :icone="ShieldCheck">Uniquement des photos prises par l'équipe Ahitché, ou dont l'auteur a donné son accord écrit (ou sous licence vérifiable). Dans tous les cas, chaque personne visible doit avoir donné son accord écrit (ses parents pour un enfant). Gardez ces accords.</EncadreRegle>
             <EncadreRegle :icone="Info">Une photo envoyée ne change pas le site : il faut ensuite la décrire, cocher la case des droits et publier.</EncadreRegle>
             <p v-if="erreurs.photos.message && !erreurs.photos.champ" id="erreur-haut-photos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.photos.message }}</p>
 
@@ -1021,7 +1021,8 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('temoignages')">
             <p>Section « Ce que disent nos clients » de l'accueil : ces témoignages s'affichent après les avis publiés depuis les espaces clients. Six au plus.</p>
             <EncadreRegle :icone="ShieldCheck">
-              Uniquement des avis réels, dont la personne a validé le texte et accepté la publication : la date de son accord est obligatoire.
+              Uniquement des avis réels. La personne a validé le texte et accepté sa publication par écrit (un message WhatsApp suffit) :
+              gardez ce message, sa date est obligatoire. Si elle demande le retrait, supprimez le témoignage et publiez.
               Les avis laissés par les clients se gèrent dans
               <RouterLink to="/dashboard/admin/avis" class="inline-flex items-center min-h-11 font-bold text-savane underline underline-offset-2 hover:text-foret">« Avis clients »</RouterLink>.
             </EncadreRegle>

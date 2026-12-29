@@ -168,7 +168,7 @@ describe('contrôles avant l’envoi : messages du serveur', () => {
   it('une erreur du serveur désigne le bon champ', () => {
     const ids = ['a', 'b']
     expect(champDeLErreur('photos', 'Photo « Récolte et tri » : description : 10 caractères au moins.')).toBe('photos.fermeRecolte.alt')
-    expect(champDeLErreur('photos', 'Photo « Livraison » : cochez la case des droits (photo prise…).')).toBe('photos.fermeLivraison.droits')
+    expect(champDeLErreur('photos', 'Photo « Livraison » : cochez la case des droits (photo de l\'équipe Ahitché, de son auteur avec son accord écrit, ou sous licence ; et accord écrit de chaque personne visible).')).toBe('photos.fermeLivraison.droits')
     expect(champDeLErreur('photos', 'Photo « Production » : photo non reconnue : envoyez-la de nouveau avec « Remplacer la photo ».')).toBe('photos.fermeProduction.url')
     expect(champDeLErreur('photos', 'Emplacement de photo inconnu : x.')).toBe('')
     expect(champDeLErreur('temoignages', 'Témoignage 2 : date de l\'accord dans le futur (nous sommes le 13/11/2026 à Cotonou).', ids)).toBe('temoignages.b.accordLe')

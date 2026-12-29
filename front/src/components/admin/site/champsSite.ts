@@ -110,9 +110,9 @@ export const CHAMPS_INFOS: Champ<InfosSite>[] = [
   { id: 'horaires', libelle: 'Horaires', lire: v => formaterHoraires(v.horaires) },
   { id: 'joursLivraison', libelle: 'Jours de livraison', lire: v => annonceLivraison(v.joursLivraison) },
   { id: 'paiement', libelle: 'Moyens de paiement', lire: v => v.paiement },
-  { id: 'editeur', libelle: 'Éditeur du site', lire: v => v.editeur || 'aucun (ligne masquée)' },
-  { id: 'responsablePublication', libelle: 'Responsable de la publication', lire: v => v.responsablePublication || 'aucun (ligne masquée)' },
-  { id: 'responsableDonnees', libelle: 'Responsable des données', lire: v => v.responsableDonnees || 'aucun (ligne masquée)' },
+  { id: 'editeur', libelle: 'Éditeur du site', lire: v => v.editeur || 'aucun (mention manquante)' },
+  { id: 'responsablePublication', libelle: 'Responsable de la publication', lire: v => v.responsablePublication || 'aucun (mention manquante)' },
+  { id: 'responsableDonnees', libelle: 'Responsable des données', lire: v => v.responsableDonnees || 'aucun (mention manquante)' },
 ]
 
 export const CHAMPS_BANDEAU: Champ<BandeauSite>[] = [
@@ -668,7 +668,7 @@ export const photosAEnvoyer = (f: PhotosSite): PhotosSite => Object.fromEntries(
   return [cle, p.url ? { url: p.url, publicId: p.publicId, alt: nettoyer(p.alt), droits: p.droits === true } : photoDuCode()]
 })) as PhotosSite
 
-const MESSAGE_DROITS = 'cochez la case des droits (photo prise par l\'équipe Ahitché, ou fournie avec l\'accord écrit de son auteur et des personnes visibles).'
+const MESSAGE_DROITS = 'cochez la case des droits (photo de l\'équipe Ahitché, de son auteur avec son accord écrit, ou sous licence ; et accord écrit de chaque personne visible).'
 export function controlerPhotos(f: PhotosSite): Probleme {
   for (const cle of EMPLACEMENTS_FRISE) {
     const p = f[cle]

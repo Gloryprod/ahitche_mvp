@@ -222,7 +222,7 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
           <div>
             <label :for="id(cle, 'droits')" class="flex items-start gap-3 min-h-11 p-3 rounded-xl border cursor-pointer" :class="photos[cle].droits ? 'border-foret bg-foret/5' : 'border-creme2'">
               <input :id="id(cle, 'droits')" v-model="photos[cle].droits" type="checkbox" :disabled="lectureSeule" class="mt-0.5 w-5 h-5 shrink-0 accent-foret" :aria-invalid="erreurDe(cle, 'droits') ? 'true' : undefined" :aria-describedby="erreurDe(cle, 'droits') ? `${id(cle, 'droits')}-erreur` : undefined" />
-              <span class="text-sm text-noir">Photo prise par l'équipe Ahitché, ou fournie avec l'accord écrit de son auteur et des personnes visibles *</span>
+              <span class="text-sm text-noir">Droits vérifiés : photo de l'équipe Ahitché, de son auteur avec son accord écrit, ou sous licence ; et accord écrit de chaque personne visible *</span>
             </label>
             <p v-if="erreurDe(cle, 'droits')" :id="`${id(cle, 'droits')}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurDe(cle, 'droits') }}</p>
           </div>

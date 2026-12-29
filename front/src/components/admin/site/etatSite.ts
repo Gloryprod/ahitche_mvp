@@ -96,7 +96,7 @@ export function alertesSite({ contenus, cartesAuto, packs, prix, aujourdhui = jo
 
   const alertesTemoignages = temoignagesPublies(contenus.temoignages)
     .filter(t => !t.accordLe)
-    .map(t => `Témoignage de ${t.prenom} : date de l'accord manquante. Ajoutez-la avant la prochaine publication.`)
+    .map(t => `Témoignage de ${t.prenom} : sans date d'accord. Si la personne a accepté par écrit, ajoutez la date ; sinon, supprimez ce témoignage et publiez.`)
 
   return {
     infos: mentions.length ? [`Mentions légales incomplètes : ${enListe(mentions)} ${mentions.length > 1 ? 'manquent' : 'manque'}.`] : [],

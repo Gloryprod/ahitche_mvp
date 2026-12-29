@@ -73,7 +73,7 @@ const etoiles = (n: number) => `${n} étoile${n > 1 ? 's' : ''} sur 5`
               <div class="min-w-0">
                 <label :for="id(element, 'quartier')" :class="CLASSES_FORMULAIRE.etiquette">Quartier</label>
                 <input :id="id(element, 'quartier')" v-model="element.quartier" type="text" :maxlength="REGLES_TEMOIGNAGE.quartier.max" autocomplete="off" :class="CLASSES_FORMULAIRE.champ" :aria-invalid="erreurDe(element, 'quartier') ? 'true' : undefined" :aria-describedby="decrit(element, 'quartier')" />
-                <p :id="`${id(element, 'quartier')}-aide`" class="mt-1 text-sm flex justify-between gap-2"><span>Facultatif.</span><span class="shrink-0 tabular-nums">{{ element.quartier.length }}/{{ REGLES_TEMOIGNAGE.quartier.max }}</span></p>
+                <p :id="`${id(element, 'quartier')}-aide`" class="mt-1 text-sm flex justify-between gap-2"><span>Facultatif, seulement si la personne l'a accepté.</span><span class="shrink-0 tabular-nums">{{ element.quartier.length }}/{{ REGLES_TEMOIGNAGE.quartier.max }}</span></p>
                 <p v-if="erreurDe(element, 'quartier')" :id="`${id(element, 'quartier')}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurDe(element, 'quartier') }}</p>
               </div>
             </div>

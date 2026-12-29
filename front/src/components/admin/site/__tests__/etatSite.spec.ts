@@ -84,7 +84,7 @@ describe('alertes de chaque partie', () => {
     const t = { id: 'awa', prenom: 'Awa', quartier: '', note: 4, texte: 'Les produits sont bons et le livreur est à l\'heure.', visible: true }
     // Publication ancienne, d'avant la date obligatoire
     expect(alertes({ temoignages: contenu([t as TemoignageSite]) }).temoignages)
-      .toEqual(['Témoignage de Awa : date de l\'accord manquante. Ajoutez-la avant la prochaine publication.'])
+      .toEqual(['Témoignage de Awa : sans date d\'accord. Si la personne a accepté par écrit, ajoutez la date ; sinon, supprimez ce témoignage et publiez.'])
     expect(alertes({ temoignages: contenu([{ ...t, accordLe: '2026-11-02' }]) }).temoignages).toEqual([])
   })
 })
