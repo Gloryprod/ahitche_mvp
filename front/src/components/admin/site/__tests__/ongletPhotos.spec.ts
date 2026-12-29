@@ -9,7 +9,7 @@ import { copierPhotos, photosPubliees } from '../champsSite'
 type Requete = (url: string, corps?: unknown) => Promise<{ data: unknown }>
 vi.mock('@/stores/api', () => ({ default: { post: vi.fn<Requete>() } }))
 vi.mock('@/services/images', () => ({
-  reduireImage: vi.fn(async (f: File) => f),
+  reduireImage: vi.fn<(f: File) => Promise<File>>(async f => f),
   nomFichierPhoto: () => 'photo.webp',
   sourcesPhoto: () => null,
 }))
