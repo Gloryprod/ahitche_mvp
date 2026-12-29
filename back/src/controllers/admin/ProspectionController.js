@@ -17,7 +17,8 @@ const { lireDate } = require('../../utils/dates');
 // Prospection des participants aux enquêtes (section « prospection » : lecture et écriture admin et coordinateur).
 // Réservé à l'admin, contrôlé ici : régler l'offre, créer ou modifier une source, importer une liste, supprimer un
 // participant. Contrat : docs-internes/prospection/CONTRAT.md, corrigé par l'avis de conformité du 27/12/2026
-// (aucun lien avec les comptes clients, offre après un OUI, durées comptées depuis l'enquête ou la personne).
+// (aucun lien avec les comptes clients, offre après un OUI ou, en mode direct, d'emblée pour qui a accepté les offres,
+// durées comptées depuis l'enquête ou la personne).
 // Ni numéro ni prénom dans le journal : des nombres et des identifiants seulement.
 
 const PAR_PAGE = 50;
@@ -59,7 +60,7 @@ const champsOffre = (o) => ({
 const versOffre = (o) => (o ? { ...champsOffre(o), active: offreActive(o), modifieeLe: o.updatedAt } : null);
 const versSuivi = (p) => ({
   _id: p._id, statut: p.statut, contacteLe: p.contacteLe, interesseLe: p.interesseLe, clientLe: p.clientLe,
-  derniereActionLe: p.derniereActionLe, supprimerLe: p.supprimerLe, besoins: p.besoins,
+  derniereActionLe: p.derniereActionLe, supprimerLe: p.supprimerLe, besoins: p.besoins, accordOffresLe: p.accordOffresLe ?? null,
   messagesEnvoyes: p.messagesEnvoyes.map(m => ({ type: m.type, le: m.le }))
 });
 const versProspect = (p) => ({
@@ -69,7 +70,8 @@ const versProspect = (p) => ({
 
 const trouverProspect = (id) => (idValide(id) ? Prospect.findById(id).populate('source', 'nom type accordOffres').lean() : null);
 const opposer = (telephone) => OppositionProspection.updateOne({ telephone }, { $setOnInsert: { le: new Date() } }, { upsert: true });
-// Réponses à l'enquête liées ou au même numéro (sous ses deux formes) : téléphone et prénom retirés, la réponse reste (anonyme)
+// Réponses à l'enquête liées ou au même numéro (sous ses deux formes) : contact retiré (téléphone, prénom et accord aux
+// offres), la réponse reste (anonyme)
 async function anonymiserEnquete(p) {
   const { modifiedCount } = await ReponseEnquete.updateMany(
     { $or: [{ _id: p.reponseEnquete }, { 'contact.telephone': { $in: formesNumero(p.telephone) } }], contact: { $exists: true } },
@@ -143,7 +145,8 @@ async function listerProspects(req, res) {
 
 // POST /api/admin/prospection/synchroniser -> { crees, deja, exclus } (par numéro) : participants de l'enquête du site
 // qui ont coché l'accord et laissé leur numéro ; un par numéro (la réponse la plus récente), exclusions appliquées.
-// Effacement prévu un an après la réponse.
+// Effacement prévu un an après la réponse. L'accord aux offres (seconde case) donné dans l'une des réponses du numéro est
+// recopié, aussi sur un participant déjà présent ; il ne prolonge rien.
 async function synchroniser(req, res) {
   try {
     const [source, reponses] = await Promise.all([
@@ -151,14 +154,18 @@ async function synchroniser(req, res) {
       ReponseEnquete.find({ 'contact.accordRecontact': true, 'contact.telephone': { $gt: '' } })
         .sort({ createdAt: -1, _id: -1 }).populate('produitsPlus detail.produit', 'name').lean()
     ]);
-    const parNumero = new Map();
+    const parNumero = new Map(); // Réponse la plus récente de chaque numéro (sous la première de ses deux formes lue)
+    const accordDe = new Map(); // Accord aux offres le plus récent du numéro, quelle que soit la réponse qui le porte
     for (const r of reponses) {
-      const numero = normaliserTelephone(r.contact.telephone);
-      if (numero && !formesNumero(numero).some(f => parNumero.has(f))) parNumero.set(numero, r);
+      const lu = normaliserTelephone(r.contact.telephone);
+      if (!lu) continue;
+      const numero = formesNumero(lu).find(f => parNumero.has(f)) ?? lu;
+      if (!parNumero.has(numero)) parNumero.set(numero, r);
+      if (r.contact.accordOffresLe && !accordDe.has(numero)) accordDe.set(numero, r.contact.accordOffresLe);
     }
     const numeros = [...parNumero.keys()];
     const [existants, exclusion] = await Promise.all([
-      Prospect.find({ telephone: { $in: numeros.flatMap(formesNumero) } }).select('telephone').lean(),
+      Prospect.find({ telephone: { $in: numeros.flatMap(formesNumero) } }).select('telephone statut accordOffresLe').lean(),
       etatNumeros(numeros)
     ]);
     const deja = new Set(existants.flatMap(x => formesNumero(x.telephone)));
@@ -169,14 +176,23 @@ async function synchroniser(req, res) {
       if (exclusion(numero)) { exclus++; continue; }
       nouveaux.push({
         prenom: r.contact.prenom || '', telephone: numero, source: source._id, reponseEnquete: r._id,
-        besoins: besoinsEnquete(r), enqueteLe: r.createdAt, supprimerLe: echeance(r.createdAt)
+        besoins: besoinsEnquete(r), enqueteLe: r.createdAt, supprimerLe: echeance(r.createdAt), accordOffresLe: accordDe.get(numero) ?? null
       });
     }
-    if (nouveaux.length) {
-      await Prospect.insertMany(nouveaux, { ordered: false });
+    // Participant déjà présent : l'accord est recopié s'il ne l'a pas, jamais pour un numéro exclu (STOP, compte qui
+    // refuse) ni un refus. Seuls le STOP et l'effacement le retirent, avec le participant.
+    const accords = existants.flatMap((x) => {
+      const numero = formesNumero(x.telephone).find(f => accordDe.has(f));
+      return numero && !x.accordOffresLe && x.statut !== 'refus' && !exclusion(numero)
+        ? [{ updateOne: { filter: { _id: x._id, accordOffresLe: null, statut: { $ne: 'refus' } }, update: { $set: { accordOffresLe: accordDe.get(numero) } } } }]
+        : [];
+    });
+    if (nouveaux.length) await Prospect.insertMany(nouveaux, { ordered: false });
+    const recopies = nouveaux.filter(n => n.accordOffresLe).length + (accords.length ? (await Prospect.bulkWrite(accords)).modifiedCount : 0);
+    if (nouveaux.length || recopies) {
       await journaliser(req, {
         action: 'Import', entite: 'Prospection', entiteId: source._id,
-        resume: `Mise à jour depuis l'enquête : ${nb(nouveaux.length, 'participant créé', 'participants créés')}, ${nb(existants.length, 'déjà présent', 'déjà présents')}, ${nb(exclus, 'exclu')}`
+        resume: `Mise à jour depuis l'enquête : ${nb(nouveaux.length, 'participant créé', 'participants créés')}, ${nb(existants.length, 'déjà présent', 'déjà présents')}, ${nb(exclus, 'exclu')}${recopies ? `, accord aux offres recopié pour ${nb(recopies, 'participant')}` : ''}`
       });
     }
     return res.status(200).json({ crees: nouveaux.length, deja: existants.length, exclus });

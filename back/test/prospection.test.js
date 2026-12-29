@@ -1,7 +1,8 @@
 // Prospection des participants aux enquêtes (docs-internes/prospection/CONTRAT.md, corrigé par l'avis de conformité
 // du 27/12/2026) : droits, mise à jour depuis l'enquête du site, offre, messages construits par le serveur (merci,
 // OUI, garde-fou de l'offre), durées de conservation, STOP, effacement, import d'une liste collée, liste d'opposition
-// respectée par les messages groupés, journal sans numéro ni prénom. Aucun rapprochement avec les comptes clients.
+// respectée par les messages groupés, journal sans numéro ni prénom, accord aux offres donné sur l'enquête (seconde
+// case). Aucun rapprochement avec les comptes clients.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -125,6 +126,7 @@ test('B. Mise à jour depuis l’enquête : accord, un par numéro, exclusions, 
   const tous = await Prospect.find().populate('source').lean();
   verif(tous.map(p => p.telephone).sort().join() === '2290197000012,22997000001,22997000013,22997000014', 'numéros créés', tous.map(p => p.telephone));
   verif(tous.every(p => !('dejaClient' in p)), 'aucun « déjà client » (pas de rapprochement avec les comptes)', tous[0]);
+  verif(tous.every(p => p.accordOffresLe === null), 'aucun accord aux offres sans la seconde case', tous.map(p => p.accordOffresLe));
 
   const awa = await prospect('22997000001');
   const reponseAwa = await ReponseEnquete.findOne({ 'contact.prenom': 'Awa' }).lean();
@@ -488,7 +490,7 @@ test('L. Liste filtrée et résumé, sans « déjà client » ni commandes par p
   let r = await ctx.appel(cCoord, 'GET', `${API}/prospects`);
   verif(r.statut === 200 && r.json.total === 4 && r.json.page === 1 && r.json.parPage === 50, '4 participants', r.json);
   const champs = Object.keys(r.json.prospects[0]).sort().join();
-  verif(champs === '_id,besoins,clientLe,contacteLe,createdAt,derniereActionLe,enqueteLe,interesseLe,messagesEnvoyes,prenom,source,statut,supprimerLe,telephone', 'champs', champs);
+  verif(champs === '_id,accordOffresLe,besoins,clientLe,contacteLe,createdAt,derniereActionLe,enqueteLe,interesseLe,messagesEnvoyes,prenom,source,statut,supprimerLe,telephone', 'champs', champs);
   verif(r.json.prospects.map(p => p.telephone).sort().join() === '2290197000012,2290197000023,22997000001,22997000025', 'numéros', r.json.prospects.map(p => p.telephone));
   const fanta = r.json.prospects.find(p => p.telephone === '22997000025');
   verif(JSON.stringify(fanta.source) === JSON.stringify({ _id: S.quartier, nom: 'Liste de quartier', type: 'import', accordOffres: false }), 'source avec son accord aux offres', fanta.source);
@@ -536,4 +538,74 @@ test('M. Journal : des nombres et des identifiants, jamais de numéro ni de pré
   for (const interdit of ['97000001', '97000010', '97000011', '97000012', '97000013', '97000014', '97000015', '97000020', '97000023', '97000025', 'Awa', 'Yao', 'Mariam', 'Fanta', 'Ancienne']) {
     verif(!texte.includes(interdit), `journal sans « ${interdit} »`);
   }
+});
+
+test('N. Accord aux offres de l’enquête : recopié, offre d’emblée en mode direct seulement ; un STOP l’efface pour de bon', async () => {
+  // Réponses envoyées par la page /enquete : la date de l'accord est fixée par le serveur
+  const repondre = async (contact) => {
+    const r = await fetch(`${ctx.api}/api/public/enquete`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.7.0.1' }, body: JSON.stringify({ noteGlobale: 5, contact }),
+    });
+    verif(r.status === 201, `réponse de ${contact.prenom}`, r.status);
+  };
+  const avecOffres = (prenom, telephone) => ({ prenom, telephone, accordRecontact: true, accordOffres: true });
+  const OUI_ATTENDU = "L'offre part seulement après un OUI noté (« A répondu OUI »).";
+  await repondre(avecOffres('Rose', '97 00 00 40'));
+  await repondre({ prenom: 'Bintou', telephone: '97000041', accordRecontact: true });
+  await repondre(avecOffres('Nadia', '01 97 00 00 42'));
+  // Participante déjà présente, sans accord (2290197000012) : elle répond de nouveau, numéro sur 8 chiffres, avec la case
+  await repondre(avecOffres('Déjà cliente', '97000012'));
+
+  let r = await ctx.appel(cCoord, 'POST', `${API}/synchroniser`);
+  verif(r.statut === 200 && r.json.crees === 3, '3 participants créés (Rose, Bintou, Nadia)', r);
+  const reponseRose = await ReponseEnquete.findOne({ 'contact.prenom': 'Rose' }).lean();
+  const rose = await prospect('22997000040');
+  verif(rose.accordOffresLe?.getTime() === reponseRose.contact.accordOffresLe.getTime(), 'accord recopié avec sa date', { rose, reponseRose });
+  verif(rose.supprimerLe.getTime() === rose.enqueteLe.getTime() + UN_AN && rose.derniereActionLe === null, 'l’accord ne prolonge rien', rose);
+  verif((await prospect('22997000041')).accordOffresLe === null, 'sans la seconde case : pas d’accord');
+  verif((await prospect('2290197000012')).accordOffresLe instanceof Date, 'participante déjà présente : accord recopié (même numéro sur 8 chiffres)');
+  verif(await AuditLog.exists({ entite: 'Prospection', action: 'Import', resume: /, accord aux offres recopié pour 3 participants$/ }), 'journal : le nombre d’accords recopiés');
+  r = await ctx.appel(cCoord, 'GET', `${API}/prospects?q=rose`);
+  verif(r.statut === 200 && r.json.prospects.length === 1 && r.json.prospects[0].accordOffresLe === rose.accordOffresLe.toISOString(), 'liste : date de l’accord (badge)', r.json);
+
+  // Mode direct : l'offre d'emblée pour qui a accepté les offres (source « Enquête du site », sans accord aux offres)
+  r = await ctx.appel(cAdmin, 'PUT', `${API}/offre`, { ...OFFRE, mode: 'direct' });
+  verif(r.statut === 200 && r.json.offre.mode === 'direct', 'mode direct', r);
+  r = await message(cCoord, '22997000040');
+  verif(r.statut === 200 && r.json.type === 'offre' && r.json.texte.startsWith("Bonjour Rose, voici l'offre d'Ahitché : -10 %"), 'offres acceptées : l’offre dès le premier message', r.json);
+  r = await message(cCoord, '22997000041');
+  verif(r.statut === 200 && r.json.type === 'merci', 'sans l’accord : d’abord le merci', r.json);
+  r = await contacte(cCoord, '22997000041', 'offre');
+  verif(r.statut === 409 && r.json.message === OUI_ATTENDU, 'sans l’accord : offre refusée avant le OUI', r);
+  r = await contacte(cCoord, '22997000040', 'offre');
+  verif(r.statut === 200 && r.json.statut === 'contacte' && r.json.accordOffresLe, 'offre directe enregistrée', r);
+  r = await message(cCoord, '22997000040');
+  verif(r.statut === 409 && r.json.message === "L'offre a déjà été envoyée à ce participant : une seule fois par numéro.", 'après l’offre : plus rien', r);
+
+  // Mode par défaut : le merci d'abord, même avec l'accord
+  r = await ctx.appel(cAdmin, 'PUT', `${API}/offre`, OFFRE);
+  verif(r.statut === 200 && r.json.offre.mode === 'merci_puis_oui', 'retour au mode par défaut', r);
+  r = await message(cCoord, '2290197000012');
+  verif(r.statut === 200 && r.json.type === 'merci', 'merci puis OUI : le merci, même avec l’accord', r.json);
+  r = await contacte(cCoord, '2290197000012', 'offre');
+  verif(r.statut === 409 && r.json.message === OUI_ATTENDU, 'merci puis OUI : offre refusée avant le OUI, même avec l’accord', r);
+
+  // STOP : le participant part avec son accord, sa réponse perd son contact ; une nouvelle réponse ne le recrée pas
+  verif((await prospect('2290197000042')).accordOffresLe instanceof Date, 'Nadia : accord recopié');
+  r = await ctx.appel(cCoord, 'POST', `${API}/prospects/${await idDe('2290197000042')}/refus`);
+  verif(r.statut === 200, 'STOP enregistré', r);
+  verif(!(await prospect('2290197000042')) && !(await ReponseEnquete.exists({ 'contact.prenom': 'Nadia' }))
+    && await ReponseEnquete.countDocuments({ 'contact.telephone': { $in: ['2290197000042', '22997000042'] } }) === 0, 'STOP : participant supprimé, accord retiré de la réponse');
+  await repondre(avecOffres('Nadia', '97000042'));
+  r = await ctx.appel(cCoord, 'POST', `${API}/synchroniser`);
+  verif(r.statut === 200 && r.json.crees === 0 && !(await prospect('2290197000042')) && !(await prospect('22997000042')), 'nouvelle réponse avec la case : accord jamais rendu après un STOP', r);
+
+  // Statut « refus » (jamais donné par l'écran : un refus supprime le participant) : la mise à jour ne lui donne pas l'accord
+  await Prospect.updateOne({ telephone: '22997000041' }, { $set: { statut: 'refus' } });
+  await repondre(avecOffres('Bintou', '97000041'));
+  r = await ctx.appel(cCoord, 'POST', `${API}/synchroniser`);
+  verif(r.statut === 200 && (await prospect('22997000041')).accordOffresLe === null, 'statut refus : accord jamais recopié', r);
+
+  const texte = JSON.stringify(await AuditLog.find().lean());
+  for (const interdit of ['97000040', '97000041', '97000042', 'Rose', 'Bintou', 'Nadia']) verif(!texte.includes(interdit), `journal sans « ${interdit} »`);
 });

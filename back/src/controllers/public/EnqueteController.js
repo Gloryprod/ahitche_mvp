@@ -8,6 +8,8 @@ const { normaliserTelephone } = require('../../utils/texte');
 const MAX_PRODUITS = 3;
 const MAX_DETAIL = 50; // Garde-fou : un avis par produit, 17 produits de base aujourd'hui
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
+// Même texte sur la page /enquete (front/src/config/enquete.ts)
+const OFFRES_INCOMPLET = 'Pour recevoir nos offres, laisse ton numéro et coche aussi la case pour être recontacté.';
 
 class ErreurSaisie extends Error {}
 const refuser = (message) => { throw new ErreurSaisie(message); };
@@ -60,13 +62,17 @@ function contact(v) {
   const prenom = texte(v.prenom, 50, 'Prénom');
   if (!absent(v.telephone) && typeof v.telephone !== 'string') refuser('Numéro invalide.');
   const saisi = (v.telephone ?? '').trim();
+  // Accord aux offres (seconde case, facultative) : seulement avec le numéro et l'accord pour être recontacté ; daté
+  // ici, jamais par le navigateur. false ou absent : rien n'est enregistré.
+  const offres = v.accordOffres === true;
+  if (offres && (!saisi || v.accordRecontact !== true)) refuser(OFFRES_INCOMPLET);
   let telephone;
   if (saisi) {
     if (v.accordRecontact !== true) refuser("Pour être recontacté, coche la case d'accord.");
     telephone = normaliserTelephone(saisi) || refuser('Numéro invalide.');
   }
   if (!prenom && !telephone) return undefined;
-  return { prenom, telephone, accordRecontact: v.accordRecontact === true };
+  return { prenom, telephone, accordRecontact: v.accordRecontact === true, accordOffresLe: offres ? new Date() : undefined };
 }
 
 // GET /api/public/enquete -> { produits: [{ id, nom }] } : nom seulement, jamais de prix, de stock ni de fournisseur

@@ -62,6 +62,8 @@ test('B. Envoi valide : 201, textes nettoyés, téléphone normalisé, champs in
   verif(doc.total === undefined && doc.statut === undefined && doc.site === undefined, 'champs inconnus non enregistrés', doc);
 });
 
+const OFFRES_INCOMPLET = 'Pour recevoir nos offres, laisse ton numéro et coche aussi la case pour être recontacté.';
+
 test('C. Envois refusés (400, rien enregistré)', async () => {
   const avant = await ReponseEnquete.countDocuments();
   for (const [libelle, corps, message] of [
@@ -79,6 +81,10 @@ test('C. Envois refusés (400, rien enregistré)', async () => {
     ['suggestion trop longue', { noteGlobale: 3, suggestion: 'a'.repeat(1001) }, 'Suggestion : 1000 caractères au plus.'],
     ['téléphone sans accord', { noteGlobale: 3, contact: { telephone: '0197000000' } }, "Pour être recontacté, coche la case d'accord."],
     ['téléphone invalide', { noteGlobale: 3, contact: { telephone: '12345', accordRecontact: true } }, 'Numéro invalide.'],
+    ['offres sans numéro', { noteGlobale: 3, contact: { prenom: 'Awa', accordRecontact: true, accordOffres: true } }, OFFRES_INCOMPLET],
+    ['offres, numéro fait d’espaces', { noteGlobale: 3, contact: { telephone: '   ', accordRecontact: true, accordOffres: true } }, OFFRES_INCOMPLET],
+    ['offres sans accord de recontact', { noteGlobale: 3, contact: { telephone: '0197000000', accordOffres: true } }, OFFRES_INCOMPLET],
+    ['offres, recontact décoché', { noteGlobale: 3, contact: { telephone: '0197000000', accordRecontact: false, accordOffres: true } }, OFFRES_INCOMPLET],
   ]) {
     const r = await envoyer(corps);
     verif(r.statut === 400 && r.json?.message === message, libelle, r);
@@ -169,4 +175,25 @@ test('I. Effacement automatique : index TTL de 365 jours sur createdAt', async (
   const index = await ReponseEnquete.collection.indexes();
   const ttl = index.find(i => i.key.createdAt === 1 && i.expireAfterSeconds !== undefined);
   verif(ttl && ttl.expireAfterSeconds === 365 * 24 * 3600, 'expireAfterSeconds = 31 536 000', index);
+});
+
+test('J. Accord aux offres (seconde case) : daté par le serveur, rien sans elle, montré dans l’admin', async () => {
+  await ReponseEnquete.deleteMany({});
+  const avant = Date.now();
+  for (const [prenom, extra] of [
+    ['Rose', { accordOffres: true, accordOffresLe: '2020-01-01' }], // Date du navigateur : ignorée
+    ['Bintou', { accordOffres: false }], ['Sena', {}], ['Nadia', { accordOffres: 'true' }],
+  ]) {
+    const r = await envoyer({ noteGlobale: 5, contact: { prenom, telephone: '97 00 00 01', accordRecontact: true, ...extra } });
+    verif(r.statut === 201, `envoi ${prenom}`, r);
+  }
+  const contact = async (prenom) => (await ReponseEnquete.findOne({ 'contact.prenom': prenom }).lean()).contact;
+  const rose = await contact('Rose');
+  verif(rose.accordOffresLe instanceof Date && rose.accordOffresLe.getTime() >= avant && rose.accordOffresLe.getTime() <= Date.now(), 'date fixée par le serveur', rose);
+  for (const prenom of ['Bintou', 'Sena', 'Nadia']) verif(!('accordOffresLe' in await contact(prenom)), `${prenom} : rien enregistré`);
+
+  const r = await ctx.appel(cCoord, 'GET', '/api/admin/enquete/reponses');
+  const ligne = (prenom) => r.json.reponses.find(x => x.contact?.prenom === prenom)?.contact;
+  verif(r.statut === 200 && ligne('Rose')?.accordOffresLe === rose.accordOffresLe.toISOString() && ligne('Rose').accordRecontact === true
+    && ligne('Bintou')?.accordOffresLe === null, 'liste de l’admin : accord aux offres à côté de l’accord de recontact', r.json?.reponses?.map(x => x.contact));
 });

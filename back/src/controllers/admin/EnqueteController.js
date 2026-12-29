@@ -83,7 +83,10 @@ async function listerReponses(req, res) {
         detail: r.detail.map(d => ({ nom: nom(d.produit), avis: d.avis, remplacement: d.remplacement ?? '' })),
         suggestion: r.suggestion ?? '',
         contact: r.contact
-          ? { prenom: r.contact.prenom ?? '', telephone: r.contact.telephone ?? '', accordRecontact: r.contact.accordRecontact === true }
+          ? {
+            prenom: r.contact.prenom ?? '', telephone: r.contact.telephone ?? '', accordRecontact: r.contact.accordRecontact === true,
+            accordOffresLe: r.contact.accordOffresLe ?? null
+          }
           : null,
       })),
     });
