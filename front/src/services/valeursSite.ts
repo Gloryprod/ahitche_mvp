@@ -292,14 +292,15 @@ export function lireBandeau(recu: unknown): BandeauSite | null {
 
 // --- Questions fréquentes et actualités (lot C, docs-internes/admin/CONTRAT-site-public-C.md) ---
 
-// Variables des réponses de la FAQ et des résumés des actualités, remplacées à l'affichage par les valeurs du site
+// Variables des réponses de la FAQ et des résumés des actualités, remplacées à l'affichage par les valeurs du site.
+// Même liste que VARIABLES de back/src/services/contenuSiteService.js ; libellé et explication : écran « Site public »
 export const VARIABLES_TEXTE = [
-  { nom: 'paiement', description: 'moyens de paiement' },
-  { nom: 'livraison', description: 'annonce de livraison, en minuscule au milieu d\'une phrase' },
-  { nom: 'jours_livraison', description: 'jours de livraison publiés ; vide sinon, et la virgule qui le précède disparaît avec lui' },
-  { nom: 'horaires', description: 'horaires de réponse' },
-  { nom: 'whatsapp', description: 'numéro WhatsApp affiché' },
-  { nom: 'nb_produits', description: 'nombre de produits de base' },
+  { nom: 'paiement', libelle: 'Mode de paiement', description: 'Les moyens de paiement des Infos pratiques' },
+  { nom: 'livraison', libelle: 'Livraison', description: 'La phrase de livraison, avec une minuscule au milieu d\'une phrase' },
+  { nom: 'jours_livraison', libelle: 'Jours de livraison', description: 'Les jours de livraison ; s\'ils ne sont pas encore fixés, rien ne s\'affiche, pas même la virgule d\'avant' },
+  { nom: 'horaires', libelle: 'Horaires', description: 'Les jours et heures où l\'équipe répond' },
+  { nom: 'whatsapp', libelle: 'Numéro WhatsApp', description: 'Le numéro WhatsApp affiché sur le site' },
+  { nom: 'nb_produits', libelle: 'Nombre de produits', description: 'Le nombre de produits de base des packs' },
 ] as const
 export type NomVariable = (typeof VARIABLES_TEXTE)[number]['nom']
 export type ValeursVariables = Record<NomVariable, string>

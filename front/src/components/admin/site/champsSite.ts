@@ -533,6 +533,15 @@ type Probleme = { champ: string; message: string } | null
 const LISTE_VARIABLES = VARIABLES_TEXTE.map(v => `{${v.nom}}`).join(', ')
 export const idElement = (cle: 'faq' | 'actualites' | 'temoignages', id: string, champ: string) => `${cle}.${id}.${champ}`
 
+// Ajout à l'endroit du curseur (la sélection est remplacée), espacé de ce qui l'entoure : une espace avant s'il suit un
+// caractère, une après s'il précède une lettre ou un chiffre. Renvoie le texte et la place du curseur après l'ajout.
+export function insererAuCurseur(texte: string, debut: number, fin: number, ajout: string) {
+  const avant = texte.slice(0, debut)
+  const apres = texte.slice(fin)
+  const insere = `${/\S$/.test(avant) ? ' ' : ''}${ajout}${/^[\p{L}\p{N}]/u.test(apres) ? ' ' : ''}`
+  return { texte: avant + insere + apres, curseur: debut + insere.length }
+}
+
 // Variables acceptées dans les réponses et les résumés seulement ; ailleurs, aucune accolade
 function controlerTexte(valeur: string, regle: { min: number; max: number }, variables: boolean): string | null {
   if (/[<>]/.test(valeur)) return 'les caractères < et > ne sont pas acceptés.'
