@@ -524,6 +524,7 @@ const barre = ref<HTMLElement | null>(null)
 // Focus donné à la souris ou au doigt : pas de défilement entre l'appui et le relâchement, sinon le clic est perdu
 let focusPointeur = false
 const appuiPointeur = () => { focusPointeur = true }
+// Écouté sur la fenêtre : après un clic sur un simple texte, le focus est sur le body, hors de ce bloc, et Tab part de là
 const appuiClavier = () => { focusPointeur = false }
 const surFocus = () => { if (!focusPointeur) garderChampVisible() }
 
@@ -573,8 +574,14 @@ function avertirAvantFermeture(e: BeforeUnloadEvent) {
   e.preventDefault()
   e.returnValue = '' // Anciens navigateurs
 }
-onMounted(() => window.addEventListener('beforeunload', avertirAvantFermeture))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', avertirAvantFermeture))
+onMounted(() => {
+  window.addEventListener('beforeunload', avertirAvantFermeture)
+  window.addEventListener('keydown', appuiClavier, true)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', avertirAvantFermeture)
+  window.removeEventListener('keydown', appuiClavier, true)
+})
 
 // Messages sur une seule ligne : Entrée ne crée pas de retour à la ligne (le serveur les refuse)
 const sansRetourLigne = (e: KeyboardEvent) => { if (e.key === 'Enter') e.preventDefault() }
@@ -589,7 +596,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 </script>
 
 <template>
-  <div class="text-sm text-gris xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start" @pointerdown.capture="appuiPointeur" @keydown.capture="appuiClavier" @focusin="surFocus">
+  <div class="text-sm text-gris xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start" @pointerdown.capture="appuiPointeur" @focusin="surFocus">
     <!-- Annonces des lecteurs d'écran : toujours présentes, leur texte change -->
     <p class="sr-only" role="status">{{ annonceBarre }}</p>
     <p class="sr-only" role="status">{{ annonceSucces }}</p>

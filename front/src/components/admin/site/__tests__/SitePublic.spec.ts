@@ -47,12 +47,12 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks() })
 
-async function monter() {
+async function monter(options: { attachTo?: HTMLElement } = {}) {
   site = reponse('v1', 'MTN MoMo ou espèces')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/site', component: SitePublic }, { path: '/formules', name: 'formulas-page', component: SitePublic }] })
   await router.push('/site?onglet=infos')
-  const vue = mount(RouterView, { global: { plugins: [router, [VueQueryPlugin, { queryClient }]], directives: { defilable: {}, onglets: {} } } })
+  const vue = mount(RouterView, { global: { plugins: [router, [VueQueryPlugin, { queryClient }]], directives: { defilable: {}, onglets: {} } }, ...options })
   await flushPromises()
   // Nouvelle réponse du serveur (retour sur l'écran, publication faite ailleurs)
   const recharger = async (id: string, paiement: string) => {
@@ -98,5 +98,25 @@ describe('nouvelle réponse du serveur', () => {
     expect(paiement(vue).element.value).toBe('Espèces')
     expect(vue.text()).toContain('Quelqu\'un a publié cette partie depuis le début de vos modifications')
     expect(lireBrouillon('u1', 'infos')?.base).toBe('v1') // Le brouillon part toujours de la version d'origine
+  })
+})
+
+describe('barre et clavier', () => {
+  it('Tab après un clic sur un simple texte : le champ atteint sous la barre est ramené au milieu', async () => {
+    const { vue } = await monter({ attachTo: document.body })
+    await paiement(vue).setValue('Espèces')
+    await flushPromises()
+    const champ = paiement(vue).element
+    const barre = vue.get('[aria-label="Publication"]').element.parentElement!
+    vi.spyOn(barre, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 600, 375, 150))
+    vi.spyOn(champ, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 640, 300, 44)) // Sous la barre
+    champ.scrollIntoView = vi.fn<() => void>()
+    // Clic sur un simple texte : le focus quitte le champ pour le body, hors de l'écran ; Tab part de là
+    await vue.get('#panneau-infos').trigger('pointerdown')
+    champ.blur()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    champ.focus()
+    expect(champ.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+    vue.unmount()
   })
 })
