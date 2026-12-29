@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import FaqSection from '@/components/sections/FaqSection.vue'
 import { REGLES_FAQ, lienFaqValide, nouvelId, remplacerVariables, type QuestionFaq, type ValeursVariables } from '@/services/valeursSite'
+import ApercuDansCadre from './ApercuDansCadre.vue'
 import ChampAvecVariables from './ChampAvecVariables.vue'
 import ChampsLien from './ChampsLien.vue'
 import ListeElementsSite from './ListeElementsSite.vue'
@@ -81,12 +82,9 @@ const apercu = computed<QuestionFaq[]>(() => faqAEnvoyer(questions.value)
       </template>
     </ListeElementsSite>
 
-    <!-- Aperçu : la vraie section de l'accueil, sans ancre ni données structurées -->
-    <div class="space-y-2">
-      <p class="text-xs font-bold text-foret uppercase tracking-wider">Aperçu</p>
-      <div class="rounded-2xl border border-creme2 overflow-hidden">
-        <FaqSection :questions="apercu" apercu />
-      </div>
-    </div>
+    <!-- Aperçu (cadre de l'écran) : la vraie section de l'accueil, sans ancre ni données structurées -->
+    <ApercuDansCadre cle="faq">
+      <FaqSection :questions="apercu" apercu />
+    </ApercuDansCadre>
   </div>
 </template>

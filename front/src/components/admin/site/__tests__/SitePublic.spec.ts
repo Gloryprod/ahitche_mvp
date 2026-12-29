@@ -7,11 +7,13 @@ import api from '@/stores/api'
 import { INFOS_PAR_DEFAUT } from '@/config/contact'
 import { copierInfos } from '@/services/valeursSite'
 import SitePublic from '../SitePublic.vue'
+import CadreApercu from '../CadreApercu.vue'
 import { ecrireBrouillon, lireBrouillon } from '../brouillonsSite'
 
 type Requete = (url: string, corps?: unknown) => Promise<{ data: unknown }>
 vi.mock('@/stores/api', () => ({ default: { get: vi.fn<Requete>(), put: vi.fn<Requete>(), post: vi.fn<Requete>() } }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ role: ref('admin'), user: ref({ id: 'u1', username: 'Gloria' }) }) }))
+vi.mock('/logo-ahitche-96.webp', () => ({ default: '/logo-ahitche-96.webp' })) // Logo du pied de page (aperçu des infos)
 vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn<(m: string) => void>(), error: vi.fn<(m: string) => void>(), info: vi.fn<(m: string) => void>() }) }))
 
 // Stockage en mémoire : le localStorage de jsdom est masqué par celui de Node
@@ -52,7 +54,8 @@ async function monter(options: { attachTo?: HTMLElement } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/site', component: SitePublic }, { path: '/formules', name: 'formulas-page', component: SitePublic }] })
   await router.push('/site?onglet=infos')
-  const vue = mount(RouterView, { global: { plugins: [router, [VueQueryPlugin, { queryClient }]], directives: { defilable: {}, onglets: {} } }, ...options })
+  // Cadre de l'aperçu remplacé : jsdom vide le document d'une iframe retirée (attachTo) avant que Vue n'en retire l'aperçu
+  const vue = mount(RouterView, { global: { plugins: [router, [VueQueryPlugin, { queryClient }]], directives: { defilable: {}, onglets: {} }, stubs: { CadreApercu: true } }, ...options })
   await flushPromises()
   // Nouvelle réponse du serveur (retour sur l'écran, publication faite ailleurs)
   const recharger = async (id: string, paiement: string) => {
@@ -118,5 +121,46 @@ describe('barre et clavier', () => {
     champ.focus()
     expect(champ.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
     vue.unmount()
+  })
+})
+
+describe('aperçu à côté du champ', () => {
+  it('téléphone : « Modifier | Aperçu » bascule d\'une vue à l\'autre sans perdre la saisie', async () => {
+    vi.stubGlobal('scrollBy', vi.fn<() => void>())
+    const { vue } = await monter()
+    const onglet = (id: string) => vue.get(`#onglet-${id}`)
+    const cadre = () => vue.get('#cadre-apercu').classes()
+    expect(onglet('modifier').attributes('aria-selected')).toBe('true')
+    expect(cadre()).toContain('max-xl:invisible') // Masqué sous 1280 px mais mis en page : sa hauteur est connue d'avance
+    await paiement(vue).setValue('Espèces')
+    await onglet('apercu').trigger('click')
+    await flushPromises()
+    expect(onglet('apercu').attributes('aria-selected')).toBe('true')
+    expect(onglet('modifier').attributes('aria-selected')).toBe('false')
+    expect(vue.get('#vue-modifier').classes()).toContain('max-xl:hidden')
+    expect(cadre()).not.toContain('max-xl:invisible')
+    expect(vue.find('[aria-label="Publication"]').exists()).toBe(true) // La barre reste dans les deux vues
+    await onglet('modifier').trigger('click')
+    await flushPromises()
+    expect(vue.get('#vue-modifier').classes()).not.toContain('max-xl:hidden')
+    expect(paiement(vue).element.value).toBe('Espèces')
+  })
+  it('infos pratiques : les vrais blocs du site suivent la saisie, dans le cadre', async () => {
+    const { vue } = await monter()
+    const corps = document.createElement('div') // Corps de l'iframe, fourni par le cadre une fois chargé
+    vue.findComponent(CadreApercu).vm.$emit('pret', corps)
+    await flushPromises()
+    expect(corps.textContent).toContain('Vous payez à la livraison : MTN MoMo ou espèces')
+    await paiement(vue).setValue('Espèces')
+    await vue.get('#champ-site-whatsappNumero').setValue('+229 01 97 00 00 00')
+    await vue.get('#champ-site-facebook').setValue('')
+    await flushPromises()
+    expect(corps.textContent).toContain('Vous payez à la livraison : Espèces')
+    expect(corps.querySelector('footer')?.textContent).toContain('+229 01 97 00 00 00') // Pied de page du site
+    const liens = [...corps.querySelectorAll('a')].map(a => a.getAttribute('href') ?? '')
+    expect(liens.filter(l => l.startsWith('https://wa.me/')).every(l => l.startsWith('https://wa.me/2290197000000'))).toBe(true)
+    expect(liens.filter(l => l.includes('?text=')).length).toBe(4) // Les 4 boutons des sections, message pré-rempli
+    expect(liens.some(l => l.includes('facebook.com'))).toBe(false) // Lien vidé : masqué, comme sur le site
+    expect(vue.find('#panneau-infos footer').exists()).toBe(false) // Rendu dans le cadre seulement
   })
 })

@@ -8,6 +8,7 @@ import { EMPLACEMENTS_FRISE, REGLES_PHOTO, photoDuCode, urlPhotoValide, type Emp
 import { PHOTOS, TITRES_FRISE, composerFrise, photoAffichee } from '@/config/photos'
 import PhotoAFournir from '@/components/ui/PhotoAFournir.vue'
 import FermeAVous from '@/components/sections/FermeAVous.vue'
+import ApercuDansCadre from './ApercuDansCadre.vue'
 import { CLASSES_FORMULAIRE, idChamp, idPhoto, photosAEnvoyer } from './champsSite'
 
 // Onglet « Photos » de l'écran « Site public » (docs-internes/admin/CONTRAT-site-public-D.md) : une carte par photo de
@@ -105,7 +106,7 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
 <template>
   <div class="space-y-5">
     <p class="sr-only" role="status">{{ annonce }}</p>
-    <ol class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <ol class="grid grid-cols-1 gap-3">
       <li v-for="(cle, i) in EMPLACEMENTS_FRISE" :key="cle" class="rounded-2xl border border-creme2 p-3 sm:p-4 space-y-3 min-w-0">
         <div class="flex items-start justify-between gap-2">
           <h3 class="font-bold text-noir text-sm">Étape {{ i + 1 }} · {{ TITRES_FRISE[cle] }}</h3>
@@ -172,12 +173,9 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
       </li>
     </ol>
 
-    <!-- Aperçu : la vraie frise de l'accueil -->
-    <div class="space-y-2">
-      <p class="text-xs font-bold text-foret uppercase tracking-wider">Aperçu de la frise</p>
-      <div class="rounded-2xl border border-creme2 overflow-hidden">
-        <FermeAVous :photos="frise" apercu />
-      </div>
-    </div>
+    <!-- Aperçu (cadre de l'écran) : la vraie frise de l'accueil -->
+    <ApercuDansCadre cle="photos">
+      <FermeAVous :photos="frise" apercu />
+    </ApercuDansCadre>
   </div>
 </template>

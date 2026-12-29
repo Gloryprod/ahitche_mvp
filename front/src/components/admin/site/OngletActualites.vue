@@ -5,6 +5,7 @@ import { carteAffichee, type Actualite } from '@/config/actualites'
 import {
   ICONES_ACTUALITE, REGLES_ACTUALITE, lienActualiteValide, nouvelId, remplacerVariables, type ValeursVariables,
 } from '@/services/valeursSite'
+import ApercuDansCadre from './ApercuDansCadre.vue'
 import ChampAvecVariables from './ChampAvecVariables.vue'
 import ChampsLien from './ChampsLien.vue'
 import ListeElementsSite from './ListeElementsSite.vue'
@@ -54,8 +55,7 @@ const CHAMPS_COURTS = [
       :titre="c => c.titre"
       :creer="creer"
     >
-      <template #panneau="{ element, index }">
-        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+      <template #panneau="{ element }">
           <div class="space-y-3 min-w-0">
             <div v-for="c in CHAMPS_COURTS" :key="c.nom">
               <label :for="idChamp(idElement('actualites', element.id, c.nom))" :class="CLASSES_FORMULAIRE.etiquette">{{ c.libelle }} *</label>
@@ -96,14 +96,17 @@ const CHAMPS_COURTS = [
               :erreur-vers="erreurDe(element.id, 'lien.vers')"
             />
           </div>
-
-          <!-- Aperçu : la vraie carte de l'accueil, à sa place (la couleur de l'en-tête suit le rang) -->
-          <div class="min-w-0 space-y-2 max-w-[300px] mx-auto lg:mx-0 w-full">
-            <p class="text-xs font-bold text-foret uppercase tracking-wider">Aperçu</p>
-            <CarteActualite :actualite="apercu(element)" :rang="index" apercu />
-          </div>
-        </div>
       </template>
     </ListeElementsSite>
+
+    <!-- Aperçu (cadre de l'écran) : les vraies cartes de l'accueil, dans l'ordre (la couleur de l'en-tête suit le rang) -->
+    <ApercuDansCadre cle="actualites">
+      <ul v-if="cartes.length" class="p-4 space-y-4 bg-creme">
+        <li v-for="(c, i) in cartes" :key="c.id" class="max-w-[300px] mx-auto">
+          <CarteActualite :actualite="apercu(c)" :rang="i" apercu />
+        </li>
+      </ul>
+      <p v-else class="p-4 text-sm text-gris">Aucune carte : la section « Actualités » n'apparaît pas sur l'accueil.</p>
+    </ApercuDansCadre>
   </div>
 </template>

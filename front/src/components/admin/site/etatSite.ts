@@ -14,7 +14,7 @@ export interface Partie { cle: CleContenu; titre: string; description: string; a
 
 // Ordre de la vue d'ensemble et du menu ; `ancre` : page publique ouverte par « Voir sur le site »
 export const PARTIES: Partie[] = [
-  { cle: 'infos', description: 'WhatsApp, horaires, livraison, paiement, réseaux et mentions légales.', ancre: '/' },
+  { cle: 'infos', description: 'WhatsApp, horaires, livraison, paiement, réseaux et mentions légales.', ancre: '/#contact' },
   { cle: 'bandeau', description: 'Le message en bas des pages du site, avec ses dates.', ancre: '/' },
   { cle: 'formules', description: 'Les cartes des packs sur l\'accueil.', ancre: '/#formules' },
   { cle: 'faq', description: 'Les réponses aux questions des visiteurs.', ancre: '/#faq' },

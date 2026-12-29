@@ -1,6 +1,7 @@
 // Écran « Site public » : champs de chaque contenu, tels qu'affichés dans la confirmation, l'historique et les
 // erreurs. Les libellés sont ceux des messages d'erreur du serveur (« Numéro WhatsApp : … »), ce qui permet
 // d'afficher une erreur à côté du champ concerné.
+import type { InjectionKey } from 'vue'
 import { INFOS_PAR_DEFAUT, reseauxDe } from '@/config/contact'
 import { FORMULES_DU_CODE, SLUGS_VITRINE, TAILLES_FOYER, TEXTES_FORMULES_DU_CODE } from '@/config/formules'
 import { FAQ_PAR_DEFAUT } from '@/config/faq'
@@ -22,6 +23,11 @@ import {
 } from '@/services/valeursSite'
 
 export type CleContenu = 'infos' | 'bandeau' | 'formules' | 'faq' | 'actualites' | 'photos' | 'temoignages'
+
+// Aperçu (lot 4) : SitePublic fournit l'élément où rendre l'aperçu de la partie ouverte (le corps de l'iframe de
+// CadreApercu), null pour les autres parties ; sans fournisseur (tests d'un onglet seul), l'aperçu reste à sa place
+export const CLE_APERCU: InjectionKey<(cle: CleContenu) => HTMLElement | null> = Symbol('apercu-site')
+export type TailleApercu = 'telephone' | 'ordinateur'
 
 export interface Version { _id: string; publieLe: string; publiePar: { nom: string } }
 export interface ContenuEcran<T> { valeurs: T; updatedAt: string; versions: Version[] }

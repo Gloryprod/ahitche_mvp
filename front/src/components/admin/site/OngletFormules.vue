@@ -5,6 +5,7 @@ import {
   AlertCircle, ArrowLeft, ChevronDown, ChevronUp, Clock, Eye, EyeOff, GripVertical, Sparkles, Star, Tags,
 } from 'lucide-vue-next'
 import FormuleCard from '@/components/ui/FormuleCard.vue'
+import ApercuDansCadre from './ApercuDansCadre.vue'
 import { COULEURS_NIVEAU, FORMULES_DU_CODE, TAILLES_FOYER, formaterPrix, type FormuleVitrine } from '@/config/formules'
 import {
   REGLES_EMOJI, REGLES_FORMULE, estTheme, trierParOrdre, type CouleurFormule, type PrixSite, type TextesFormules,
@@ -199,9 +200,11 @@ function recommander(slug: string, e: Event) {
   for (const s of ordre.value) textes.value[s]!.recommandee = oui ? s === slug : s !== slug && textes.value[s]!.recommandee
 }
 
-// Aperçu : la carte du site avec les valeurs nettoyées comme à l'envoi et le prix que le site affichera.
-// Sans prix connu ici (pack créé : il vient de « Formules et prix »), l'en-tête seulement.
+// Aperçu (cadre de l'écran) : la carte du site avec les valeurs nettoyées comme à l'envoi et le prix que le site
+// affichera. Sans prix connu ici (pack créé : il vient de « Formules et prix »), l'en-tête seulement. Liste : les
+// cartes que l'accueil montre, dans l'ordre (affichées ou automatiques, commandables, avec un prix)
 const envoi = computed(() => formulesAEnvoyer(textes.value, props.cartesAuto))
+const surLeSite = computed(() => principales.value.filter(s => ['affichee', 'automatique'].includes(etat(s)) && prixAffiche(s) !== null))
 const apercu = (slug: string): FormuleVitrine => {
   const t = envoi.value[slug] ?? textes.value[slug]!
   return {
@@ -330,7 +333,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
     </template>
 
     <!-- ============ ÉDITEUR D'UNE CARTE ============ -->
-    <div v-else ref="editeur" class="scroll-mt-17 space-y-4" role="region" aria-labelledby="titre-editeur">
+    <div v-else ref="editeur" class="scroll-mt-32 space-y-4" role="region" aria-labelledby="titre-editeur">
       <div class="flex items-center gap-2">
         <button type="button" class="cursor-pointer shrink-0 inline-flex items-center gap-1.5 min-h-11 px-2 rounded-xl text-sm font-bold text-foret hover:bg-creme focus-visible:outline-2 focus-visible:outline-foret" @click="fermer">
           <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Cartes<span class="sr-only"> : retour à la liste</span>
@@ -356,19 +359,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
         </span>
       </p>
 
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
-        <!-- Aperçu : la carte du site (sans valeur estimée barrée, calculée par le serveur), réduite sur téléphone pour
-             laisser voir les premiers champs -->
-        <div class="min-w-0 lg:order-2 lg:sticky lg:top-4 space-y-2">
-          <div class="max-w-[340px] mx-auto lg:mx-0">
-            <div :class="['max-sm:[zoom:0.85]', apercu(ouverte).recommandee ? 'pt-4' : '']">
-              <FormuleCard :formule="apercu(ouverte)" :entete-seule="prixAffiche(ouverte) === null" />
-            </div>
-          </div>
-          <p v-if="prixAffiche(ouverte) === null" class="text-sm">En-tête seulement : repas, heures et prix s'affichent avec le prix de vente du pack.</p>
-        </div>
-
-        <fieldset :disabled="lectureSeule" class="min-w-0 space-y-6 lg:order-1">
+      <fieldset :disabled="lectureSeule" class="min-w-0 space-y-6">
           <legend class="sr-only">Réglages de la carte {{ packDe(ouverte).nom }}</legend>
 
           <!-- Texte de la carte -->
@@ -526,7 +517,26 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
             </div>
           </section>
         </fieldset>
-      </div>
     </div>
+
+    <!-- Aperçu (cadre de l'écran) : la carte ouverte (sans valeur estimée barrée, calculée par le serveur), sinon la
+         rangée de cartes de l'accueil -->
+    <ApercuDansCadre cle="formules">
+      <div class="px-4 py-6 bg-creme2/40">
+        <template v-if="reglages">
+          <div :class="['max-w-[340px] mx-auto', apercu(ouverte).recommandee ? 'pt-4' : '']">
+            <FormuleCard :formule="apercu(ouverte)" :entete-seule="prixAffiche(ouverte) === null" />
+          </div>
+          <p v-if="prixAffiche(ouverte) === null" class="mt-2 text-sm text-gris">En-tête seulement : repas, heures et prix s'affichent avec le prix de vente du pack.</p>
+        </template>
+        <!-- Même rangée que la section des formules : glissée sur téléphone, trois colonnes sur ordinateur -->
+        <div v-else-if="surLeSite.length" class="flex md:flex-wrap md:justify-center gap-4 md:gap-8 items-stretch overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-4 px-4 pt-6 pb-4 [scrollbar-width:none]">
+          <div v-for="slug in surLeSite" :key="slug" class="snap-center shrink-0 w-[85%] sm:w-[60%] md:w-[calc((100%_-_4rem)/3)] flex">
+            <FormuleCard :formule="apercu(slug)" />
+          </div>
+        </div>
+        <p v-else class="text-sm text-gris">Aucune carte affichée : la section des formules n'a pas de pack à montrer.</p>
+      </div>
+    </ApercuDansCadre>
   </div>
 </template>

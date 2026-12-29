@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue'
 import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useToast } from 'vue-toastification'
@@ -25,23 +25,26 @@ import OngletActualites from './OngletActualites.vue'
 import OngletPhotos from './OngletPhotos.vue'
 import OngletTemoignages from './OngletTemoignages.vue'
 import HistoriqueVersions from './HistoriqueVersions.vue'
+import CadreApercu from './CadreApercu.vue'
+import ApercuDansCadre from './ApercuDansCadre.vue'
+import ApercuInfos from './ApercuInfos.vue'
 import VueEnsembleSite from './VueEnsembleSite.vue'
 import PastilleEtat from './PastilleEtat.vue'
 import { PARTIES, alertesSite, estCleContenu, etatPartie, heureCourte, texteModifications, type ResumePartie } from './etatSite'
 import { brouillonLisible, ecrireBrouillon, effacerBrouillon, jeterBrouillons, lireBrouillon, type Brouillon } from './brouillonsSite'
 import {
-  JOURS_SEMAINE, annonceLivraison, formaterHoraires, formaterNumero, lienBandeauValide, valeursVariables, type BandeauSite,
+  JOURS_SEMAINE, annonceLivraison, formaterNumero, lienBandeauValide, valeursVariables, type BandeauSite,
   type CarteActualite, type EmplacementFrise, type InfosSite, type PhotosSite, type QuestionFaq, type TemoignageSite, type TextesFormules,
 } from '@/services/valeursSite'
 import {
-  CHAMPS_BANDEAU, CHAMPS_INFOS, PACKS_DU_CODE, champsFormules, formulesEnFormulaire, STYLE_SWAL, TITRES_CONTENUS, actualitesAEnvoyer, actualitesEnFormulaire, actualitesPubliees,
+  CHAMPS_BANDEAU, CHAMPS_INFOS, CLE_APERCU, PACKS_DU_CODE, champsFormules, formulesEnFormulaire, STYLE_SWAL, TITRES_CONTENUS, actualitesAEnvoyer, actualitesEnFormulaire, actualitesPubliees,
   bandeauAEnvoyer, bandeauPublie, cartesAutoCompletes, champDeLErreur, changements, controlerActualites, controlerFaq, controlerFormules, dateHeure, ecartsActualites,
   ecartsFaq, faqAEnvoyer, faqEnFormulaire, faqPubliee, formulesAEnvoyer, formulesApresEnvoi, formulesPubliees, infosAEnvoyer, infosPubliees, lignesActualites, lignesFaq,
   lireReponseSite, periodeBandeau,
   controlerPhotos, controlerTemoignages, copierPhotos, copierTemoignages, ecartsPhotos, ecartsTemoignages, lignesPhotos, lignesTemoignages,
   photosAEnvoyer, photosPubliees, temoignagesAEnvoyer, temoignagesPublies, ecartsValeurs, versionPrecedente,
   type CarteFormulaire, type Changement, type CleContenu, type ContenuEcran, type ContenusSite, type EcartsVersion, type LigneVersion,
-  type QuestionFormulaire, type ReponseSite, type Version,
+  type QuestionFormulaire, type ReponseSite, type TailleApercu, type Version,
 } from './champsSite'
 
 // « Site public » (docs-internes/admin/CONTRAT-site-public-A.md à -D.md), section « site » : lecture admin et
@@ -81,6 +84,28 @@ const carteOuverte = computed({
   get: () => (partie.value === 'formules' && typeof route.query.carte === 'string' ? route.query.carte : ''),
   set: (slug: string) => { void router.push({ query: { onglet: 'formules', ...(slug ? { carte: slug } : {}) } }) },
 })
+
+// Aperçu (lot 4), rendu dans l'iframe de CadreApercu : sous 1280 px, « Modifier | Aperçu » montre l'un ou l'autre (rien
+// n'est démonté, la saisie reste) ; dès 1280 px, l'aperçu est à côté du formulaire
+type VuePartie = 'modifier' | 'apercu'
+const vue = ref<VuePartie>('modifier')
+const taille = ref<TailleApercu>('telephone')
+const corpsApercu = ref<HTMLElement | null>(null)
+provide(CLE_APERCU, cle => (partie.value === cle ? corpsApercu.value : null))
+watch(partie, () => { vue.value = 'modifier' })
+const onglets = ref<HTMLElement | null>(null)
+let positionFormulaire = 0 // Retour à « Modifier » : le formulaire reprend là où il était
+async function choisirVue(v: VuePartie) {
+  if (v === vue.value) return
+  if (v === 'apercu') positionFormulaire = scrollY
+  vue.value = v
+  await nextTick()
+  if (v === 'modifier') return scrollTo({ top: positionFormulaire, behavior: 'instant' })
+  // L'aperçu commence juste sous les onglets
+  const haut = document.getElementById('cadre-apercu')?.getBoundingClientRect().top
+  const bas = onglets.value?.getBoundingClientRect().bottom ?? 0
+  if (haut !== undefined && (haut < bas || haut > innerHeight / 2)) scrollBy({ top: haut - bas - 8, behavior: 'instant' })
+}
 
 // Packs de la base : une carte chacun dans l'onglet Formules (rempli seulement avec la liste, pour n'en oublier aucun)
 const { packs, chargementPacks, erreurPacks } = usePacks()
@@ -152,10 +177,8 @@ const listeChangementsDe = (cle: CleContenu) => ({
 const aChange = (cle: CleContenu) => listeChangementsDe(cle).length > 0
 
 // --- Aperçu en direct ---
-const lienEssai = (message: string) => `https://wa.me/${envoiInfos.value.whatsappNumero}?text=${encodeURIComponent(message)}`
 const apercuNumero = computed(() => formaterNumero(envoiInfos.value.whatsappNumero))
 const numeroValide = computed(() => /^229(\d{8}|\d{10})$/.test(envoiInfos.value.whatsappNumero))
-const apercuHoraires = computed(() => formaterHoraires(envoiInfos.value.horaires))
 const apercuBandeau = computed<BandeauSite>(() => ({
   ...envoiBandeau.value,
   message: envoiBandeau.value.message || 'Votre message apparaîtra ici.',
@@ -530,8 +553,12 @@ const surFocus = () => { if (!focusPointeur) garderChampVisible() }
 
 function garderChampVisible() {
   const el = document.activeElement
-  if (!barre.value || !(el instanceof HTMLElement) || el === document.body || barre.value.contains(el)) return
-  if (el.getBoundingClientRect().bottom > barre.value.getBoundingClientRect().top) el.scrollIntoView({ block: 'center' })
+  if (!(el instanceof HTMLElement) || el === document.body || barre.value?.contains(el) || onglets.value?.contains(el)) return
+  const r = el.getBoundingClientRect()
+  const o = onglets.value?.getBoundingClientRect()
+  const sousBarre = !!barre.value && r.bottom > barre.value.getBoundingClientRect().top
+  const sousOnglets = !!o && o.height > 0 && r.bottom > o.top && r.top < o.bottom
+  if (sousBarre || sousOnglets) el.scrollIntoView({ block: 'center' })
 }
 
 async function annulerModifications(cle: CleContenu) {
@@ -596,13 +623,14 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 </script>
 
 <template>
-  <div class="text-sm text-gris xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start" @pointerdown.capture="appuiPointeur" @focusin="surFocus">
+  <div :class="['text-sm text-gris', partie ? '2xl:grid 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:gap-4 2xl:items-start' : 'xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start']" @pointerdown.capture="appuiPointeur" @focusin="surFocus">
     <!-- Annonces des lecteurs d'écran : toujours présentes, leur texte change -->
     <p class="sr-only" role="status">{{ annonceBarre }}</p>
     <p class="sr-only" role="status">{{ annonceSucces }}</p>
 
-    <!-- Ordinateur : menu des parties, chacune avec sa pastille d'état -->
-    <nav aria-label="Parties du site" class="hidden xl:block sticky top-8 bg-white rounded-2xl p-2">
+    <!-- Ordinateur : menu des parties, chacune avec sa pastille d'état. Une partie ouverte, il attend 1536 px : de 1280
+         à 1535 px, la place va au formulaire et à l'aperçu, et « Votre site » ramène au menu -->
+    <nav aria-label="Parties du site" :class="[partie ? 'hidden 2xl:block' : 'hidden xl:block', 'sticky top-8 bg-white rounded-2xl p-2']">
       <ul class="space-y-0.5">
         <li>
           <RouterLink v-slot="{ href, navigate }" :to="{ query: {} }" custom>
@@ -652,7 +680,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ EN-TÊTE DE LA PARTIE OUVERTE ============ -->
         <template v-else>
           <RouterLink v-slot="{ href, navigate }" :to="{ query: {} }" custom>
-            <a :href="href" class="xl:hidden inline-flex items-center gap-1.5 min-h-11 px-1 text-sm font-bold text-foret hover:text-savane focus-visible:outline-2 focus-visible:outline-foret rounded-lg" @click="navigate">
+            <a :href="href" class="2xl:hidden inline-flex items-center gap-1.5 min-h-11 px-1 text-sm font-bold text-foret hover:text-savane focus-visible:outline-2 focus-visible:outline-foret rounded-lg" @click="navigate">
               <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Votre site
             </a>
           </RouterLink>
@@ -662,6 +690,9 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
               <PastilleEtat :etat="etat(partie)" texte />
             </div>
             <p>{{ lignePublication(partie) }}</p>
+            <a :href="PARTIES.find(p => p.cle === partie)!.ancre" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 min-h-11 text-sm font-bold text-foret underline underline-offset-2 hover:text-savane">
+              Voir sur le site <ExternalLink class="w-4 h-4" aria-hidden="true" /><span class="sr-only"> (nouvel onglet)</span>
+            </a>
             <ul v-if="alertes[partie].length" class="rounded-xl border border-amber-200 bg-amber-50 p-2.5 space-y-1.5 text-amber-900">
               <li v-for="a in alertes[partie]" :key="a" class="flex items-start gap-2">
                 <TriangleAlert class="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
@@ -705,9 +736,25 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
               elles partent d'une version plus ancienne. Vérifiez « Ce qui change » avant de publier.
             </span>
           </p>
+
+          <!-- Téléphone et tablette : un geste pour passer du formulaire à l'aperçu ; collés en haut de l'écran -->
+          <div ref="onglets" v-onglets role="tablist" aria-label="Vue de la partie" class="xl:hidden sticky top-15 lg:top-0 z-20 grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white border border-creme2 shadow-sm">
+            <button
+              v-for="o in ([{ cle: 'modifier', libelle: ecriture ? 'Modifier' : 'Contenu', icone: PenLine }, { cle: 'apercu', libelle: 'Aperçu', icone: Eye }] as const)"
+              :id="`onglet-${o.cle}`" :key="o.cle" type="button" role="tab" :aria-selected="vue === o.cle" :aria-controls="o.cle === 'modifier' ? 'vue-modifier' : 'cadre-apercu'"
+              :class="['cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-11 rounded-xl text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret', vue === o.cle ? 'bg-foret text-white' : 'text-foret hover:bg-creme']"
+              @click="choisirVue(o.cle)"
+            >
+              <component :is="o.icone" class="w-4 h-4" aria-hidden="true" /> {{ o.libelle }}
+            </button>
+          </div>
         </template>
+
+        <!-- Formulaire de la partie et son aperçu : côte à côte dès 1280 px (l'aperçu « Ordinateur » passe au-dessus) -->
+        <div :class="['relative xl:grid xl:gap-4 xl:items-start', taille === 'telephone' ? 'xl:grid-cols-[minmax(0,1fr)_auto]' : '']">
+          <div id="vue-modifier" :role="partie ? 'tabpanel' : undefined" :aria-labelledby="partie ? 'onglet-modifier' : undefined" :class="['min-w-0 space-y-4', vue === 'apercu' ? 'max-xl:hidden' : '']">
         <!-- ============ INFOS PRATIQUES ============ -->
-        <section v-show="partie === 'infos'" id="panneau-infos" aria-labelledby="titre-partie" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+        <section v-show="partie === 'infos'" id="panneau-infos" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('infos')">
             <p v-if="erreurs.infos.message && !erreurs.infos.champ" id="erreur-haut-infos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.infos.message }}</p>
 
@@ -803,46 +850,17 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">Pas de promesse de santé ni de prix non validé ; le site change dès la publication.</p>
           </form>
 
-          <!-- Aperçu en direct -->
-          <aside class="bg-white rounded-2xl p-4 space-y-4 lg:sticky lg:top-4 min-w-0" aria-labelledby="titre-apercu-infos">
-            <h3 id="titre-apercu-infos" class="font-bold text-noir text-base">Aperçu</h3>
-            <div class="space-y-2">
-              <p class="text-xs font-bold text-foret uppercase tracking-wider">WhatsApp</p>
-              <p class="text-noir font-bold">{{ apercuNumero || '—' }}</p>
-              <ul class="space-y-1.5">
-                <li v-for="m in MESSAGES" :key="m.cle">
-                  <a v-if="numeroValide" :href="lienEssai(envoiInfos.messages[m.cle])" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-11 text-savane font-bold hover:text-foret">
-                    <ExternalLink class="w-4 h-4 shrink-0" aria-hidden="true" /> Essayer « {{ m.libelle }} »
-                  </a>
-                  <span v-else class="text-sm">Numéro incomplet : lien indisponible.</span>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-foret uppercase tracking-wider">Horaires</p>
-              <p class="text-noir">{{ apercuHoraires }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-foret uppercase tracking-wider">Livraison et paiement</p>
-              <p class="text-noir">{{ annonceLivraison(envoiInfos.joursLivraison) }}</p>
-              <p class="text-noir">Vous payez à la livraison : {{ envoiInfos.paiement || '—' }}, une fois vos vivres reçus.</p>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-foret uppercase tracking-wider">Réseaux sociaux</p>
-              <ul class="text-noir">
-                <li v-for="r in ([{ nom: 'Facebook', url: envoiInfos.facebook }, { nom: 'TikTok', url: envoiInfos.tiktok }])" :key="r.nom" class="break-all">
-                  {{ r.nom }} : <a v-if="r.url" :href="r.url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-11 text-savane font-semibold underline underline-offset-2">{{ r.url }}</a><span v-else class="text-gris">masqué</span>
-                </li>
-              </ul>
-            </div>
-          </aside>
+          <!-- Aperçu : les vrais blocs du site (boutons WhatsApp, pied de page), dans le cadre -->
+          <ApercuDansCadre cle="infos">
+            <ApercuInfos :infos="envoiInfos" :numero-valide="numeroValide" />
+          </ApercuDansCadre>
 
           <!-- Historique -->
-          <HistoriqueVersions cle="infos" :versions="versions('infos')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('infos', v)" class="lg:col-span-2" @voir="voir('infos', $event)" @revenir="revenir('infos', $event)" />
+          <HistoriqueVersions cle="infos" :versions="versions('infos')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('infos', v)" @voir="voir('infos', $event)" @revenir="revenir('infos', $event)" />
         </section>
 
         <!-- ============ BANDEAU D'ANNONCE ============ -->
-        <section v-show="partie === 'bandeau'" id="panneau-bandeau" aria-labelledby="titre-partie" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+        <section v-show="partie === 'bandeau'" id="panneau-bandeau" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('bandeau')">
             <p>Barre en bas de l'écran, sur les pages publiques seulement ; le visiteur peut la fermer.</p>
             <p v-if="erreurs.bandeau.message && !erreurs.bandeau.champ" id="erreur-haut-bandeau" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.bandeau.message }}</p>
@@ -910,13 +928,15 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">Pas de promesse de santé ni de prix non validé ; le site change dès la publication.</p>
           </form>
 
-          <aside class="bg-white rounded-2xl p-4 space-y-3 lg:sticky lg:top-4 min-w-0" aria-labelledby="titre-apercu-bandeau">
-            <h3 id="titre-apercu-bandeau" class="font-bold text-noir text-base">Aperçu</h3>
-            <BandeauAnnonce :bandeau="apercuBandeau" apercu />
-            <p>{{ periodeBandeau(envoiBandeau) }}</p>
-          </aside>
+          <ApercuDansCadre cle="bandeau">
+            <div class="p-4 space-y-3 text-sm text-gris">
+              <p>Barre en bas de l'écran, sur les pages publiques :</p>
+              <BandeauAnnonce :bandeau="apercuBandeau" apercu />
+              <p>{{ periodeBandeau(envoiBandeau) }}</p>
+            </div>
+          </ApercuDansCadre>
 
-          <HistoriqueVersions cle="bandeau" :versions="versions('bandeau')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('bandeau', v)" class="lg:col-span-2" @voir="voir('bandeau', $event)" @revenir="revenir('bandeau', $event)" />
+          <HistoriqueVersions cle="bandeau" :versions="versions('bandeau')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('bandeau', v)" @voir="voir('bandeau', $event)" @revenir="revenir('bandeau', $event)" />
         </section>
 
         <!-- ============ FORMULES ============ -->
@@ -994,6 +1014,21 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 
           <HistoriqueVersions cle="temoignages" :versions="versions('temoignages')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('temoignages', v)" @voir="voir('temoignages', $event)" @revenir="revenir('temoignages', $event)" />
         </section>
+
+          </div>
+
+          <!-- Aperçu. Vue « Modifier » : le cadre reste mis en page, invisible, pour garder sa hauteur (pas de saut à l'ouverture) -->
+          <CadreApercu
+            v-if="partie"
+            id="cadre-apercu"
+            v-model:taille="taille"
+            role="tabpanel"
+            aria-labelledby="onglet-apercu"
+            :titre="`Aperçu : ${TITRES_CONTENUS[partie]}`"
+            :class="['scroll-mt-32', vue === 'modifier' ? 'max-xl:invisible max-xl:absolute max-xl:inset-x-0 max-xl:top-0 max-xl:h-0 max-xl:overflow-hidden' : '', taille === 'ordinateur' ? 'xl:order-first' : '']"
+            @pret="corpsApercu = $event"
+          />
+        </div>
 
         <!-- ============ BARRE DE PUBLICATION ============ -->
         <!-- Collée en bas de l'écran, au-dessus de la barre du bas de l'admin sur téléphone ; à la fin de la page, elle
