@@ -50,12 +50,12 @@ const apercu = computed<QuestionFaq[]>(() => faqAEnvoyer(questions.value)
         <div class="space-y-3">
           <label class="flex items-center gap-3 min-h-11 p-3 rounded-xl border cursor-pointer" :class="element.visible ? 'border-foret bg-foret/5' : 'border-creme2'">
             <input v-model="element.visible" type="checkbox" class="w-5 h-5 accent-foret" />
-            <span><strong class="text-noir">Afficher sur le site</strong><span class="block text-xs">Masquée : gardée ici, mais ni affichée ni donnée à Google.</span></span>
+            <span><strong class="text-noir">Afficher sur le site</strong><span class="block text-sm">Masquée : gardée ici, mais ni affichée ni donnée à Google.</span></span>
           </label>
           <div>
             <label :for="idChamp(idElement('faq', element.id, 'question'))" :class="CLASSES_FORMULAIRE.etiquette">Question *</label>
             <input :id="idChamp(idElement('faq', element.id, 'question'))" v-model="element.question" type="text" required :maxlength="REGLES_FAQ.question.max" autocomplete="off" :class="CLASSES_FORMULAIRE.champ" :aria-invalid="erreurDe(element.id, 'question') ? 'true' : undefined" :aria-describedby="`${idChamp(idElement('faq', element.id, 'question'))}-aide${erreurDe(element.id, 'question') ? ` ${idChamp(idElement('faq', element.id, 'question'))}-erreur` : ''}`" />
-            <p :id="`${idChamp(idElement('faq', element.id, 'question'))}-aide`" class="mt-1 text-xs text-right tabular-nums">{{ element.question.length }}/{{ REGLES_FAQ.question.max }}</p>
+            <p :id="`${idChamp(idElement('faq', element.id, 'question'))}-aide`" class="mt-1 text-sm text-right tabular-nums">{{ element.question.length }}/{{ REGLES_FAQ.question.max }}</p>
             <p v-if="erreurDe(element.id, 'question')" :id="`${idChamp(idElement('faq', element.id, 'question'))}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurDe(element.id, 'question') }}</p>
           </div>
           <ChampAvecVariables

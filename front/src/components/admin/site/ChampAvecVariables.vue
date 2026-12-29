@@ -49,15 +49,15 @@ const sansRetourLigne = (e: KeyboardEvent) => { if (e.key === 'Enter') e.prevent
       :aria-describedby="`${id}-aide${erreur ? ` ${id}-erreur` : ''}`"
       @keydown="sansRetourLigne"
     ></textarea>
-    <p :id="`${id}-aide`" class="mt-1 text-xs flex justify-between gap-2"><span>{{ aide }}</span><span class="shrink-0 tabular-nums">{{ texte.length }}/{{ max }}</span></p>
+    <p :id="`${id}-aide`" class="mt-1 text-sm flex justify-between gap-2"><span>{{ aide }}</span><span class="shrink-0 tabular-nums">{{ texte.length }}/{{ max }}</span></p>
     <p v-if="erreur" :id="`${id}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreur }}</p>
     <details class="mt-1">
-      <summary class="cursor-pointer inline-flex items-center min-h-11 text-xs font-bold text-savane hover:text-foret">Insérer une variable</summary>
-      <p class="text-xs">Remplacée sur le site par la valeur des Infos pratiques.</p>
+      <summary class="cursor-pointer inline-flex items-center min-h-11 text-sm font-bold text-savane hover:text-foret">Insérer une variable</summary>
+      <p class="text-sm">Remplacée sur le site par la valeur des Infos pratiques.</p>
       <ul class="mt-1 divide-y divide-creme2">
         <li v-for="v in VARIABLES_TEXTE" :key="v.nom" class="py-1.5 flex flex-col min-[420px]:flex-row min-[420px]:items-center gap-1 min-[420px]:gap-3">
-          <button type="button" class="cursor-pointer shrink-0 inline-flex items-center justify-center min-h-11 px-3 rounded-xl bg-creme text-foret text-xs font-bold hover:bg-creme2 disabled:opacity-50 disabled:cursor-not-allowed" :aria-label="`Insérer la variable ${v.nom}`" @click="inserer(v.nom)">{{ jeton(v.nom) }}</button>
-          <span class="min-w-0 text-xs break-words">{{ v.description }}. <span class="text-noir">Actuellement : {{ valeurAffichee(v.nom) }}.</span></span>
+          <button type="button" class="cursor-pointer shrink-0 inline-flex items-center justify-center min-h-11 px-3 rounded-xl bg-creme text-foret text-sm font-bold hover:bg-creme2 disabled:opacity-50 disabled:cursor-not-allowed" :aria-label="`Insérer la variable ${v.nom}`" @click="inserer(v.nom)">{{ jeton(v.nom) }}</button>
+          <span class="min-w-0 text-sm break-words">{{ v.description }}. <span class="text-noir">Actuellement : {{ valeurAffichee(v.nom) }}.</span></span>
         </li>
       </ul>
     </details>

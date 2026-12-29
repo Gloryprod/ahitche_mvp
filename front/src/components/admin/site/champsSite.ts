@@ -75,7 +75,7 @@ export const lireReponseSite = (d: { contenus?: Partial<ContenusSite>; prix?: un
 })
 
 export const TITRES_CONTENUS: Record<CleContenu, string> = {
-  infos: 'Infos pratiques', bandeau: 'Bandeau d\'annonce', formules: 'Formules', faq: 'Questions fréquentes', actualites: 'Actualités',
+  infos: 'Infos pratiques', bandeau: 'Bandeau d\'annonce', formules: 'Cartes des formules', faq: 'Questions fréquentes', actualites: 'Actualités',
   photos: 'Photos de la frise', temoignages: 'Témoignages',
 }
 
@@ -85,7 +85,7 @@ export interface LigneVersion { libelle: string; valeur: string; image?: string 
 interface Champ<T> { id: string; libelle: string; lire: (v: T) => string }
 
 const masque = (url: string) => url || 'aucun (lien masqué)'
-const dateLisible = (jour: string) => (jour
+export const dateLisible = (jour: string) => (jour
   ? new Date(`${jour}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   : 'aucune')
 
@@ -133,7 +133,36 @@ export const nomSurLaCarte = (pack: Pick<Pack, 'slug' | 'nom'>) =>
 const nomDuPack = (packs: readonly Pack[], slug: string) => packs.find(p => p.slug === slug)?.nom ?? slug
 
 export const NOMS_THEMES: Record<ThemeFormule, string> = { savane: 'Savane clair', foret: 'Forêt', marine: 'Marine' }
-const lireCouleur = (c: CouleurFormule) => (estTheme(c) ? NOMS_THEMES[c] : `couleur libre ${c.toUpperCase()}`)
+// Or de la charte (--color-or, main.css) : quatrième pastille de l'onglet Formules, une couleur libre pour le serveur
+export const COULEUR_OR = '#F2B705'
+const lireCouleur = (c: CouleurFormule) => (estTheme(c) ? NOMS_THEMES[c] : c.toUpperCase() === COULEUR_OR ? 'Or' : `couleur libre ${c.toUpperCase()}`)
+
+// État d'une carte dans la liste de l'onglet Formules : pack « bientôt disponible » ; carte automatique laissée telle
+// quelle (absente de `envoi`, formulesAEnvoyer avec les cartes du site au départ) ; sinon affichée ou masquée, comme
+// sur le site (un pack inactif n'y a pas de carte)
+export type EtatCarte = 'affichee' | 'masquee' | 'automatique' | 'bientot'
+export const LIBELLES_ETAT_CARTE: Record<EtatCarte, string> = { affichee: 'Affichée', masquee: 'Masquée', automatique: 'Automatique', bientot: 'Bientôt' }
+export function etatCarte(pack: Pack, t: TexteFormule, auto: CartesAuto, envoi: TextesFormules): EtatCarte {
+  if (pack.bientotDisponible) return 'bientot'
+  if (auto[pack.slug]?.carte && !envoi[pack.slug]) return 'automatique'
+  return t.afficher && pack.statut !== 'inactif' ? 'affichee' : 'masquee'
+}
+
+// Ordre des cartes : `liste`, les slugs rangés de la liste, se partage ses numéros d'ordre ; la carte de la place `de`
+// passe à la place `vers` (les flèches : la voisine ; le glisser : n'importe quelle place). Les cartes hors de la liste
+// (packs « bientôt ») gardent leur numéro. false : rien à déplacer.
+export function deplacerCarte(t: TextesFormules, liste: readonly string[], de: number, vers: number): boolean {
+  if (de === vers || de < 0 || vers < 0 || de >= liste.length || vers >= liste.length) return false
+  const numeros = liste.map(s => t[s]!.ordre).sort((a, b) => a - b)
+  const rangee = [...liste]
+  rangee.splice(vers, 0, ...rangee.splice(de, 1))
+  rangee.forEach((s, i) => { t[s]!.ordre = numeros[i]! })
+  return true
+}
+// Glisser : place visée quand le pointeur est à la hauteur `y`, d'après le milieu de chaque ligne (la ligne glissée,
+// place `de`, ne compte pas)
+export const placeVisee = (milieux: readonly number[], de: number, y: number) => milieux.filter((m, i) => i !== de && m < y).length
+
 const lireTexte = (t: string, suite = '') => (t ? `${t}${suite}` : '(vide)')
 
 // Réglages d'une carte ; absente des valeurs : celle d'un pack sans publication
@@ -372,8 +401,8 @@ export function controlerFormules(f: TextesFormules, packs: readonly Pack[] = PA
 // Classes et identifiants communs aux champs des listes (questions, cartes)
 export const CLASSES_FORMULAIRE = {
   champ: 'mt-1 w-full min-h-11 px-3 py-2 rounded-xl border border-creme2 bg-creme text-sm text-noir font-normal disabled:opacity-80 aria-invalid:border-red-400',
-  etiquette: 'block text-xs font-bold text-noir',
-  erreur: 'mt-1 text-xs font-semibold text-red-700',
+  etiquette: 'block text-sm font-bold text-noir',
+  erreur: 'mt-1 text-sm font-semibold text-red-700',
 }
 export const idChamp = (id: string) => `champ-site-${id.replace(/\./g, '-')}`
 
@@ -641,7 +670,7 @@ function champErreurPhoto(message: string): string {
 
 // Ce qui change, emplacement par emplacement (la photo elle-même, puis sa description)
 const lirePhotoChange = (p: PhotoSite, cote: 'avant' | 'apres') =>
-  (!p.url ? 'photo du code' : cote === 'avant' ? 'photo publiée' : 'autre photo, envoyée depuis l\'admin')
+  (!p.url ? 'photo par défaut' : cote === 'avant' ? 'photo publiée' : 'autre photo, envoyée depuis l\'admin')
 export function ecartsPhotos(avant: PhotosSite, apres: PhotosSite): Changement[] {
   const liste: Changement[] = []
   for (const cle of EMPLACEMENTS_FRISE) {
@@ -661,7 +690,7 @@ export const lignesPhotos = (v: PhotosSite): LigneVersion[] => EMPLACEMENTS_FRIS
   const code = PHOTOS[cle]
   return {
     libelle: `Étape ${i + 1} · ${TITRES_FRISE[cle]}`,
-    valeur: p.url ? `Photo envoyée depuis l'admin. Description : ${p.alt}` : 'Photo du code',
+    valeur: p.url ? `Photo envoyée depuis l'admin. Description : ${p.alt}` : 'Photo par défaut',
     image: p.url ? adresseCloudinary(p.url, 400, code.ratio) : code.fichier ? `${code.fichier}-400.webp` : undefined,
   }
 })
@@ -740,3 +769,43 @@ export const lignesTemoignages = (liste: TemoignageSite[]): LigneVersion[] => (l
       valeur: `${t.prenom}${t.quartier ? `, ${t.quartier}` : ''} · ${t.note} sur 5 · accord du ${dateLisible(t.accordLe)} — « ${t.texte} »`,
     }))
   : [{ libelle: 'Témoignages', valeur: 'aucun témoignage (seuls les avis des clients s\'affichent)' }])
+
+// ------------------------------------------------------------------
+// Historique : ce qui change entre deux contenus enregistrés (deux versions, ou une version et le site)
+// ------------------------------------------------------------------
+
+export const NB_VERSIONS = 10 // Versions gardées par le serveur (models/ContenuSite.js)
+
+// Packs, cartes automatiques et infos du site : nécessaires pour lire les cartes et la carte « Suivez-nous »
+export interface ContexteEcarts { packs: readonly Pack[]; cartesAuto: CartesAuto; infos: InfosSite }
+
+// Valeurs enregistrées lues comme le site les lirait ; undefined : contenu par défaut (jamais publié)
+const enContenu = <T>(valeurs: unknown): ContenuEcran<T> | undefined =>
+  (valeurs == null ? undefined : { valeurs: valeurs as T, updatedAt: '', versions: [] })
+
+// Changements de `avant` à `apres`, avec les libellés de la confirmation de publication
+export function ecartsValeurs(cle: CleContenu, avant: unknown, apres: unknown, c: ContexteEcarts): Changement[] {
+  if (cle === 'infos') return changements(CHAMPS_INFOS, infosPubliees(enContenu(avant)), infosPubliees(enContenu(apres)))
+  if (cle === 'bandeau') return changements(CHAMPS_BANDEAU, bandeauPublie(enContenu(avant)), bandeauPublie(enContenu(apres)))
+  if (cle === 'faq') return ecartsFaq(faqPubliee(enContenu(avant)), faqPubliee(enContenu(apres)))
+  if (cle === 'actualites') return ecartsActualites(actualitesPubliees(enContenu(avant), c.infos), actualitesPubliees(enContenu(apres), c.infos))
+  if (cle === 'photos') return ecartsPhotos(photosPubliees(enContenu(avant)), photosPubliees(enContenu(apres)))
+  if (cle === 'temoignages') return ecartsTemoignages(temoignagesPublies(enContenu(avant)), temoignagesPublies(enContenu(apres)))
+  return changements(
+    champsFormules(c.packs),
+    formulesPubliees(enContenu(avant), c.packs, c.cartesAuto),
+    formulesPubliees(enContenu(apres), c.packs, c.cartesAuto),
+  )
+}
+
+// Changements d'une version de l'historique et ce à quoi elle est comparée
+export interface EcartsVersion { liste: Changement[]; reference: 'precedente' | 'defaut' | 'inconnue' }
+
+// Une version se compare à la précédente ; sans elle, au contenu par défaut (première publication), sauf si
+// l'historique est plein : la précédente n'est alors plus gardée
+export function versionPrecedente(versions: readonly Version[], id: string): { precedente: Version | null; reference: EcartsVersion['reference'] } {
+  const i = versions.findIndex(v => v._id === id)
+  const precedente = i >= 0 ? versions[i + 1] : undefined
+  if (precedente) return { precedente, reference: 'precedente' }
+  return { precedente: null, reference: versions.length >= NB_VERSIONS ? 'inconnue' : 'defaut' }
+}

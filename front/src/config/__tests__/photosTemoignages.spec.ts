@@ -184,9 +184,9 @@ describe('ce qui change', () => {
     const avant = { ...toutesDuCode(), fermeLivraison: photo('a'), fermeReception: photo('b') }
     const apres = { ...toutesDuCode(), fermeProduction: photo('c'), fermeReception: photo('b', { alt: 'Une autre description longue' }) }
     expect(ecartsPhotos(avant, apres).map(c => `${c.libelle} : ${c.avant} -> ${c.apres}`)).toEqual([
-      'Photo « Production » : photo : photo du code -> autre photo, envoyée depuis l\'admin',
+      'Photo « Production » : photo : photo par défaut -> autre photo, envoyée depuis l\'admin',
       `Photo « Production » : description : — -> ${photo('c').alt}`,
-      'Photo « Livraison » : photo : photo publiée -> photo du code',
+      'Photo « Livraison » : photo : photo publiée -> photo par défaut',
       `Photo « Livraison » : description : ${photo('a').alt} -> —`,
       `Photo « Réception » : description : ${photo('b').alt} -> Une autre description longue`,
     ])
