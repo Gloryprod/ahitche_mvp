@@ -2,9 +2,8 @@
 import { nextTick, ref, watch } from 'vue'
 import Swal from 'sweetalert2'
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
-import { motion } from 'motion-v'
 import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, GripVertical, Plus, Trash2 } from 'lucide-vue-next'
-import { STYLE_SWAL, TRANSITION_DOUCE, apparition, deplacerElement } from './champsSite'
+import { STYLE_SWAL, deplacerElement } from './champsSite'
 import { useGlisser } from './glisser'
 
 // Liste des onglets « Questions fréquentes », « Actualités » et « Témoignages » : une ligne compacte par élément
@@ -134,7 +133,7 @@ const actionMenu = 'flex items-center gap-2 min-h-11 px-3 rounded-lg font-semibo
         :style="glisse?.id === e.id ? { transform: `translateY(${glisse.dy}px)` } : undefined"
       >
         <!-- Ligne tout juste ajoutée : apparition en fondu (le glisser, lui, déplace la ligne entière) -->
-        <motion.div :initial="e.id === ajoute ? apparition({ opacity: 0 }) : false" :animate="{ opacity: 1 }" :transition="TRANSITION_DOUCE">
+        <div :class="e.id === ajoute ? 'motion-safe:animate-fadeIn' : ''">
           <div class="flex items-center gap-1 p-1">
             <span
               v-if="!lectureSeule && liste.length > 1"
@@ -194,7 +193,7 @@ const actionMenu = 'flex items-center gap-2 min-h-11 px-3 rounded-lg font-semibo
               <slot name="panneau" :element="e" :index="i" />
             </fieldset>
           </div>
-        </motion.div>
+        </div>
       </li>
     </ol>
     <div v-if="!lectureSeule">

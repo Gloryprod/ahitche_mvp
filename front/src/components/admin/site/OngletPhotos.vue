@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue'
-import { motion } from 'motion-v'
 import { ImagePlus, Loader2, RotateCcw, Undo2 } from 'lucide-vue-next'
 import api from '@/stores/api'
 import { messageErreur } from '@/services/erreurs'
@@ -10,7 +9,7 @@ import { PHOTOS, TITRES_FRISE, composerFrise, photoAffichee } from '@/config/pho
 import PhotoAFournir from '@/components/ui/PhotoAFournir.vue'
 import FermeAVous from '@/components/sections/FermeAVous.vue'
 import ApercuDansCadre from './ApercuDansCadre.vue'
-import { CLASSES_FORMULAIRE, TRANSITION_DOUCE, apparition, idChamp, idPhoto, photosAEnvoyer } from './champsSite'
+import { CLASSES_FORMULAIRE, idChamp, idPhoto, photosAEnvoyer } from './champsSite'
 
 // Onglet « Photos » de l'écran « Site public » (docs-internes/admin/CONTRAT-site-public-D.md) : une carte par photo de
 // la frise « De la ferme à vous ». « Remplacer la photo », ou une photo glissée sur la carte, la réduit dans le
@@ -147,12 +146,12 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
         <div class="flex items-start justify-between gap-2">
           <h3 class="font-bold text-noir text-sm">Étape {{ i + 1 }} · {{ TITRES_FRISE[cle] }}</h3>
           <!-- Nouvel état : la pastille apparaît en douceur -->
-          <motion.span
-            :key="etat(cle).texte" :initial="apparition({ opacity: 0, scale: 0.85 })" :animate="{ opacity: 1, scale: 1 }" :transition="TRANSITION_DOUCE"
-            :class="['shrink-0 px-2 py-0.5 rounded-full text-xs font-bold', etat(cle).classe]"
+          <span
+            :key="etat(cle).texte"
+            :class="['motion-safe:animate-fadeIn shrink-0 px-2 py-0.5 rounded-full text-xs font-bold', etat(cle).classe]"
           >
             {{ etat(cle).texte }}
-          </motion.span>
+          </span>
         </div>
 
         <div class="grid grid-cols-1 min-[420px]:grid-cols-[10rem_minmax(0,1fr)] gap-3 items-start">

@@ -427,12 +427,6 @@ export const dateHeure = (d: string) => new Date(d).toLocaleString('fr-FR', {
 // Fenêtres de confirmation de l'écran
 export const STYLE_SWAL = { confirmButtonColor: 'var(--color-foret)', cancelButtonColor: 'var(--color-gris)', customClass: { popup: 'rounded-2xl font-body' } }
 
-// Petites animations de l'écran (motion-v) : point de départ d'une apparition, ou rien d'animé (false) si le téléphone
-// demande de réduire les animations
-export const apparition = (depart: Record<string, number> = { opacity: 0, y: 8 }) =>
-  (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? false : depart)
-export const TRANSITION_DOUCE = { duration: 0.25, ease: 'easeOut' } as const
-
 // Période d'affichage, en clair
 export function periodeBandeau(b: BandeauSite): string {
   if (!b.actif) return 'Bandeau masqué : rien ne s\'affiche sur le site.'
