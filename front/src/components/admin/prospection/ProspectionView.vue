@@ -46,8 +46,9 @@ const boutonOnglet = (actif: boolean) => [
     <div class="bg-white p-4 rounded-2xl">
       <h1 class="font-display font-bold text-xl text-noir flex items-center gap-2"><UserPlus class="w-5 h-5 text-or-deep" aria-hidden="true" /> Prospection</h1>
       <p class="text-xs mt-1">
-        Les participants des enquêtes qui ont laissé leur numéro : un seul merci, puis l'offre après un OUI (ou d'emblée si
-        l'accord de la source couvre les offres), un clic par participant sur WhatsApp, jamais de relance. STOP, NON ou « ce n'est
+        Les participants des enquêtes qui ont laissé leur numéro : un seul merci, puis l'offre après un OUI (ou d'emblée, en
+        mode direct, pour qui a accepté les offres : case de l'enquête ou source dont l'accord les couvre), un clic par
+        participant sur WhatsApp, jamais de relance. STOP, NON ou « ce n'est
         pas moi » : le numéro n'est plus jamais contacté. Une fiche s'efface un an après l'enquête, ou après le OUI ou la commande.
       </p>
     </div>

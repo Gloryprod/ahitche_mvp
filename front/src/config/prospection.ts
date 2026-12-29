@@ -28,13 +28,14 @@ export const STATUTS_PROSPECT: { id: StatutProspect; libelle: string; resume: st
 ]
 export const statutProspect = (id: StatutProspect) => STATUTS_PROSPECT.find(s => s.id === id) ?? STATUTS_PROSPECT[0]!
 
-// « Merci d'abord » par défaut ; l'offre directe n'est permise que pour une source dont l'accord couvre les offres
+// « Merci d'abord » par défaut ; l'offre directe n'est permise qu'aux personnes qui ont accepté les offres (seconde case
+// de l'enquête, ou source dont l'accord couvre les offres)
 export type ModeOffre = 'direct' | 'merci_puis_oui'
 export const MODES_OFFRE: { id: ModeOffre; libelle: string; aide: string }[] = [
   { id: 'merci_puis_oui', libelle: 'Merci d’abord, offre après un OUI', aide: 'Un seul merci, sans offre ; l’offre part seulement quand la personne a répondu OUI.' },
-  { id: 'direct', libelle: 'Offre directe', aide: 'L’offre part dès le premier message, seulement pour une source dont l’accord couvre les offres ; les autres reçoivent d’abord le merci.' },
+  { id: 'direct', libelle: 'Offre directe', aide: 'L’offre part dès le premier message, seulement pour les personnes qui ont accepté les offres (case de l’enquête ou source dont l’accord les couvre) ; les autres reçoivent d’abord le merci.' },
 ]
-export const ALERTE_OFFRE_DIRECTE = 'Réservé aux participants d’une source dont l’accord couvre les offres. Pour l’enquête du site, l’offre ne part qu’après un OUI (avis de conformité du 27/12).'
+export const ALERTE_OFFRE_DIRECTE = 'Réservé aux personnes qui ont accepté les offres (case de l’enquête ou source dont l’accord les couvre). Pour les autres, l’offre ne part qu’après un OUI (avis de conformité du 27/12).'
 
 export type TypeMessageProspect = 'merci' | 'offre'
 export type TypeAvantage = 'pourcentage' | 'montant'
@@ -57,6 +58,7 @@ export interface Prospect {
   statut: StatutProspect
   contacteLe: string | null
   interesseLe: string | null // Preuve du OUI
+  accordOffresLe: string | null // Offres acceptées sur le formulaire de l'enquête (seconde case) : badge « Offres acceptées »
   messagesEnvoyes: { type: TypeMessageProspect; le: string }[]
 }
 
@@ -169,11 +171,12 @@ export function controlerOffre(o: OffreProspection, aujourdhui: string): string 
 }
 
 // Prochain message à ouvrir dans WhatsApp, null s'il n'y a rien à envoyer (mêmes règles que prochainMessage du serveur,
-// qui fait foi) : l'offre après le OUI noté, ou d'emblée en mode direct pour une source dont l'accord couvre les offres,
-// sinon le merci ; chacun une seule fois, jamais de relance. Une offre terminée est refusée par le serveur (409).
-export function prochainMessage(p: Pick<Prospect, 'statut' | 'messagesEnvoyes' | 'source'>, mode: ModeOffre | null): TypeMessageProspect | null {
+// qui fait foi, offrePermise) : l'offre après le OUI noté, ou d'emblée en mode direct pour une personne qui a accepté les
+// offres (case de l'enquête ou source dont l'accord les couvre), sinon le merci ; chacun une seule fois, jamais de
+// relance. Une offre terminée est refusée par le serveur (409).
+export function prochainMessage(p: Pick<Prospect, 'statut' | 'messagesEnvoyes' | 'source' | 'accordOffresLe'>, mode: ModeOffre | null): TypeMessageProspect | null {
   if (!mode || p.statut === 'client' || p.statut === 'refus') return null
-  const type = p.statut === 'interesse' || (mode === 'direct' && p.source?.accordOffres === true) ? 'offre' : 'merci'
+  const type = p.statut === 'interesse' || (mode === 'direct' && (p.source?.accordOffres === true || !!p.accordOffresLe)) ? 'offre' : 'merci'
   // Après l'offre, plus rien : ni seconde offre, ni merci (même si l'admin a changé de mode)
   return p.messagesEnvoyes.some(m => m.type === type || m.type === 'offre') ? null : type
 }

@@ -17,7 +17,7 @@ const FICHE = { _id: 's2', nom: 'Fiche du marché', type: 'import' as const, acc
 const LE = '2026-12-27T10:00:00.000Z'
 const participant = (id: string, prenom: string, statut: StatutProspect = 'a_contacter', reste: Partial<Prospect> = {}): Prospect => ({
   _id: id, prenom, telephone: `2299700000${id.slice(1)}`, source: SOURCE, besoins: 'Formule : Confort', statut,
-  contacteLe: null, interesseLe: null, messagesEnvoyes: [], ...reste,
+  contacteLe: null, interesseLe: null, accordOffresLe: null, messagesEnvoyes: [], ...reste,
 })
 const RESUME = {
   parStatut: { a_contacter: 2, contacte: 1, interesse: 0, client: 0, refus: 3 }, commandesOffreEnquete: 2,
@@ -142,6 +142,20 @@ describe('participants de la prospection', () => {
     await flushPromises()
     expect(bouton(carte(vue, 'Awa'), 'Envoyer le merci')).toBeDefined()
     expect(bouton(carte(vue, 'Koffi'), 'Envoyer l’offre')).toBeDefined()
+  })
+
+  it('badge « Offres acceptées » ; l’offre d’emblée en mode direct seulement, le merci d’abord sinon', async () => {
+    prospects = [participant('p1', 'Awa', 'a_contacter', { accordOffresLe: LE }), participant('p2', 'Koffi')]
+    const direct = monter('direct')
+    await flushPromises()
+    expect(carte(direct, 'Awa').text()).toContain('Offres acceptées')
+    expect(carte(direct, 'Koffi').text()).not.toContain('Offres acceptées')
+    expect(direct.get('table').findAll('tbody tr').map(tr => tr.text().includes('Offres acceptées'))).toEqual([true, false])
+    expect(bouton(carte(direct, 'Awa'), 'Envoyer l’offre')).toBeDefined()
+    expect(bouton(carte(direct, 'Koffi'), 'Envoyer le merci')).toBeDefined()
+    const parDefaut = monter('merci_puis_oui')
+    await flushPromises()
+    expect(bouton(carte(parDefaut, 'Awa'), 'Envoyer le merci')).toBeDefined()
   })
 
   it('STOP, NON ou ce n’est pas lui : confirmation, puis numéro bloqué', async () => {

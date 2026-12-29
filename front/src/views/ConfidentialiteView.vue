@@ -129,8 +129,8 @@ const USAGES: Usage[] = [
   },
   {
     id: 'usage-enquete', titre: 'L\'enquête de satisfaction', points: [
-      ['Données', 'vos notes, votre pack, votre avis sur les produits, vos suggestions. Votre prénom et votre numéro, seulement si vous les donnez avec votre accord pour être recontacté.'],
-      ['Pour quoi faire', 'améliorer nos packs et notre service. Vous recontacter au sujet de vos réponses, si vous l\'avez accepté.'],
+      ['Données', 'vos notes, votre pack, votre avis sur les produits, vos suggestions. Votre prénom et votre numéro, seulement si vous les donnez avec votre accord pour être recontacté. Votre accord pour recevoir nos offres, si vous le donnez.'],
+      ['Pour quoi faire', 'améliorer nos packs et notre service. Vous recontacter au sujet de vos réponses, si vous l\'avez accepté. Vous envoyer nos offres sur WhatsApp, si vous l\'avez accepté.'],
       ['Base', 'votre participation volontaire et, pour être recontacté, votre accord.'],
       ['Durée', 'effacement automatique au bout d\'un an.'],
       ['Qui les voit', 'l\'administrateur et le coordinateur. Sans numéro, vos réponses sont anonymes.'],

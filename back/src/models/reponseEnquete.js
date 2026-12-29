@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
 
 // Enquête de satisfaction (page publique /enquete, sans compte) : notes, avis sur les produits de base des packs,
-// suggestions. Anonyme, sauf si le client laisse son numéro avec son accord pour être recontacté.
-// Effacée automatiquement un an après l'envoi (index TTL). Contrat : docs-internes/enquete/CONTRAT.md.
+// suggestions. Anonyme, sauf si le client laisse son numéro avec son accord pour être recontacté (et, s'il le veut,
+// pour recevoir les offres). Effacée automatiquement un an après l'envoi (index TTL). Contrat : docs-internes/enquete/CONTRAT.md.
 
 const FORMULES_ENQUETE = ['ahi-essentiel', 'ahi-equilibre', 'ahi-confort', 'autre', 'ne-sait-pas'];
 const AVIS_PRODUIT = ['moins', 'bien', 'plus', 'autre'];
@@ -32,7 +32,9 @@ const reponseEnqueteSchema = new mongoose.Schema({
   contact: {
     prenom: { type: String, trim: true, maxlength: 50 },
     telephone: { type: String }, // Normalisé (« 229… »), seulement avec accordRecontact
-    accordRecontact: { type: Boolean }
+    accordRecontact: { type: Boolean },
+    // Seconde case (offres sur WhatsApp) : date fixée par le serveur, seulement avec le numéro et accordRecontact
+    accordOffresLe: { type: Date }
   }
 }, { timestamps: { createdAt: true, updatedAt: false }, versionKey: false });
 

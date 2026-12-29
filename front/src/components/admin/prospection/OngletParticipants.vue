@@ -231,6 +231,7 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
                   <td class="py-3 px-2">
                     <span class="flex flex-wrap gap-1.5">
                       <span :class="[badge, statutProspect(p.statut).classe]">{{ statutProspect(p.statut).libelle }}</span>
+                      <span v-if="p.accordOffresLe" :class="[badge, 'border border-foret text-foret']">Offres acceptées</span>
                     </span>
                     <span v-for="e in etapesProspect(p)" :key="e" class="mt-1 block text-gris">{{ e }}</span>
                   </td>

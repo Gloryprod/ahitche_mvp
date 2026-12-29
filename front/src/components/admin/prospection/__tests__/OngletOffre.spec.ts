@@ -91,6 +91,8 @@ describe('onglet Offre de la prospection', () => {
     expect(modes[0]!.element.checked).toBe(true)
     expect(modes[0]!.element.closest('label')!.textContent).toContain('Merci d’abord, offre après un OUI')
     expect(vue.text()).not.toContain(ALERTE_OFFRE_DIRECTE)
+    expect(modes[1]!.element.closest('label')!.textContent).toContain('L’offre part dès le premier message, seulement pour les personnes qui ont accepté les offres '
+      + '(case de l’enquête ou source dont l’accord les couvre) ; les autres reçoivent d’abord le merci.')
     await modes[1]!.setValue()
     expect(vue.text()).toContain(ALERTE_OFFRE_DIRECTE)
   })

@@ -35,7 +35,7 @@ interface Reponse {
   produitSouhaite?: string | null
   detail: { nom: string; avis: AvisProduit; remplacement?: string | null }[]
   suggestion?: string | null
-  contact?: { prenom?: string; telephone?: string; accordRecontact?: boolean } | null
+  contact?: { prenom?: string; telephone?: string; accordRecontact?: boolean; accordOffresLe?: string | null } | null
 }
 const PAR_PAGE = 20
 
@@ -239,6 +239,7 @@ const sousTitre = 'font-display font-bold text-base text-foret'
             <span class="text-gris">Contact :</span> {{ r.contact.prenom }}
             <a v-if="r.contact.telephone" :href="`tel:${r.contact.telephone}`" class="font-semibold text-foret underline underline-offset-2">{{ r.contact.telephone }}</a>
             <span v-if="r.contact.accordRecontact" class="text-gris"> · accepte d'être recontacté</span>
+            <span v-if="r.contact.accordOffresLe" class="text-gris"> · accepte les offres sur WhatsApp (le {{ dateFr(r.contact.accordOffresLe) }})</span>
           </p>
         </article>
         <nav v-if="pages > 1" class="flex items-center justify-center gap-3" aria-label="Pages des réponses">

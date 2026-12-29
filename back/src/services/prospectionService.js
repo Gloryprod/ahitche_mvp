@@ -7,7 +7,7 @@ const { normaliserTelephone } = require('../utils/texte');
 // Prospection des participants aux enquêtes (docs-internes/prospection/CONTRAT.md, sections 3 et 4), corrigée par
 // l'avis de conformité du 27/12/2026 (docs-internes/conformite/AVIS-prospection-enquete-2026-12-27.md) :
 // - aucun rapprochement avec les comptes clients : seulement la lecture oui / non des exclusions, rien n'en est gardé ;
-// - l'offre part seulement après un OUI noté (garde-fou unique : offrePermise) ;
+// - l'offre part après un OUI noté, ou d'emblée en mode direct pour qui a accepté les offres (garde-fou unique : offrePermise) ;
 // - messages construits par le serveur, ligne STOP toujours ajoutée, aucun envoi automatique (l'équipe ouvre chaque lien).
 
 const NOM_ENQUETE = 'Enquête du site';
@@ -121,14 +121,19 @@ function construireMessage(modele, prospect, offre) {
   return `${texte.trim()}\n\n${LIGNE_STOP}`;
 }
 
-const lienWhatsApp = (telephone, texte) => `https://wa.me/${telephone}?text=${encodeURIComponent(texte)}`;
+// Numéro saisi sur 8 chiffres (ancien plan) : WhatsApp ne connaît plus que la forme à 10 chiffres, « 01 » devant
+const lienWhatsApp = (telephone, texte) =>
+  `https://wa.me/${/^229\d{8}$/.test(telephone) ? `22901${telephone.slice(3)}` : telephone}?text=${encodeURIComponent(texte)}`;
 
 // ---------------------------------------------------------------------------------------------------------------
-// GARDE-FOU DE L'OFFRE (avis de conformité du 27/12/2026, point 1) : l'offre ne part qu'à un participant dont le OUI
-// est noté (statut « interesse »), sauf en mode direct pour une source dont l'admin a déclaré que l'accord couvre les
-// offres (accordOffres). Le porteur doit encore trancher sur « offre directe à tous » : c'est le seul endroit à changer.
+// GARDE-FOU DE L'OFFRE (avis de conformité du 27/12/2026, point 1 et question 5 ; décision du porteur du 28/12 : merci
+// d'abord, offre dès le OUI). L'offre ne part qu'à un participant dont le OUI est noté (statut « interesse »), sauf en
+// mode direct pour une personne qui a accepté les offres : seconde case de l'enquête (accordOffresLe), ou source dont
+// l'admin a déclaré que l'accord couvre les offres (accordOffres). Seul endroit qui en décide (miroir :
+// prochainMessage de front/src/config/prospection.ts).
 // ---------------------------------------------------------------------------------------------------------------
-const offrePermise = (p, offre, source) => p.statut === 'interesse' || (offre?.mode === 'direct' && source?.accordOffres === true);
+const offrePermise = (p, offre, source) => p.statut === 'interesse'
+  || (offre?.mode === 'direct' && (source?.accordOffres === true || !!p.accordOffresLe));
 
 const dejaEnvoye = (p, type) => p.messagesEnvoyes.some(m => m.type === type);
 

@@ -43,6 +43,9 @@ const prospectSchema = new mongoose.Schema({
   contacteLe: { type: Date, default: null },
   interesseLe: { type: Date, default: null }, // Preuve du OUI
   interessePar: { type: ObjectId, ref: 'User', default: null }, // Membre de l'équipe qui a noté le OUI (preuve, avis du 27/12)
+  // Accord aux offres donné sur le formulaire de l'enquête (seconde case), recopié de la réponse : en mode direct, l'offre
+  // part dès le premier message. Ne prolonge rien ; part avec le participant (STOP, effacement), jamais rendu à un numéro opposé.
+  accordOffresLe: { type: Date, default: null },
   clientLe: { type: Date, default: null },
   // Dernière action de la personne (OUI, commande) ; jamais un envoi de l'équipe
   derniereActionLe: { type: Date, default: null },
@@ -70,7 +73,8 @@ const offreSchema = new mongoose.Schema({
   },
   dateFin: { type: Date, required: true }, // Jour à 0 h UTC : dernier jour de l'offre, à l'heure de Cotonou
   conditions: { type: String, trim: true, maxlength: 300, default: '' },
-  // direct : l'offre sans OUI, seulement pour une source dont l'accord couvre les offres (services/prospectionService.js)
+  // direct : l'offre sans OUI, seulement pour une personne qui a accepté les offres (case de l'enquête) ou une source dont
+  // l'accord les couvre (offrePermise, services/prospectionService.js)
   mode: { type: String, enum: MODES_OFFRE, default: 'merci_puis_oui' },
   messageOffre: { type: String, required: true, trim: true, minlength: 1, maxlength: 700 },
   messageMerci: { type: String, required: true, trim: true, minlength: 1, maxlength: 700 }
