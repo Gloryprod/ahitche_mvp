@@ -11,14 +11,14 @@ export function useGlisser(options: {
   ordre: () => readonly string[] // Identifiants des lignes, dans l'ordre affiché
   deplacer: (de: number, vers: number) => boolean // Change l'ordre ; false si rien ne bouge
   idLigne: (id: string) => string // Attribut id de la ligne dans la page
-  lache: (id: string) => void // Fin du glisser : annonce de la nouvelle place
+  lache: (id: string) => void // Fin d'un glisser qui a changé l'ordre : annonce de la nouvelle place
 }) {
-  const glisse = ref<{ id: string; y0: number; dy: number; attente: boolean } | null>(null)
+  const glisse = ref<{ id: string; y0: number; dy: number; attente: boolean; bouge: boolean } | null>(null)
 
   function saisir(e: PointerEvent, id: string) {
     if (e.button !== 0) return
     ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-    glisse.value = { id, y0: e.clientY, dy: 0, attente: false }
+    glisse.value = { id, y0: e.clientY, dy: 0, attente: false, bouge: false }
     // Sans ancrage du défilement pendant le glisser : la page ne bouge pas sous le doigt quand la ligne change de place
     document.body.style.overflowAnchor = 'none'
     window.addEventListener('pointermove', bouger)
@@ -36,6 +36,7 @@ export function useGlisser(options: {
     const vers = placeVisee(lignes.map(l => { const r = l.getBoundingClientRect(); return r.top + r.height / 2 }), de, e.clientY)
     const avant = lignes[de]?.offsetTop ?? 0
     if (!options.deplacer(de, vers)) return
+    g.bouge = true
     g.attente = true
     await nextTick()
     // La ligne a changé de place : le décalage repart de sa nouvelle position (offsetTop ignore le déplacement affiché)
@@ -49,7 +50,7 @@ export function useGlisser(options: {
     window.removeEventListener('pointercancel', lacher)
     if (!glisse.value) return
     document.body.style.overflowAnchor = ''
-    options.lache(glisse.value.id)
+    if (glisse.value.bouge) options.lache(glisse.value.id) // Un simple clic sur la poignée n'annonce rien
     glisse.value = null
   }
   onBeforeUnmount(lacher)

@@ -101,6 +101,14 @@ describe('menu « … » d\'une ligne', () => {
 })
 
 describe('glisser', () => {
+  it('un simple clic sur la poignée ne déplace rien et n\'annonce rien', async () => {
+    const vue = monter()
+    await vue.get('[data-poignee="q1"]').trigger('pointerdown')
+    window.dispatchEvent(new Event('pointerup'))
+    await flushPromises()
+    expect(ordre(vue)).toEqual(['q1', 'q2', 'q3'])
+    expect(annonce(vue)).toBe('')
+  })
   it('la liste prend l\'élément à la place visée', () => {
     expect(deplacerElement(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b'])
     expect(deplacerElement(['a', 'b', 'c'], 0, 1)).toEqual(['b', 'a', 'c'])
