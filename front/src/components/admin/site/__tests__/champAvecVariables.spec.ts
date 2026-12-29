@@ -19,7 +19,7 @@ describe('insérer une variable au curseur', () => {
     expect(insererAuCurseur('', 0, 0, '{horaires}')).toEqual({ texte: '{horaires}', curseur: 10 })
   })
 
-  it('la pastille « Mode de paiement » insère {paiement} au curseur, le focus revient au champ', async () => {
+  it('la pastille « Moyens de paiement » insère {paiement} au curseur, le focus revient au champ', async () => {
     const texte = ref('Vous payez à la livraison : .')
     const vue = mount(ChampAvecVariables, {
       props: { modelValue: texte.value, 'onUpdate:modelValue': (v: string) => { texte.value = v; void vue.setProps({ modelValue: v }) }, champ: 'faq.paiement.reponse', libelle: 'Réponse', max: 700, erreur: '', valeurs: VALEURS, aide: '' },
@@ -27,7 +27,7 @@ describe('insérer une variable au curseur', () => {
     })
     const zone = vue.get<HTMLTextAreaElement>('textarea').element
     zone.setSelectionRange(28, 28) // Juste avant le point
-    const pastille = vue.findAll('button').find(b => b.text() === 'Mode de paiement')!
+    const pastille = vue.findAll('button').find(b => b.text() === 'Moyens de paiement')!
     await pastille.trigger('click')
     await vue.vm.$nextTick()
     expect(texte.value).toBe('Vous payez à la livraison : {paiement}.')
@@ -35,7 +35,7 @@ describe('insérer une variable au curseur', () => {
     expect(zone.selectionStart).toBe(38)
     // Le texte tel que le site l'affichera, et l'annonce aux lecteurs d'écran
     expect(vue.text()).toContain('Sur le site : Vous payez à la livraison : MTN MoMo ou espèces.')
-    expect(vue.get('[role="status"]').text()).toBe('« Mode de paiement » ajouté. Sur le site : MTN MoMo ou espèces.')
+    expect(vue.get('[role="status"]').text()).toBe('« Moyens de paiement » ajouté. Sur le site : MTN MoMo ou espèces.')
     vue.unmount()
   })
 

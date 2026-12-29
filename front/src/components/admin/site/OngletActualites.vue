@@ -110,7 +110,7 @@ const CHAMPS_COURTS = [
           <CarteActualite :actualite="apercu(c)" :rang="i" apercu />
         </li>
       </ul>
-      <p v-else class="p-4 text-sm text-gris">Aucune carte : la section « Actualités » n'apparaît pas sur l'accueil.</p>
+      <p v-else class="p-4 text-sm text-gris">Aucune carte : la section « Ahitché en ce moment » n'apparaît pas sur l'accueil.</p>
     </ApercuDansCadre>
   </div>
 </template>

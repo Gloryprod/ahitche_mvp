@@ -679,7 +679,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
           </span>
         </div>
         <p v-if="!partie">
-          Les contenus de l'accueil, modifiables sans code. Chaque publication est enregistrée ; l'historique garde les 10 dernières versions.
+          Les textes et photos du site, à modifier ici. Chaque publication est gardée : vous pouvez revenir à l'une des 10 dernières.
           <template v-if="!ecriture"> Seul l'administrateur publie.</template>
         </p>
       </div>
@@ -811,7 +811,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 
               <!-- Horaires -->
               <div class="space-y-3">
-                <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Horaires de réponse</h3>
+                <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Horaires d'ouverture</h3>
                 <fieldset :id="idChamp('horaires.jours')" tabindex="-1" :aria-describedby="erreurDe('infos', 'horaires.jours') ? `${idChamp('horaires.jours')}-erreur` : undefined">
                   <legend :class="etiquette">Jours d'ouverture *</legend>
                   <div class="mt-1 flex flex-wrap gap-2">
@@ -990,7 +990,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ ACTUALITÉS ============ -->
         <section v-show="partie === 'actualites'" id="panneau-actualites" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('actualites')">
-            <p>Section « Ahitché en ce moment » de l'accueil : trois cartes au plus.<template v-if="jamaisPublie('actualites')"> Tant que rien n'est publié, la carte « Suivez-nous » suit les réseaux des Infos pratiques ; une fois publiée, elle garde le texte et le lien saisis ici.</template></p>
+            <p>Section « Ahitché en ce moment » de l'accueil : trois cartes au plus.<template v-if="jamaisPublie('actualites')"> Avant la première publication, la carte « Suivez-nous » reprend les liens Facebook et TikTok des Infos pratiques. Ensuite, elle garde ce qui est écrit ici.</template></p>
             <EncadreRegle :icone="ShieldCheck">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</EncadreRegle>
             <p v-if="erreurs.actualites.message && !erreurs.actualites.champ" id="erreur-haut-actualites" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.actualites.message }}</p>
 
@@ -1004,7 +1004,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ PHOTOS DE LA FRISE ============ -->
         <section v-show="partie === 'photos'" id="panneau-photos" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('photos')">
-            <p>Les 5 photos de la section « De la ferme à votre porte » de l'accueil. La photo du haut de l'accueil reste fixe : c'est elle qui s'affiche en premier sur téléphone.</p>
+            <p>Les 5 photos de la section « De la ferme à votre porte » de l'accueil. La grande photo du haut de l'accueil ne se change pas ici.</p>
             <EncadreRegle :icone="ShieldCheck">Uniquement des photos prises par l'équipe Ahitché, ou fournies avec l'accord écrit de leur auteur et des personnes visibles.</EncadreRegle>
             <EncadreRegle :icone="Info">Une photo envoyée ne change pas le site : il faut ensuite la décrire, cocher la case des droits et publier.</EncadreRegle>
             <p v-if="erreurs.photos.message && !erreurs.photos.champ" id="erreur-haut-photos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.photos.message }}</p>

@@ -59,7 +59,7 @@ const etoiles = (n: number) => `${n} étoile${n > 1 ? 's' : ''} sur 5`
           <div class="space-y-3 min-w-0">
             <label :for="id(element, 'visible')" class="flex items-center gap-3 min-h-11 p-3 rounded-xl border cursor-pointer" :class="element.visible ? 'border-foret bg-foret/5' : 'border-creme2'">
               <input :id="id(element, 'visible')" v-model="element.visible" type="checkbox" class="w-5 h-5 accent-foret" :aria-describedby="decrit(element, 'visible', false)" />
-              <span><strong class="text-noir">Afficher sur le site</strong><span class="block text-sm">Masqué : gardé ici, mais absent de l'accueil.</span></span>
+              <span><strong class="text-noir">Afficher sur le site</strong><span class="block text-sm">Masqué : gardé ici, mais absent du site.</span></span>
             </label>
             <p v-if="erreurDe(element, 'visible')" :id="`${id(element, 'visible')}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurDe(element, 'visible') }}</p>
 

@@ -295,10 +295,10 @@ export function lireBandeau(recu: unknown): BandeauSite | null {
 // Variables des réponses de la FAQ et des résumés des actualités, remplacées à l'affichage par les valeurs du site.
 // Même liste que VARIABLES de back/src/services/contenuSiteService.js ; libellé et explication : écran « Site public »
 export const VARIABLES_TEXTE = [
-  { nom: 'paiement', libelle: 'Mode de paiement', description: 'Les moyens de paiement des Infos pratiques' },
-  { nom: 'livraison', libelle: 'Livraison', description: 'La phrase de livraison, avec une minuscule au milieu d\'une phrase' },
-  { nom: 'jours_livraison', libelle: 'Jours de livraison', description: 'Les jours de livraison ; s\'ils ne sont pas encore fixés, rien ne s\'affiche, pas même la virgule d\'avant' },
-  { nom: 'horaires', libelle: 'Horaires', description: 'Les jours et heures où l\'équipe répond' },
+  { nom: 'paiement', libelle: 'Moyens de paiement', description: 'Les moyens de paiement des Infos pratiques' },
+  { nom: 'livraison', libelle: 'Livraison', description: 'La phrase sur la livraison' },
+  { nom: 'jours_livraison', libelle: 'Jours de livraison', description: 'Les jours de livraison (rien tant qu\'ils ne sont pas fixés)' },
+  { nom: 'horaires', libelle: 'Horaires', description: 'Les jours et heures d\'ouverture' },
   { nom: 'whatsapp', libelle: 'Numéro WhatsApp', description: 'Le numéro WhatsApp affiché sur le site' },
   { nom: 'nb_produits', libelle: 'Nombre de produits', description: 'Le nombre de produits de base des packs' },
 ] as const

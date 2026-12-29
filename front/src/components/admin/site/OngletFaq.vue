@@ -56,7 +56,7 @@ const apercu = computed<QuestionFaq[]>(() => faqAEnvoyer(questions.value)
         <div class="space-y-3">
           <label class="flex items-center gap-3 min-h-11 p-3 rounded-xl border cursor-pointer" :class="element.visible ? 'border-foret bg-foret/5' : 'border-creme2'">
             <input v-model="element.visible" type="checkbox" class="w-5 h-5 accent-foret" />
-            <span><strong class="text-noir">Afficher sur le site</strong><span class="block text-sm">Masquée : gardée ici, mais ni affichée ni donnée à Google.</span></span>
+            <span><strong class="text-noir">Afficher sur le site</strong><span class="block text-sm">Masquée : gardée ici, mais absente du site.</span></span>
           </label>
           <div>
             <label :for="idChamp(idElement('faq', element.id, 'question'))" :class="CLASSES_FORMULAIRE.etiquette">Question *</label>

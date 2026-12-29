@@ -44,7 +44,7 @@ async function basculer(v: Version) {
 const INTRO: Record<EcartsVersion['reference'], string> = {
   precedente: 'Ce qui a changé par rapport à la version précédente :',
   defaut: 'Première publication : ce qui a changé par rapport au contenu par défaut :',
-  inconnue: 'La version précédente n\'est plus gardée : ses changements ne peuvent pas être affichés.',
+  inconnue: 'La version d\'avant n\'est plus gardée : impossible de montrer ce que celle-ci a changé.',
 }
 const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl text-sm font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed bg-creme text-foret hover:bg-creme2'
 </script>

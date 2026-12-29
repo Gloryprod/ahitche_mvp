@@ -64,7 +64,7 @@ const sansRetourLigne = (e: KeyboardEvent) => { if (e.key === 'Enter') e.prevent
 
     <!-- Variables : pastilles à toucher, la valeur vient des Infos pratiques et reste à jour (masquées en lecture seule) -->
     <div class="mt-2 in-[fieldset:disabled]:hidden" role="group" :aria-labelledby="`${id}-variables`">
-      <p :id="`${id}-variables`" class="text-sm"><strong class="text-noir">Ajouter une info du site</strong> à l'endroit du curseur : le site affiche sa valeur des Infos pratiques.</p>
+      <p :id="`${id}-variables`" class="text-sm"><strong class="text-noir">Ajouter une info du site</strong> là où se trouve le curseur. Elle suit toute seule les Infos pratiques.</p>
       <p class="sr-only" role="status">{{ annonce }}</p>
       <TooltipProvider :delay-duration="300">
         <ul class="mt-1.5 flex flex-wrap gap-2">
