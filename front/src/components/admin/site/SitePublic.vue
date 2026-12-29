@@ -976,7 +976,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ QUESTIONS FRÉQUENTES ============ -->
         <section v-show="partie === 'faq'" id="panneau-faq" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('faq')">
-            <p>Section « Vous vous demandez… » de l'accueil, reprise pour Google. Touchez une question pour la modifier.</p>
+            <p>Section « Vous vous demandez… » de l'accueil, reprise pour Google. Touchez une question pour {{ ecriture ? 'la modifier' : 'la lire' }}.</p>
             <EncadreRegle :icone="ShieldCheck">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</EncadreRegle>
             <p v-if="erreurs.faq.message && !erreurs.faq.champ" id="erreur-haut-faq" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.faq.message }}</p>
 
