@@ -43,7 +43,7 @@ const champsMessages = computed(() => [
   { cle: 'messageMerci' as const, libelle: 'Message 1 : le merci', apercu: '1. Merci', permises: VARIABLES_MERCI, aide: AIDE_MERCI },
   {
     cle: 'messageOffre' as const, libelle: 'Message 2 : l’offre', permises: VARIABLES_OFFRE, aide: 'Sans {besoins} : l’offre est la même pour tous.',
-    apercu: form.mode === 'direct' ? '2. Offre, après un OUI ou d’emblée si l’accord couvre les offres' : '2. Offre, après un OUI',
+    apercu: form.mode === 'direct' ? '2. Offre, après un OUI ou d’emblée pour qui a accepté les offres' : '2. Offre, après un OUI',
   },
 ].map(c => ({
   ...c,
