@@ -98,7 +98,7 @@ describe('historique : ce qu\'une version a changé', () => {
     const b2 = { ...b1, message: 'Commandez avant le 20.', ton: 'important' }
     expect(ecartsValeurs('bandeau', b1, b2, contexte)).toEqual([
       { libelle: 'Message du bandeau', avant: 'Commandez avant le 22.', apres: 'Commandez avant le 20.' },
-      { libelle: 'Ton du bandeau', avant: 'info (fond vert forêt)', apres: 'important (fond or)' },
+      { libelle: 'Couleur du bandeau', avant: 'info (fond vert foncé)', apres: 'important (fond or)' },
     ])
     expect(ecartsValeurs('bandeau', b2, b2, contexte)).toEqual([])
   })

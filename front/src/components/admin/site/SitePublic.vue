@@ -190,9 +190,9 @@ const apercuBandeau = computed<BandeauSite>(() => ({
   lien: envoiBandeau.value.texteLien ? envoiBandeau.value.lien : '',
 }))
 const MESSAGES = [
-  { cle: 'commande', libelle: 'Commander une formule', aide: 'Boutons « Commander » du menu, du haut de l\'accueil et du bouton flottant.' },
+  { cle: 'commande', libelle: 'Commander un pack', aide: 'Boutons « Commander » du menu, du haut de l\'accueil et du bouton flottant.' },
   { cle: 'premiereCommande', libelle: 'Première commande', aide: 'Section « Comment ça marche ».' },
-  { cle: 'complements', libelle: 'Produits de la semaine', aide: 'Section « Disponible cette semaine ».' },
+  { cle: 'complements', libelle: 'Compléments de la semaine', aide: 'Section « Disponible cette semaine ».' },
   { cle: 'fondateur', libelle: 'Client fondateur', aide: 'Section des témoignages.' },
 ] as const
 // Libellés identiques à ceux de CHAMPS_INFOS (messages d'erreur du serveur)
@@ -245,7 +245,7 @@ function controler(cle: CleContenu): { champ: string; message: string } | null {
   if (cle === 'photos') return controlerPhotos(envoiPhotos.value)
   if (cle === 'temoignages') return controlerTemoignages(envoiTemoignages.value)
   const b = envoiBandeau.value
-  if (b.lien && !lienBandeauValide(b.lien)) return { champ: 'lien', message: 'Lien du bandeau : un chemin du site (ex. /blog) ou une adresse https://wa.me/…' }
+  if (b.lien && !lienBandeauValide(b.lien)) return { champ: 'lien', message: 'Lien du bandeau : une page du site (ex. /blog) ou une adresse https://wa.me/…' }
   if (b.debut && b.fin && b.fin < b.debut) return { champ: 'fin', message: 'Fin du bandeau : ne peut pas précéder le début.' }
   return null
 }
@@ -789,7 +789,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
                   <p v-if="erreurDe('infos', 'whatsappNumero')" :id="`${idChamp('whatsappNumero')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'whatsappNumero') }}</p>
                 </div>
                 <div v-for="m in MESSAGES" :key="m.cle">
-                  <label :for="idChamp(`messages.${m.cle}`)" :class="etiquette">Message « {{ m.libelle }} » *</label>
+                  <label :for="idChamp(`messages.${m.cle}`)" :class="etiquette">Message prêt à envoyer « {{ m.libelle }} » *</label>
                   <textarea :id="idChamp(`messages.${m.cle}`)" v-model="infos.messages[m.cle]" rows="2" required maxlength="300" :class="[champ, 'resize-y']" :aria-describedby="`aide-${m.cle}`" v-bind="attributsErreur('infos', `messages.${m.cle}`)" @keydown="sansRetourLigne"></textarea>
                   <p :id="`aide-${m.cle}`" class="mt-1 text-sm flex justify-between gap-2"><span>{{ m.aide }}</span><span class="shrink-0">{{ infos.messages[m.cle].length }}/300</span></p>
                   <p v-if="erreurDe('infos', `messages.${m.cle}`)" :id="`${idChamp(`messages.${m.cle}`)}-erreur`" :class="erreurChamp">{{ erreurDe('infos', `messages.${m.cle}`) }}</p>
@@ -898,12 +898,12 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
               </div>
 
               <fieldset :id="idChamp('ton')" tabindex="-1">
-                <legend :class="etiquette">Ton</legend>
+                <legend :class="etiquette">Couleur</legend>
                 <div class="mt-1 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
                   <label class="flex items-center gap-2 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.ton === 'info' ? 'border-foret bg-foret/5' : 'border-creme2'">
                     <input v-model="bandeau.ton" type="radio" value="info" name="ton-bandeau" class="w-4 h-4 accent-foret" />
                     <span class="w-4 h-4 rounded-full bg-foret shrink-0" aria-hidden="true"></span>
-                    <span><strong class="text-noir">Info</strong><span class="block text-sm">Fond vert forêt</span></span>
+                    <span><strong class="text-noir">Info</strong><span class="block text-sm">Fond vert foncé</span></span>
                   </label>
                   <label class="flex items-center gap-2 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.ton === 'important' ? 'border-foret bg-foret/5' : 'border-creme2'">
                     <input v-model="bandeau.ton" type="radio" value="important" name="ton-bandeau" class="w-4 h-4 accent-foret" />

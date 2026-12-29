@@ -14,7 +14,7 @@ import {
   BANDEAU_VIDE, annonceLivraison, copierInfos, formaterHoraires, formaterNumero, fusionnerInfos, normaliserNumero,
   JOURS_SEMAINE, REGLES_FORMULE, fusionnerTextesFormules, lirePrix,
   CARTE_NOUVELLE, emojiValide, estObjet, estTheme, trierParOrdre, type CouleurFormule, type TexteFormule, type ThemeFormule,
-  ICONES_ACTUALITE, ID_CONTENU, VARIABLES_TEXTE, REGLES_ACTUALITE, REGLES_FAQ, accoladeInconnue, fusionnerActualites, fusionnerFaq, lienActualiteValide,
+  ICONES_ACTUALITE, ID_CONTENU, REGLES_ACTUALITE, REGLES_FAQ, accoladeInconnue, fusionnerActualites, fusionnerFaq, lienActualiteValide,
   lienFaqValide,
   EMPLACEMENTS_FRISE, PUBLIC_ID_SITE, REGLES_PHOTO, REGLES_TEMOIGNAGE, fusionnerPhotos, fusionnerTemoignages, jourCotonou, noteValide,
   photoDuCode, urlPhotoValide,
@@ -101,9 +101,9 @@ export const dateLisible = (jour: string) => (jour
 
 export const CHAMPS_INFOS: Champ<InfosSite>[] = [
   { id: 'whatsappNumero', libelle: 'Numéro WhatsApp', lire: v => formaterNumero(v.whatsappNumero) },
-  { id: 'messages.commande', libelle: 'Message WhatsApp « Commander une formule »', lire: v => v.messages.commande },
+  { id: 'messages.commande', libelle: 'Message WhatsApp « Commander un pack »', lire: v => v.messages.commande },
   { id: 'messages.premiereCommande', libelle: 'Message WhatsApp « Première commande »', lire: v => v.messages.premiereCommande },
-  { id: 'messages.complements', libelle: 'Message WhatsApp « Produits de la semaine »', lire: v => v.messages.complements },
+  { id: 'messages.complements', libelle: 'Message WhatsApp « Compléments de la semaine »', lire: v => v.messages.complements },
   { id: 'messages.fondateur', libelle: 'Message WhatsApp « Client fondateur »', lire: v => v.messages.fondateur },
   { id: 'facebook', libelle: 'Facebook', lire: v => masque(v.facebook) },
   { id: 'tiktok', libelle: 'TikTok', lire: v => masque(v.tiktok) },
@@ -118,7 +118,7 @@ export const CHAMPS_INFOS: Champ<InfosSite>[] = [
 export const CHAMPS_BANDEAU: Champ<BandeauSite>[] = [
   { id: 'actif', libelle: 'Bandeau affiché', lire: v => (v.actif ? 'oui' : 'non') },
   { id: 'message', libelle: 'Message du bandeau', lire: v => v.message || 'aucun' },
-  { id: 'ton', libelle: 'Ton du bandeau', lire: v => (v.ton === 'important' ? 'important (fond or)' : 'info (fond vert forêt)') },
+  { id: 'ton', libelle: 'Couleur du bandeau', lire: v => (v.ton === 'important' ? 'important (fond or)' : 'info (fond vert foncé)') },
   { id: 'lien', libelle: 'Lien du bandeau', lire: v => v.lien || 'aucun' },
   { id: 'texteLien', libelle: 'Texte du lien', lire: v => v.texteLien || 'aucun' },
   { id: 'debut', libelle: 'Début du bandeau', lire: v => dateLisible(v.debut) },
@@ -216,21 +216,21 @@ export function champsFormules(packs: readonly Pack[] = PACKS_DU_CODE): Champ<Te
         { id: `${p.slug}.valeurEstimee`, libelle: `${court} : valeur estimée barrée`, lire: v => (r(v).valeurEstimee ? 'affichée' : 'masquée') },
       ]
     }),
-    { id: 'recommandee', libelle: 'Formule recommandée', lire: v => nomRecommandee(v, packs) },
+    { id: 'recommandee', libelle: 'Carte recommandée', lire: v => nomRecommandee(v, packs) },
   ]
 }
 
-// Mots des messages du serveur après le nom de la carte (« Étudiant : niveau de confort, 1, 2 ou 3. ») -> champ
+// Mots des messages du serveur après le nom de la carte (« Étudiant : niveau de confort, 1, 2 ou 3. »), en minuscules -> champ
 const CHAMPS_ERREUR_FORMULE: [string, string][] = [
   ['afficher', 'afficher'], ['ordre', 'ordre'], ['emoji', 'emoji'], ['couleur', 'couleur'], ['niveau', 'niveau'],
-  ['cible', 'cible'], ['accroche', 'accroche'], ['repas', 'repas'], ['heures', 'heures'], ['taille de foyer', 'foyer'],
+  ['« pour qui »', 'cible'], ['accroche', 'accroche'], ['repas', 'repas'], ['« heures économisées »', 'heures'], ['taille de foyer', 'foyer'],
   ['valeur estimée', 'valeurEstimee'],
 ]
 // Le serveur nomme une carte du code par son nom court (« Essentiel ») et les autres par le nom du pack
 // (« AHI Étudiant ») : les deux sont reconnus, sans tenir compte des majuscules
 function champErreurFormule(message: string, packs: readonly Pack[]): string {
   const m = message.toLocaleLowerCase('fr-FR')
-  if (m.startsWith('formule recommandée')) return 'recommandee'
+  if (m.startsWith('carte recommandée')) return 'recommandee'
   for (const p of packs) {
     for (const nom of [p.nom, nomCourt(p.nom)]) {
       const debut = `${nom.toLocaleLowerCase('fr-FR')} : `
@@ -381,10 +381,14 @@ export function formulesAEnvoyer(f: TextesFormules, auto: CartesAuto = {}, depar
   return Object.fromEntries(envoyees.map((slug, ordre) => [slug, carteNettoyee(f[slug]!, ordre)]))
 }
 
-// Contrôle simple avant l'envoi, avec les messages du serveur (« Essentiel : accroche : 120 caractères au plus. »)
+// Contrôle simple avant l'envoi, avec les messages du serveur (« Essentiel : accroche : 120 caractères au plus. »), qui
+// nomme les champs comme l'onglet (NOMS_TEXTES_CARTE de contenuSiteService.js)
+const NOMS_MESSAGE: Record<'cible' | 'accroche' | 'repas' | 'heures', string> = {
+  cible: '« Pour qui »', accroche: 'accroche', repas: 'repas', heures: '« Heures économisées »',
+}
 const FORMATS: Record<'repas' | 'heures', string> = {
   repas: 'repas, chiffres et tiret seulement (ex. 20–30).',
-  heures: 'heures, chiffres, tiret et « h » seulement (ex. 2–4h).',
+  heures: '« Heures économisées », chiffres, tiret et « h » seulement (ex. 2–4h).',
 }
 
 // Mêmes règles que le serveur, sur les valeurs à envoyer (formulesAEnvoyer), carte par carte dans l'ordre
@@ -396,7 +400,7 @@ export function controlerFormules(f: TextesFormules, packs: readonly Pack[] = PA
     for (const nom of ['cible', 'accroche', 'repas', 'heures'] as const) {
       const valeur = t[nom]
       const champ = `${slug}.${nom}`
-      const erreur = (texte: string) => ({ champ, message: `${court} : ${nom} : ${texte}` })
+      const erreur = (texte: string) => ({ champ, message: `${court} : ${NOMS_MESSAGE[nom]} : ${texte}` })
       if (/[<>]/.test(valeur)) return erreur('les caractères < et > ne sont pas acceptés.')
       if (!valeur) return erreur(t.afficher || estCarteDuCode(slug) ? 'obligatoire.' : 'obligatoire. Carte masquée : remplissez ses quatre textes, ou videz-les tous.')
       if (Array.from(valeur).length > REGLES_FORMULE[nom].max) return erreur(`${REGLES_FORMULE[nom].max} caractères au plus.`)
@@ -410,7 +414,7 @@ export function controlerFormules(f: TextesFormules, packs: readonly Pack[] = PA
     return { champ: '', message: 'Cartes de l\'accueil : affichez au moins une carte d\'un pack actif.' }
   }
   if (Object.values(f).filter(t => t.afficher && t.recommandee).length > 1) {
-    return { champ: 'recommandee', message: 'Formule recommandée : une seule au plus parmi les cartes affichées.' }
+    return { champ: 'recommandee', message: 'Carte recommandée : une seule au plus parmi les cartes affichées.' }
   }
   return null
 }
@@ -541,7 +545,6 @@ export const lignesActualites = (liste: CarteActualite[]) => (liste.length
 
 // --- Contrôles avant l'envoi, avec les messages du serveur (« Question 3 : réponse : 700 caractères au plus. ») ---
 type Probleme = { champ: string; message: string } | null
-const LISTE_VARIABLES = VARIABLES_TEXTE.map(v => `{${v.nom}}`).join(', ')
 export const idElement = (cle: 'faq' | 'actualites' | 'temoignages', id: string, champ: string) => `${cle}.${id}.${champ}`
 
 // Ajout à l'endroit du curseur (la sélection est remplacée), espacé de ce qui l'entoure : une espace avant s'il suit un
@@ -563,11 +566,11 @@ function controlerTexte(valeur: string, regle: { min: number; max: number }, var
     const accolade = accoladeInconnue(valeur)
     if (accolade) {
       return accolade.length > 1
-        ? `variable inconnue : ${accolade}. Variables possibles : ${LISTE_VARIABLES}.`
-        : 'accolade seule ; une variable s\'écrit entre accolades, par exemple {paiement}.'
+        ? `info du site inconnue : ${accolade}. Ajoutez les infos avec les boutons « + » sous le champ.`
+        : 'accolade { ou } en trop : ajoutez les infos avec les boutons « + ».'
     }
   } else if (/[{}]/.test(valeur)) {
-    return 'les accolades ne sont acceptées que dans les réponses et les résumés, pour les variables.'
+    return 'les accolades { } ne sont pas acceptées ici.'
   }
   return null
 }
@@ -584,14 +587,14 @@ function controlerLien(lien: LienContenu | null, max: number, valide: (vers: str
 function controlerIds(liste: { id: string }[], element: string): Probleme {
   const vus = new Set<string>()
   for (const [i, e] of liste.entries()) {
-    if (!ID_CONTENU.test(e.id) || vus.has(e.id)) return { champ: '', message: `${element} ${i + 1} : identifiant invalide ou déjà utilisé. Rechargez la page.` }
+    if (!ID_CONTENU.test(e.id) || vus.has(e.id)) return { champ: '', message: `${element} ${i + 1} : problème d'enregistrement. Rechargez la page, puis recommencez.` }
     vus.add(e.id)
   }
   return null
 }
 
-export const AIDE_LIEN_FAQ = 'chemin du site (ex. /mentions-legales) ou ancre de l\'accueil (ex. #formules).'
-export const AIDE_LIEN_ACTUALITE = 'chemin du site (ex. /blog), ancre de l\'accueil (ex. #formules) ou page https:// Facebook, TikTok ou WhatsApp.'
+export const AIDE_LIEN_FAQ = 'une page du site (ex. /mentions-legales) ou une section de l\'accueil (ex. #formules).'
+export const AIDE_LIEN_ACTUALITE = 'une page du site (ex. /blog), une section de l\'accueil (ex. #formules) ou une page https:// Facebook, TikTok ou WhatsApp.'
 
 export function controlerFaq(liste: QuestionFaq[]): Probleme {
   if (!liste.length) return { champ: '', message: 'Questions fréquentes : ajoutez au moins une question.' }
@@ -622,7 +625,7 @@ export function controlerActualites(liste: CarteActualite[]): Probleme {
       const erreur = controlerTexte(c[champ], REGLES_ACTUALITE[champ], champ === 'resume')
       if (erreur) return { champ: idElement('actualites', c.id, champ), message: `${nom} : ${libelle} : ${erreur}` }
     }
-    if (!ICONES_ACTUALITE.includes(c.icone)) return { champ: idElement('actualites', c.id, 'icone'), message: `${nom} : icône, « lancement », « partenaire » ou « communaute ».` }
+    if (!ICONES_ACTUALITE.includes(c.icone)) return { champ: idElement('actualites', c.id, 'icone'), message: `${nom} : icône : choisissez Livraison, Partenaire ou Communauté.` }
     const lien = controlerLien(c.lien, REGLES_ACTUALITE.texteLien.max, lienActualiteValide, AIDE_LIEN_ACTUALITE)
     if (lien) return { champ: idElement('actualites', c.id, lien.champ), message: `${nom} : ${lien.texte}` }
   }
@@ -672,7 +675,7 @@ export function controlerPhotos(f: PhotosSite): Probleme {
     if (!p.url) continue
     const nom = nomPhoto(cle)
     if (!PUBLIC_ID_SITE.test(p.publicId) || !urlPhotoValide(p.url, p.publicId)) {
-      return { champ: idPhoto(cle, 'url'), message: `${nom} : adresse refusée ; envoyez la photo depuis cet écran.` }
+      return { champ: idPhoto(cle, 'url'), message: `${nom} : photo non reconnue : envoyez-la de nouveau avec « Remplacer la photo ».` }
     }
     const alt = idPhoto(cle, 'alt')
     if (/[<>]/.test(p.alt)) return { champ: alt, message: `${nom} : description : les caractères < et > ne sont pas acceptés.` }
