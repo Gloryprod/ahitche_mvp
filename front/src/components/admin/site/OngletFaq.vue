@@ -45,7 +45,7 @@ const apercu = computed<QuestionFaq[]>(() => faqAEnvoyer(questions.value)
       :creer="creer"
     >
       <template #badge="{ element }">
-        <span v-if="!element.visible" class="shrink-0 mt-2.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-creme2 text-noir">Masquée</span>
+        <span v-if="!element.visible" class="shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-creme2 text-noir">Masquée</span>
       </template>
       <template #panneau="{ element }">
         <div class="space-y-3">

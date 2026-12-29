@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   AlertCircle, ArrowLeft, ChevronDown, ChevronUp, Clock, Eye, EyeOff, GripVertical, Sparkles, Star, Tags,
@@ -13,9 +13,10 @@ import {
 import { BLANC, contraste, contrasteTexte } from '@/services/couleurs'
 import { textesManquants, type Pack } from '@/services/packs'
 import {
-  COULEUR_OR, LIBELLES_ETAT_CARTE, NOMS_THEMES, deplacerCarte, etatCarte, formulesAEnvoyer, nomCourt, nomSurLaCarte, placeVisee,
+  COULEUR_OR, LIBELLES_ETAT_CARTE, NOMS_THEMES, deplacerCarte, etatCarte, formulesAEnvoyer, nomCourt, nomSurLaCarte,
   type CartesAuto, type EtatCarte,
 } from './champsSite'
+import { useGlisser } from './glisser'
 
 // Partie « Formules » de l'écran « Site public » (plan v2, lot 3) : la liste des cartes, une ligne par pack (emoji, nom,
 // prix, état, étoile de la recommandée), dans l'ordre de l'accueil, qui se change en glissant une ligne ou avec les
@@ -85,46 +86,15 @@ async function deplacer(slug: string, sens: -1 | 1) {
   ;(memeFleche && !memeFleche.disabled ? memeFleche : fleche(sens < 0 ? 'descendre' : 'monter'))?.focus()
 }
 
-// Glisser par la poignée (souris ou doigt) : la ligne suit le pointeur et prend sa nouvelle place dès qu'elle passe le
-// milieu d'une voisine. Le pointeur est suivi sur la fenêtre : la ligne déplacée dans la page perd la capture du
-// pointeur. shortcut: pas de défilement automatique en bord d'écran, à ajouter si la liste dépasse un écran.
+// Glisser par la poignée (souris ou doigt) : glisser.ts
 const liste = ref<HTMLOListElement | null>(null)
-const glisse = ref<{ slug: string; y0: number; dy: number; attente: boolean } | null>(null)
-function saisir(e: PointerEvent, slug: string) {
-  if (props.lectureSeule || e.button !== 0) return
-  ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-  glisse.value = { slug, y0: e.clientY, dy: 0, attente: false }
-  window.addEventListener('pointermove', bouger)
-  window.addEventListener('pointerup', lacher)
-  window.addEventListener('pointercancel', lacher)
-}
-async function bouger(e: PointerEvent) {
-  const g = glisse.value
-  if (!g || !liste.value) return
-  if (!e.buttons) return lacher() // Bouton relâché hors de la fenêtre
-  g.dy = e.clientY - g.y0
-  if (g.attente) return
-  const lignes = [...liste.value.children] as HTMLElement[]
-  const de = principales.value.indexOf(g.slug)
-  const vers = placeVisee(lignes.map(l => { const r = l.getBoundingClientRect(); return r.top + r.height / 2 }), de, e.clientY)
-  const avant = lignes[de]?.offsetTop ?? 0
-  if (!deplacerCarte(textes.value, principales.value, de, vers)) return
-  g.attente = true
-  await nextTick()
-  // La ligne a changé de place : le décalage repart de sa nouvelle position (offsetTop ignore le déplacement affiché)
-  g.y0 += (document.getElementById(`ligne-${g.slug}`)?.offsetTop ?? avant) - avant
-  g.dy = e.clientY - g.y0
-  g.attente = false
-}
-function lacher() {
-  window.removeEventListener('pointermove', bouger)
-  window.removeEventListener('pointerup', lacher)
-  window.removeEventListener('pointercancel', lacher)
-  if (!glisse.value) return
-  annoncer(glisse.value.slug)
-  glisse.value = null
-}
-onBeforeUnmount(lacher)
+const { glisse, saisir } = useGlisser({
+  liste,
+  ordre: () => principales.value,
+  deplacer: (de, vers) => deplacerCarte(textes.value, principales.value, de, vers),
+  idLigne: slug => `ligne-${slug}`,
+  lache: annoncer,
+})
 
 // --- Éditeur d'une carte ---
 const editeur = ref<HTMLElement | null>(null)
@@ -244,9 +214,9 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
           :class="[
             'relative grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-1 rounded-xl border p-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foret',
             etat(slug) === 'affichee' || etat(slug) === 'automatique' ? 'border-creme2 bg-white' : 'border-dashed border-gris-lt bg-creme/50',
-            glisse?.slug === slug ? 'z-20 shadow-lg ring-2 ring-foret/40' : 'hover:bg-creme/60',
+            glisse?.id === slug ? 'z-20 shadow-lg ring-2 ring-foret/40' : 'hover:bg-creme/60',
           ]"
-          :style="glisse?.slug === slug ? { transform: `translateY(${glisse.dy}px)` } : undefined"
+          :style="glisse?.id === slug ? { transform: `translateY(${glisse.dy}px)` } : undefined"
         >
           <span
             v-if="!lectureSeule"

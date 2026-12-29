@@ -168,6 +168,13 @@ export function deplacerCarte(t: TextesFormules, liste: readonly string[], de: n
 // Glisser : place visée quand le pointeur est à la hauteur `y`, d'après le milieu de chaque ligne (la ligne glissée,
 // place `de`, ne compte pas)
 export const placeVisee = (milieux: readonly number[], de: number, y: number) => milieux.filter((m, i) => i !== de && m < y).length
+// Liste (FAQ, actualités, témoignages) avec l'élément `de` mis à la place `vers` ; null si rien ne bouge
+export function deplacerElement<T>(liste: readonly T[], de: number, vers: number): T[] | null {
+  if (de === vers || de < 0 || vers < 0 || de >= liste.length || vers >= liste.length) return null
+  const copie = [...liste]
+  copie.splice(vers, 0, ...copie.splice(de, 1))
+  return copie
+}
 
 const lireTexte = (t: string, suite = '') => (t ? `${t}${suite}` : '(vide)')
 
