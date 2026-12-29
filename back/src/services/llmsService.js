@@ -3,7 +3,7 @@
 // Même structure que l'ancien front/public/llms.txt, à partir des mêmes données que la vitrine :
 //  - formules : cartes affichées sur l'accueil (contenuSiteService.cartesAffichees), dans leur ordre, avec le nom en base ;
 //  - prix par mois : prix de vente de la base (formuleService.prixVitrine) ;
-//  - cible : textes des cartes publiés depuis l'admin (clé « formules ») ;
+//  - cible : textes des cartes publiés depuis l'admin (clé « formules »), ou carte automatique d'un pack ouvert à la commande ;
 //  - WhatsApp, horaires, paiement et jours de livraison : infos pratiques publiées (clé « infos »).
 // Fonction pure : le contrôleur lit la base, ici on compose le texte.
 

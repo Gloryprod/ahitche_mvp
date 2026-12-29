@@ -6,6 +6,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import api from '@/stores/api'
 import FormulaManagement from '../FormulaManagement.vue'
 import CreerPack from '../CreerPack.vue'
+import FormuleCard from '@/components/ui/FormuleCard.vue'
 
 type Requete = (url: string, corps?: unknown) => Promise<{ data: unknown }>
 vi.mock('@/stores/api', () => ({ default: { get: vi.fn<Requete>(), post: vi.fn<Requete>(), patch: vi.fn<Requete>() } }))
@@ -26,18 +27,20 @@ const DETAILS = {
   essentiel: { formule: formule('AHI Essentiel', false, 10000), itemCount: 2, prixCalcule: 4000, prixManquants: 0, items: [ligne('p01', 'Riz', 'base fixe'), ligne('v01', 'Mangues', 'extra')] },
   etudiant: { formule: formule('AHI Étudiant', true, null), itemCount: 0, prixCalcule: 0, prixManquants: 0, items: [] },
 }
+// Réponses de l'ancienne API (sans `carteSite`) ; la nouvelle ajoute `carteSite` et `champsManquants`
 const INCOMPLET = { prixVente: null, nbProduits: 0, carteSiteVisible: false, ouvert: false }
 const PRET = { prixVente: 15000, nbProduits: 4, carteSiteVisible: true, ouvert: false }
+type Preparation = Record<string, unknown>
 
 const get = vi.mocked(api.get)
 const patch = vi.mocked(api.patch)
 const post = vi.mocked(api.post)
-function repondre(preparation: typeof PRET | typeof INCOMPLET) {
+function repondre(preparation: Preparation) {
   get.mockImplementation(async (url: string) => {
     if (url === '/api/admin/packs') return { data: PACKS }
     if (url === '/api/admin/formulas/essentiel') return { data: DETAILS.essentiel }
     if (url === '/api/admin/formulas/etudiant') return { data: DETAILS.etudiant }
-    if (url === '/api/admin/formulas/etudiant/preparation') return { data: preparation }
+    if (/^\/api\/admin\/formulas\/(essentiel|etudiant)\/preparation$/.test(url)) return { data: preparation }
     throw new Error(`Adresse inattendue : ${url}`)
   })
 }
@@ -113,7 +116,96 @@ describe('Formules et prix : prêt à ouvrir', () => {
     const vue = await monter()
     expect(vue.find('#pret-liste').exists()).toBe(false)
     expect(bouton(vue, 'Repasser en « bientôt disponible »').attributes('disabled')).toBeUndefined()
-    expect(get.mock.calls.some(([url]) => url.endsWith('/preparation'))).toBe(false)
+    // Ancienne API : pas de ligne « Carte du site »
+    expect(vue.find('#carte-site').exists()).toBe(false)
+  })
+})
+
+describe('Formules et prix : carte du site', () => {
+  const avecCarte = (carteSite: string, champsManquants: string[] = []) => ({ ...PRET, ouvert: true, carteSite, champsManquants })
+
+  it.each([
+    ['automatique', 'affichée automatiquement'],
+    ['publiee', 'réglée dans Site public'],
+    ['masquee', 'masquée dans Site public'],
+    ['fermee', 'pas de carte tant que le pack n\'est pas ouvert à la commande'],
+  ])('« %s » : « Carte du site : %s », avec le lien vers l’onglet Formules', async (etat, libelle) => {
+    repondre(avecCarte(etat))
+    const vue = await monter()
+    expect(vue.find('#carte-site').text()).toBe(`Carte du site : ${libelle}`)
+    expect(vue.findAllComponents(RouterLinkStub).map(l => l.props('to'))).toContain('/dashboard/admin/site?onglet=formules')
+  })
+
+  it('pack ouvert sans tous ses textes : la carte n’apparaît pas, avec ce qui manque', async () => {
+    repondre(avecCarte('incomplete', ['cible', 'accroche', 'emoji']))
+    const vue = await monter()
+    expect(vue.find('#carte-site').text()).toBe('Carte du site : n\'apparaît pas : il manque la cible, l\'accroche et l\'emoji')
+  })
+
+  it('pack bientôt disponible : « pas de carte » remplace « Carte du site masquée » de la liste', async () => {
+    repondre({ ...avecCarte('fermee'), ...INCOMPLET, ouvert: false })
+    const vue = await monter()
+    await ongletEtudiant(vue)
+    expect(vue.find('#pret-liste').text()).not.toContain('Carte du site')
+    expect(vue.find('#carte-site').text()).toContain('pas de carte tant que le pack n\'est pas ouvert à la commande')
+  })
+
+  it('état inconnu du serveur : pas de ligne', async () => {
+    repondre(avecCarte('autre'))
+    const vue = await monter()
+    expect(vue.find('#carte-site').exists()).toBe(false)
+  })
+
+  it('pack du code : pas de « Textes de la carte », seulement le lien vers Site public', async () => {
+    repondre(avecCarte('publiee'))
+    const vue = await monter()
+    expect(bouton(vue, 'Textes de la carte')).toBeUndefined()
+  })
+
+  it('pack créé : « Textes de la carte » enregistre par PATCH, puis relit la ligne « Carte du site »', async () => {
+    repondre(avecCarte('fermee'))
+    const vue = await monter()
+    await ongletEtudiant(vue)
+    const ouvrir = bouton(vue, 'Textes de la carte')
+    expect(ouvrir.attributes('aria-expanded')).toBe('false')
+    await ouvrir.trigger('click')
+    const form = vue.get('#textes-carte')
+    await form.get('#carte-cible').setValue('1 étudiant · par mois')
+    await form.get('#carte-accroche').setValue('Les bases du mois.')
+    await form.get('#carte-repas-de').setValue('20')
+    await form.get('#carte-repas-a').setValue('30')
+    await form.get('#carte-heures-de').setValue('2')
+    const lectures = () => get.mock.calls.filter(([url]) => url === '/api/admin/formulas/etudiant/preparation').length
+    const avant = lectures()
+    patch.mockResolvedValue({ data: { message: 'Textes de la carte de AHI Étudiant enregistrés.', carteSite: 'fermee', champsManquants: [] } })
+    await form.trigger('submit')
+    await flushPromises()
+    expect(patch).toHaveBeenCalledWith('/api/admin/formulas/etudiant/carte', {
+      cible: '1 étudiant · par mois', accroche: 'Les bases du mois.', repas: { min: 20, max: 30 }, heures: { min: 2, max: 2 },
+    })
+    expect(lectures()).toBeGreaterThan(avant)
+    expect(vue.find('#textes-carte').exists()).toBe(false)
+    expect(vue.find('#carte-site').element.parentElement!.textContent).toContain('Textes de la carte de AHI Étudiant enregistrés.')
+  })
+
+  it('« Textes de la carte » : une fourchette à l’envers bloque l’envoi, le refus du serveur s’affiche', async () => {
+    repondre(avecCarte('incomplete', ['accroche']))
+    const vue = await monter()
+    await ongletEtudiant(vue)
+    await bouton(vue, 'Textes de la carte').trigger('click')
+    const form = vue.get('#textes-carte')
+    await form.get('#carte-heures-de').setValue('4')
+    await form.get('#carte-heures-a').setValue('2')
+    expect(form.text()).toContain('Heures gagnées par mois : nombres entiers de 1 à 99')
+    expect(form.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    await form.get('#carte-heures-a').setValue('6')
+    const message = 'AHI Étudiant : accroche, 120 caractères au plus.'
+    patch.mockRejectedValue(new AxiosError('Refus', '400', undefined, undefined, {
+      status: 400, statusText: 'Bad Request', headers: {}, config: { headers: new AxiosHeaders() }, data: { message },
+    }))
+    await form.trigger('submit')
+    await flushPromises()
+    expect(form.get('[role="alert"]').text()).toBe(message)
   })
 })
 
@@ -137,6 +229,39 @@ describe('Créer un pack : partir des quantités d’un pack', () => {
     const statut = vue.find('[role="status"]')
     expect(statut.text()).toContain('17 produits copiés depuis AHI Essentiel : ajustez-les dans le Référentiel.')
     expect(statut.findComponent(RouterLinkStub).props('to')).toBe('/dashboard/admin/referentiel?pack=etudiant')
+  })
+
+  it('textes de la carte : envoyés avec le pack, aperçu avec la carte du site', async () => {
+    repondre(PRET)
+    post.mockResolvedValue({ data: { message: 'Pack AHI Étudiant créé.', pack: PACKS[1], copies: 17 } })
+    const vue = await monter()
+    await remplir(vue)
+    await vue.get('#pack-emoji').setValue('🎓')
+    await vue.get('#pack-accroche').setValue('Les bases du mois.')
+    await vue.get('#pack-repas-de').setValue('20')
+    expect(vue.get('#pack-carte-manque').text()).toBe('Il manque les heures : sans ces textes, la carte n\'apparaîtra pas sur l\'accueil.')
+    await vue.get('#pack-heures-de').setValue('2')
+    await vue.get('#pack-heures-a').setValue('4')
+    expect(vue.find('#pack-carte-manque').exists()).toBe(false)
+    await vue.get('#pack-prix').setValue('9000')
+    const carte = vue.getComponent(FormuleCard)
+    expect(carte.props('formule')).toMatchObject({ nom: 'AHI ÉTUDIANT', emoji: '🎓', cible: '1 étudiant · par mois', repas: '20', heures: '2–4h', prix: 9000 })
+    expect(carte.text()).toContain('Les bases du mois.')
+    await vue.find('form').trigger('submit')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/api/admin/formulas', expect.objectContaining({
+      emoji: '🎓', accroche: 'Les bases du mois.', repas: { min: 20, max: 20 }, heures: { min: 2, max: 4 },
+    }))
+  })
+
+  it('textes de la carte : une fourchette à l’envers empêche la création', async () => {
+    repondre(PRET)
+    const vue = await monter()
+    await remplir(vue)
+    await vue.get('#pack-repas-de').setValue('30')
+    await vue.get('#pack-repas-a').setValue('20')
+    expect(vue.get('#pack-carte-erreur').text()).toContain('Repas par mois')
+    expect(bouton(vue, 'Créer le pack').attributes('disabled')).toBeDefined()
   })
 
   it('« Aucun (pack vide) » : depuis vide, message pour composer le pack', async () => {

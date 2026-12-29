@@ -3,13 +3,15 @@ import { ref, computed, watch } from 'vue'
 import { useQuery, useMutation, useQueryClient, type QueryFunctionContext } from '@tanstack/vue-query'
 import api from '@/stores/api'
 import { useAuthStore } from '@/stores/auth'
-import { peutEcrire } from '@/config/roles'
-import { Layers, ShoppingBag, CheckCircle, ShieldAlert, Save, Loader2, Plus, AlertCircle, Info, X } from 'lucide-vue-next'
+import { peutEcrire, peutLire } from '@/config/roles'
+import { Layers, ShoppingBag, CheckCircle, ShieldAlert, Save, Loader2, Plus, AlertCircle, Info, X, PenLine } from 'lucide-vue-next'
 import type { Formule, ProductItem } from '@/type'
 import { usePacks } from '@/composables/usePacks'
-import { libelleCourt, type CopieQuantites, type Pack } from '@/services/packs'
+import { libelleCourt, textesManquants, type CopieQuantites, type Pack } from '@/services/packs'
 import { messageErreur } from '@/services/erreurs'
+import { SLUGS_VITRINE } from '@/config/formules'
 import CreerPack from './CreerPack.vue'
+import TextesCarte from './TextesCarte.vue'
 
 interface PackDetailsResponse {
   formule: Formule;
@@ -64,6 +66,8 @@ watch(activePack, () => {
   saveSuccess.value = false
   cycleEnregistre.value = false
   disponibiliteMutation.reset() // Un refus d'ouverture concerne le pack qu'on quitte
+  textesOuverts.value = false
+  messageCarte.value = ''
 })
 
 // --- CYCLE DE RELANCE (admin seulement, comme côté serveur) ---
@@ -119,15 +123,44 @@ const disponibiliteMutation = useMutation({
 // 409 si le prix de vente ou les produits manquent : le message du serveur liste ce qui manque
 const erreurDisponibilite = computed(() => (disponibiliteMutation.error.value ? messageErreur(disponibiliteMutation.error.value, 'Erreur lors du changement de disponibilité.') : ''))
 
-// « Prêt à ouvrir » d'un pack bientôt disponible : prix de vente et produits exigés, carte du site pour information.
-// Clé sous ['packDetails', pack] : rafraîchie avec le prix enregistré ici et avec le Référentiel.
-interface Preparation { prixVente: number | null; nbProduits: number; carteSiteVisible: boolean | null; ouvert: boolean }
-const voirPreparation = computed(() => peutModifierCycle.value && !!data.value?.formule?.bientotDisponible)
+// « Prêt à ouvrir » d'un pack bientôt disponible : prix de vente et produits exigés, carte du site pour information ;
+// état de la carte du site de chaque pack (`carteSite`, absent d'une ancienne API : seule la ligne « Prêt à ouvrir » reste).
+// Clé sous ['packDetails', pack] : rafraîchie avec le prix enregistré ici, l'ouverture et le Référentiel.
+type EtatCarteSite = 'publiee' | 'automatique' | 'masquee' | 'incomplete' | 'fermee'
+interface Preparation {
+  prixVente: number | null; nbProduits: number; carteSiteVisible: boolean | null; ouvert: boolean
+  carteSite?: EtatCarteSite; champsManquants?: string[]
+}
 const { data: preparation, isError: erreurPreparation } = useQuery({
   queryKey: ['packDetails', activePack, 'preparation'],
   queryFn: async () => (await api.get<Preparation>(`/api/admin/formulas/${activePack.value}/preparation`)).data,
-  enabled: voirPreparation,
+  enabled: computed(() => !!data.value?.formule),
 })
+const ETATS_CARTE_SITE: Record<Exclude<EtatCarteSite, 'incomplete'>, string> = {
+  automatique: 'affichée automatiquement',
+  publiee: 'réglée dans Site public',
+  masquee: 'masquée dans Site public',
+  fermee: 'pas de carte tant que le pack n\'est pas ouvert à la commande',
+}
+// '' : état inconnu (ancienne API), la ligne n'est pas affichée
+const carteSite = computed(() => {
+  const p = preparation.value
+  if (p?.carteSite === 'incomplete') return `n'apparaît pas : il manque ${textesManquants(p.champsManquants ?? [])}`
+  return (p?.carteSite && ETATS_CARTE_SITE[p.carteSite]) || ''
+})
+const carteAffichee = computed(() => preparation.value?.carteSite === 'automatique' || preparation.value?.carteSite === 'publiee')
+const peutVoirSite = computed(() => peutLire(authStore.role.value, 'site'))
+
+// « Textes de la carte » (admin) : pack créé dans l'admin, sans carte réglée dans Site public. Les trois cartes du code
+// et les cartes publiées se règlent dans Site public (lien ci-dessus).
+const textesOuverts = ref(false)
+const messageCarte = ref('')
+const textesModifiables = computed(() => estAdmin.value && !!data.value?.formule && !SLUGS_VITRINE.includes(`ahi-${activePack.value}`)
+  && ['automatique', 'incomplete', 'fermee'].includes(preparation.value?.carteSite ?? ''))
+function carteEnregistree(message: string) {
+  textesOuverts.value = false
+  messageCarte.value = message
+}
 const pretAOuvrir = computed(() => !!preparation.value && preparation.value.prixVente !== null && preparation.value.nbProduits > 0)
 // Liste illisible (erreur) : le bouton reste possible, le serveur refuse lui-même un pack incomplet
 const ouvertureBloquee = computed(() => !!data.value?.formule?.bientotDisponible && !erreurPreparation.value && !pretAOuvrir.value)
@@ -439,7 +472,7 @@ const getPeriodText = computed(() => {
                     Aucun produit : <RouterLink :to="`/dashboard/admin/referentiel?pack=${activePack}`" class="underline hover:text-noir">à composer dans le Référentiel</RouterLink>
                   </span>
                 </li>
-                <li v-if="preparation.carteSiteVisible !== null" class="flex items-start gap-1.5">
+                <li v-if="!carteSite && preparation.carteSiteVisible !== null" class="flex items-start gap-1.5">
                   <CheckCircle v-if="preparation.carteSiteVisible" class="w-3.5 h-3.5 shrink-0 mt-px text-foret" aria-hidden="true" />
                   <Info v-else class="w-3.5 h-3.5 shrink-0 mt-px text-gris" aria-hidden="true" />
                   <span v-if="preparation.carteSiteVisible">Carte du site visible</span>
@@ -461,6 +494,35 @@ const getPeriodText = computed(() => {
               <span>{{ data.formule.bientotDisponible ? 'Ouvrir à la commande' : 'Repasser en « bientôt disponible »' }}</span>
             </button>
             <p v-if="erreurDisponibilite" role="alert" class="text-[10px] font-bold text-red-700">{{ erreurDisponibilite }}</p>
+          </div>
+
+          <!-- Carte du site : réglée dans Site public, automatique (pack ouvert sans carte publiée) ou absente -->
+          <div v-if="carteSite" class="border-t border-black/10 pt-3 space-y-1">
+            <p id="carte-site" class="flex items-start gap-1.5 text-[11px]">
+              <CheckCircle v-if="carteAffichee" class="w-3.5 h-3.5 shrink-0 mt-px text-foret" aria-hidden="true" />
+              <AlertCircle v-else-if="preparation?.carteSite === 'incomplete'" class="w-3.5 h-3.5 shrink-0 mt-px text-red-700" aria-hidden="true" />
+              <Info v-else class="w-3.5 h-3.5 shrink-0 mt-px text-gris" aria-hidden="true" />
+              <span><strong class="font-bold">Carte du site :</strong> {{ carteSite }}</span>
+            </p>
+            <p v-if="messageCarte" role="status" class="flex items-start gap-1.5 text-[11px] font-bold text-foret">
+              <CheckCircle class="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /> {{ messageCarte }}
+            </p>
+            <div class="flex flex-wrap items-center gap-x-4">
+              <button
+                v-if="textesModifiables" type="button" :aria-expanded="textesOuverts" aria-controls="textes-carte"
+                class="cursor-pointer inline-flex items-center gap-1.5 min-h-11 text-[11px] font-bold underline underline-offset-2 hover:text-foret"
+                @click="textesOuverts = !textesOuverts; messageCarte = ''"
+              >
+                <PenLine class="w-3.5 h-3.5" aria-hidden="true" /> Textes de la carte
+              </button>
+              <RouterLink v-if="peutVoirSite" to="/dashboard/admin/site?onglet=formules" class="inline-flex items-center min-h-11 text-[11px] font-bold underline underline-offset-2 hover:text-foret">
+                Régler la carte dans Site public
+              </RouterLink>
+            </div>
+            <TextesCarte
+              v-if="textesModifiables && textesOuverts && data?.formule" :key="activePack" :type="activePack" :formule="data.formule"
+              @fermer="textesOuverts = false" @enregistre="carteEnregistree"
+            />
           </div>
 
           <div class="border-t border-black/10 pt-3 space-y-2 text-[11px]">

@@ -7,7 +7,8 @@ const { lirePublies } = require('./SiteController');
 // Valeur estimée de chaque pack, affichée en prix barré sur l'accueil (D-03) :
 // matières aux prix du catalogue × coefficient opérationnel (1,23 dans le référentiel v4).
 // Aucune valeur de repli : sans coefficient ou avec un prix manquant, la valeur reste vide (rien n'est barré).
-// Carte réglée « valeur estimée masquée » dans « Site public » : vide aussi, la valeur ne sort pas du serveur.
+// Carte réglée « valeur estimée masquée » dans « Site public », ou carte automatique (non relue) : vide aussi, la valeur
+// ne sort pas du serveur.
 
 // GET /api/public/formules/valeurs -> { "ahi-essentiel": 17786, ... }
 async function valeursEstimees(req, res) {

@@ -1,15 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   FORMULES, FORMULES_DU_CODE, PRIX_D_APPEL, PRIX_D_APPEL_DU_CODE, TEXTES_FORMULES_DU_CODE, appliquerFormules, composerFormules,
 } from '../formules'
-import { fusionnerTextesFormules, lirePrix, type TexteFormule } from '@/services/valeursSite'
+import { fusionnerTextesFormules, lirePrix, trierParOrdre, type TexteFormule, type TextesFormules } from '@/services/valeursSite'
 import { donneesCommerce } from '@/services/referencement'
 import type { Pack } from '@/services/packs'
 import {
-  PACKS_DU_CODE, champDeLErreur, champsFormules, changements, controlerFormules, formulesAEnvoyer, formulesEnFormulaire, formulesPubliees,
+  PACKS_DU_CODE, champDeLErreur, champsFormules, changements, controlerFormules, formulesAEnvoyer, formulesApresEnvoi, formulesEnFormulaire, formulesPubliees,
+  lireReponseSite,
 } from '@/components/admin/site/champsSite'
+import OngletFormules from '@/components/admin/site/OngletFormules.vue'
 import FormuleCard from '@/components/ui/FormuleCard.vue'
 import HeroSection from '@/components/sections/HeroSection.vue'
 import NosFormules from '@/components/sections/NosFormules.vue'
@@ -374,5 +376,218 @@ describe('onglet Formules de l’admin : une carte par pack', () => {
     expect(champDeLErreur('formules', 'AHI Découverte : niveau de confort, 1, 2 ou 3.', [], PACKS)).toBe('ahi-decouverte.niveau')
     expect(champDeLErreur('formules', 'Essentiel : couleur, savane, foret, marine ou un code #RRGGBB (ex. #1C2E4A).', [], PACKS)).toBe('ahi-essentiel.couleur')
     expect(champDeLErreur('formules', 'Cartes de l\'accueil : au moins une carte doit être affichée (pack actif).', [], PACKS)).toBe('')
+  })
+})
+
+// Carte automatique : pack ouvert à la commande sans carte publiée, composée par le serveur d'après le pack (fictif)
+describe('carte automatique d’un pack ouvert', () => {
+  const AUTO: TexteFormule = {
+    afficher: true, ordre: 99, emoji: '🎓', couleur: 'savane', niveau: 1, cible: '1 étudiant · par mois',
+    accroche: 'Les bases du mois, sans courir au marché.', repas: '20', heures: '2h', foyer: '', recommandee: false, valeurEstimee: false,
+  }
+  const pack = (type: string, nom: string): Pack => ({ type, slug: `ahi-${type}`, nom, statut: 'actif', bientotDisponible: false, ordre: null })
+  const PACKS_AUTO: Pack[] = [...PACKS, pack('etudiant', 'AHI Étudiant')]
+  // Réponse de GET /api/admin/site : Étudiant a sa carte, Découverte n'en a pas (textes manquants)
+  const reponse = () => lireReponseSite({
+    contenus: {}, prix: { ...PRIX, 'ahi-etudiant': 9000 },
+    cartesAuto: { 'ahi-etudiant': { carte: AUTO, manquants: [] }, 'ahi-decouverte': { carte: null, manquants: ['cible', 'emoji'] } },
+  })
+
+  it('sert de valeur par défaut à la carte du pack ; sans changement, rien n’est à publier', () => {
+    const { cartesAuto } = reponse()
+    const avant = formulesPubliees(undefined, PACKS_AUTO, cartesAuto)
+    expect(avant['ahi-etudiant']).toEqual(AUTO)
+    expect(avant['ahi-decouverte']).toMatchObject({ afficher: false, cible: '', emoji: '🌾' }) // Carte nouvelle
+    const f = formulesEnFormulaire(avant)
+    // Laissée telle quelle, elle n'est pas envoyée et reste automatique (Découverte vide ne l'est pas non plus)
+    const envoi = formulesAEnvoyer(f, cartesAuto, avant)
+    expect(Object.keys(envoi)).toEqual(SLUGS)
+    expect(changements(champsFormules(PACKS_AUTO), avant, formulesApresEnvoi(envoi, avant, cartesAuto))).toEqual([])
+    expect(controlerFormules(envoi, PACKS_AUTO)).toBeNull()
+    // Sans état de départ (aperçu de l'onglet), elle compte comme envoyée, 4e
+    expect(formulesAEnvoyer(f, cartesAuto)['ahi-etudiant']).toEqual({ ...AUTO, ordre: 3 })
+  })
+
+  it('une carte publiée l’emporte, même masquée', () => {
+    const publie = { valeurs: { ...publies(), 'ahi-etudiant': { ...AUTO, afficher: false, emoji: '📚' } }, updatedAt: '', versions: [] }
+    expect(formulesPubliees(publie, PACKS_AUTO, reponse().cartesAuto)['ahi-etudiant']).toMatchObject({ afficher: false, emoji: '📚' })
+  })
+
+  it('lit prudemment la réponse : réglage mal formé remplacé, entrée illisible ignorée', () => {
+    const { cartesAuto } = lireReponseSite({ cartesAuto: { 'ahi-etudiant': { carte: { ...AUTO, niveau: 7 }, manquants: ['cible', 3] }, 'ahi-x': 'non' } })
+    expect(Object.keys(cartesAuto)).toEqual(['ahi-etudiant'])
+    expect(cartesAuto['ahi-etudiant']).toMatchObject({ carte: { niveau: 1, emoji: '🎓' }, manquants: ['cible'] })
+    expect(lireReponseSite(undefined).cartesAuto).toEqual({})
+  })
+
+  it('onglet Formules : mention de la carte automatique, et ce qui manque à un pack incomplet', () => {
+    const { cartesAuto, prix } = reponse()
+    const onglet = mount(OngletFormules, {
+      props: { textes: formulesEnFormulaire(formulesPubliees(undefined, PACKS_AUTO, cartesAuto)), packs: PACKS_AUTO, prix, cartesAuto, erreur: { champ: '', message: '' } },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    expect(onglet.get('#carte-auto-ahi-etudiant').text()).toBe(
+      'Carte automatique, créée d\'après le pack. Elle est déjà sur le site. Modifiez-la et publiez pour la régler vous-même.',
+    )
+    expect(onglet.get('#carte-auto-ahi-decouverte').text()).toBe(
+      'Ce pack est ouvert à la commande, mais sa carte n\'apparaît pas : il manque la cible et l\'emoji (à compléter ici ou dans Formules et prix).',
+    )
+    expect(onglet.find('#carte-auto-ahi-essentiel').exists()).toBe(false)
+    // Carte automatique affichée : réglages ouverts, aperçu avec le prix de la base
+    expect((onglet.get('#champ-site-ahi-etudiant-afficher').element as HTMLInputElement).checked).toBe(true)
+    expect((onglet.get('#champ-site-ahi-etudiant-repas').element as HTMLInputElement).value).toBe('20')
+  })
+
+  it('site public : la carte reçue avec son nom, son prix et ses quatre textes s’affiche en dernier', () => {
+    const noms = { ...NOMS, 'ahi-etudiant': 'AHI Étudiant' }
+    const prix = { ...PRIX, 'ahi-etudiant': 9000 }
+    // Rien de publié : le serveur n'envoie que la carte automatique
+    for (const textes of [{ 'ahi-etudiant': AUTO }, { ...publies(), 'ahi-etudiant': AUTO }]) {
+      const cartes = composerFormules(textes, prix, noms)
+      expect(slugs(cartes)).toEqual([...SLUGS, 'ahi-etudiant'])
+      expect(cartes[3]).toEqual({
+        slug: 'ahi-etudiant', nom: 'AHI ÉTUDIANT', emoji: '🎓', couleur: 'savane', niveau: 1, ordre: 99, cible: AUTO.cible,
+        accroche: AUTO.accroche, repas: '20', heures: '2h', prix: 9000, foyer: '', recommandee: false,
+      })
+    }
+  })
+})
+
+// Deux cartes automatiques complètes (packs fictifs) : seule une carte modifiée ou déplacée est envoyée, les autres
+// restent automatiques (le site les range après les cartes publiées, dans l'ordre des packs)
+describe('cartes automatiques complètes laissées telles quelles', () => {
+  const pack = (type: string, nom: string): Pack => ({ type, slug: `ahi-${type}`, nom, statut: 'actif', bientotDisponible: false, ordre: null })
+  const PACKS_2: Pack[] = [...PACKS_DU_CODE, pack('etudiant', 'AHI Étudiant'), pack('solo', 'AHI Solo')]
+  const ETUDIANT: TexteFormule = {
+    afficher: true, ordre: 99, emoji: '🎓', couleur: 'savane', niveau: 1, cible: '1 étudiant · par mois',
+    accroche: 'Les bases du mois, sans courir au marché.', repas: '20', heures: '2h', foyer: '', recommandee: false, valeurEstimee: false,
+  }
+  const SOLO: TexteFormule = { ...ETUDIANT, emoji: '🧺', cible: '1 personne · par mois', accroche: 'Le mois d\'une personne seule.', repas: '25' }
+  const { cartesAuto } = lireReponseSite({ cartesAuto: { 'ahi-etudiant': { carte: ETUDIANT, manquants: [] }, 'ahi-solo': { carte: SOLO, manquants: [] } } })
+  const avant = formulesPubliees(undefined, PACKS_2, cartesAuto)
+  const formulaire = () => formulesEnFormulaire(avant)
+  const envoyer = (f: TextesFormules) => formulesAEnvoyer(f, cartesAuto, avant)
+  // Fenêtre « ce qui change », comme l'écran Site public
+  const liste = (f: TextesFormules) => changements(champsFormules(PACKS_2), avant, formulesApresEnvoi(envoyer(f), avant, cartesAuto))
+  const echanger = (f: TextesFormules, a: string, b: string) => { [f[a]!.ordre, f[b]!.ordre] = [f[b]!.ordre, f[a]!.ordre] }
+
+  it('une autre carte modifiée : elles ne sont pas envoyées et restent automatiques ; sans changement, rien à publier', () => {
+    const f = formulaire()
+    expect(trierParOrdre(f)).toEqual([...SLUGS, 'ahi-etudiant', 'ahi-solo'])
+    expect(liste(f)).toEqual([])
+    f['ahi-essentiel']!.accroche = 'Une autre accroche.'
+    expect(Object.keys(envoyer(f))).toEqual(SLUGS)
+    expect(liste(f).map(c => c.libelle)).toEqual(['Essentiel : accroche'])
+    expect(controlerFormules(envoyer(f), PACKS_2)).toBeNull()
+  })
+
+  it('modifiée, elle est envoyée ; la carte automatique placée avant elle aussi, pour garder sa place', () => {
+    const f = formulaire()
+    f['ahi-etudiant']!.accroche = 'Tout le mois, sans courir.'
+    expect(Object.keys(envoyer(f))).toEqual([...SLUGS, 'ahi-etudiant']) // Solo reste automatique, après elle
+    expect(envoyer(f)['ahi-etudiant']).toEqual({ ...ETUDIANT, ordre: 3, accroche: 'Tout le mois, sans courir.' })
+    expect(liste(f).map(c => c.libelle)).toEqual(['Étudiant : accroche'])
+    // Envoyée seule, Solo passerait devant Étudiant restée automatique : Étudiant part aussi, inchangée
+    const g = formulaire()
+    g['ahi-solo']!.accroche = 'Le mois, en solo.'
+    expect(envoyer(g)).toMatchObject({ 'ahi-etudiant': { ...ETUDIANT, ordre: 3 }, 'ahi-solo': { ordre: 4, accroche: 'Le mois, en solo.' } })
+    expect(liste(g).map(c => c.libelle)).toEqual(['Solo : accroche'])
+  })
+
+  it('déplacée, elle est envoyée avec sa nouvelle place', () => {
+    const f = formulaire()
+    echanger(f, 'ahi-etudiant', 'ahi-solo') // Solo monte d'une place
+    expect(envoyer(f)).toMatchObject({ 'ahi-solo': { ordre: 3 }, 'ahi-etudiant': { ordre: 4 } })
+    expect(liste(f)).toEqual([
+      { libelle: 'Étudiant : ordre', avant: '4e place', apres: '5e place' },
+      { libelle: 'Solo : ordre', avant: '5e place', apres: '4e place' },
+    ])
+    const g = formulaire()
+    echanger(g, 'ahi-confort', 'ahi-etudiant') // Confort descend après Étudiant ; Solo reste automatique, en dernier
+    expect(Object.keys(envoyer(g))).toEqual(['ahi-essentiel', 'ahi-equilibre', 'ahi-etudiant', 'ahi-confort'])
+    expect(liste(g).map(c => c.libelle)).toEqual(['Confort : ordre', 'Étudiant : ordre'])
+  })
+
+  it('modifiée puis remise comme avant, ou déplacée puis remise à sa place : elle n’est pas envoyée', () => {
+    const f = formulaire()
+    f['ahi-essentiel']!.accroche = 'Une autre accroche.'
+    f['ahi-etudiant']!.accroche = 'Autre chose.'
+    f['ahi-etudiant']!.accroche = ` ${ETUDIANT.accroche}  ` // Espaces retirées à l'envoi : le même texte
+    f['ahi-solo']!.afficher = false
+    f['ahi-solo']!.afficher = true
+    echanger(f, 'ahi-etudiant', 'ahi-solo')
+    echanger(f, 'ahi-etudiant', 'ahi-solo')
+    expect(Object.keys(envoyer(f))).toEqual(SLUGS)
+    expect(liste(f).map(c => c.libelle)).toEqual(['Essentiel : accroche'])
+  })
+
+  const NOMS: Record<string, string> = { 'ahi-essentiel': 'Essentiel', 'ahi-equilibre': 'Équilibré', 'ahi-confort': 'Confort' }
+  it('seules les cartes automatiques restent affichées : elles sont envoyées, le serveur exigeant une carte affichée', () => {
+    const f = formulaire()
+    for (const slug of SLUGS) f[slug]!.afficher = false
+    expect(Object.keys(envoyer(f))).toEqual([...SLUGS, 'ahi-etudiant', 'ahi-solo'])
+    expect(controlerFormules(envoyer(f), PACKS_2)).toBeNull()
+    // Masquer les trois cartes du code fait monter les cartes automatiques, qui restent telles quelles
+    expect(liste(f).map(c => c.libelle)).toEqual([
+      ...SLUGS.flatMap(s => [`${NOMS[s]} : afficher`, `${NOMS[s]} : ordre`]), 'Étudiant : ordre', 'Solo : ordre',
+      'Formule recommandée', // L'Équilibré, masqué, n'est plus mis en avant
+    ])
+  })
+})
+
+// Carte automatique incomplète : le serveur envoie aussi son brouillon (textes connus du pack, réglages par défaut)
+describe('brouillon d’une carte automatique incomplète', () => {
+  const pack = (type: string, nom: string): Pack => ({ type, slug: `ahi-${type}`, nom, statut: 'actif', bientotDisponible: false, ordre: null })
+  const PACKS_B: Pack[] = [...PACKS_DU_CODE, pack('etudiant', 'AHI Étudiant')]
+  const BROUILLON = {
+    afficher: true, ordre: 99, emoji: '🎓', couleur: 'savane', niveau: 1, cible: '1 étudiant · par mois',
+    accroche: '', repas: '20', heures: '', foyer: '', recommandee: false, valeurEstimee: false,
+  }
+  const { cartesAuto, prix } = lireReponseSite({
+    contenus: {}, prix: { ...PRIX, 'ahi-etudiant': 9000 },
+    cartesAuto: { 'ahi-etudiant': { carte: null, manquants: ['accroche', 'heures'], brouillon: BROUILLON } },
+  })
+  const formulaire = () => formulesEnFormulaire(formulesPubliees(undefined, PACKS_B, cartesAuto))
+
+  it('pré-remplit la carte avec le brouillon, masquée comme sur le site', () => {
+    expect(cartesAuto['ahi-etudiant']!.brouillon).toEqual({ ...BROUILLON, afficher: false })
+    expect(formulaire()['ahi-etudiant']).toEqual({ ...BROUILLON, afficher: false, ordre: 3 })
+  })
+
+  it('laissé tel quel, il n’est pas envoyé et ne compte pas comme un changement', () => {
+    const avant = formulesPubliees(undefined, PACKS_B, cartesAuto)
+    const f = formulaire()
+    f['ahi-essentiel']!.accroche = 'Une autre accroche.'
+    const envoi = formulesAEnvoyer(f, cartesAuto)
+    expect(Object.keys(envoi)).toEqual(SLUGS)
+    expect(controlerFormules(envoi, PACKS_B)).toBeNull()
+    const liste = changements(champsFormules(PACKS_B), avant, formulesApresEnvoi(envoi, avant, cartesAuto))
+    expect(liste.map(c => c.libelle)).toEqual(['Essentiel : accroche'])
+  })
+
+  it('complété et affiché, il est envoyé ; à moitié rempli, les textes manquants sont signalés', () => {
+    const f = formulaire()
+    Object.assign(f['ahi-etudiant']!, { accroche: 'Les bases du mois.', afficher: true })
+    expect(controlerFormules(formulesAEnvoyer(f, cartesAuto), PACKS_B)).toEqual({ champ: 'ahi-etudiant.heures', message: 'Étudiant : heures : obligatoire.' })
+    f['ahi-etudiant']!.heures = '2h'
+    const envoi = formulesAEnvoyer(f, cartesAuto)
+    expect(envoi['ahi-etudiant']).toMatchObject({ afficher: true, cible: '1 étudiant · par mois', accroche: 'Les bases du mois.', repas: '20', heures: '2h' })
+    expect(controlerFormules(envoi, PACKS_B)).toBeNull()
+  })
+
+  it('onglet Formules : carte dépliée, textes du pack repris, champs manquants marqués « À compléter »', async () => {
+    const onglet = mount(OngletFormules, {
+      props: { textes: formulaire(), packs: PACKS_B, prix, cartesAuto, erreur: { champ: '', message: '' } },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    expect(onglet.get('#carte-auto-ahi-etudiant').text()).toContain('il manque l\'accroche et les heures')
+    expect((onglet.get('#champ-site-ahi-etudiant-cible').element as HTMLInputElement).value).toBe('1 étudiant · par mois')
+    const aide = (champ: string) => onglet.get(`#aide-${champ}-ahi-etudiant`).text()
+    expect(aide('accroche')).toContain('À compléter.')
+    expect(aide('heures')).toContain('À compléter.')
+    expect(aide('cible')).not.toContain('À compléter.')
+    expect(aide('repas')).not.toContain('À compléter.')
+    await onglet.get('#champ-site-ahi-etudiant-accroche').setValue('Les bases du mois.')
+    expect(aide('accroche')).not.toContain('À compléter.')
   })
 })

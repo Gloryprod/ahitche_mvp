@@ -12,7 +12,7 @@ import { nomPack, type Pack } from '@/services/packs'
 import {
   BANDEAU_VIDE, annonceLivraison, copierInfos, formaterHoraires, formaterNumero, fusionnerInfos, normaliserNumero,
   JOURS_SEMAINE, REGLES_FORMULE, fusionnerTextesFormules, lirePrix,
-  CARTE_NOUVELLE, emojiValide, estTheme, trierParOrdre, type CouleurFormule, type TexteFormule, type ThemeFormule,
+  CARTE_NOUVELLE, emojiValide, estObjet, estTheme, trierParOrdre, type CouleurFormule, type TexteFormule, type ThemeFormule,
   ICONES_ACTUALITE, ID_CONTENU, VARIABLES_TEXTE, REGLES_ACTUALITE, REGLES_FAQ, accoladeInconnue, fusionnerActualites, fusionnerFaq, lienActualiteValide,
   lienFaqValide,
   EMPLACEMENTS_FRISE, PUBLIC_ID_SITE, REGLES_PHOTO, REGLES_TEMOIGNAGE, fusionnerPhotos, fusionnerTemoignages, jourCotonou, noteValide,
@@ -34,17 +34,44 @@ export interface ContenusSite {
   photos: ContenuEcran<PhotosSite> | null
   temoignages: ContenuEcran<TemoignageSite[]> | null
 }
-// Réponse de GET /api/admin/site : contenus publiés et prix de vente de la base (lecture seule ici, lot B ; les trois
-// cartes du code, et chaque autre pack dont le serveur donne le prix)
-export interface ReponseSite { contenus: ContenusSite; prix: PrixSite }
+// Carte automatique d'un pack ouvert à la commande sans carte publiée : composée par le serveur d'après le pack et
+// déjà sur le site ; `carte` null si un texte manque au pack (`manquants` : « cible », « accroche », « repas »,
+// « heures »). `brouillon` : la même avec les textes connus du pack, masquée (le site ne l'affiche pas), point de
+// départ de l'onglet quand `carte` manque.
+export interface CarteAuto { carte: TexteFormule | null; manquants: string[]; brouillon: TexteFormule | null }
+export type CartesAuto = Record<string, CarteAuto>
 
-export const lireReponseSite = (d: { contenus?: Partial<ContenusSite>; prix?: unknown } | undefined): ReponseSite => ({
+// Réponse de GET /api/admin/site : contenus publiés, prix de vente de la base (lecture seule ici, lot B ; les trois
+// cartes du code, et chaque autre pack dont le serveur donne le prix) et cartes automatiques
+export interface ReponseSite { contenus: ContenusSite; prix: PrixSite; cartesAuto: CartesAuto }
+
+// Lecture prudente : un réglage mal formé de la carte prend celui d'une carte nouvelle
+const lireCarte = (slug: string, v: unknown) => (estObjet(v) ? fusionnerTextesFormules({}, { [slug]: v }, [slug])[slug]! : null)
+const lireCartesAuto = (recu: unknown): CartesAuto => Object.fromEntries(Object.entries(estObjet(recu) ? recu : {})
+  .filter((e): e is [string, Record<string, unknown>] => estObjet(e[1]))
+  .map(([slug, a]) => {
+    const brouillon = lireCarte(slug, a.brouillon)
+    return [slug, {
+      carte: lireCarte(slug, a.carte),
+      manquants: Array.isArray(a.manquants) ? a.manquants.filter((m): m is string => typeof m === 'string') : [],
+      brouillon: brouillon && { ...brouillon, afficher: false, recommandee: false },
+    }]
+  }))
+
+// Brouillons des cartes automatiques incomplètes, et cartes automatiques complètes (celles du site), par slug
+const brouillonsDe = (auto: CartesAuto): TextesFormules =>
+  Object.fromEntries(Object.entries(auto).flatMap(([slug, a]) => (!a.carte && a.brouillon ? [[slug, a.brouillon]] : [])))
+export const cartesAutoCompletes = (auto: CartesAuto): TextesFormules =>
+  Object.fromEntries(Object.entries(auto).flatMap(([slug, a]) => (a.carte ? [[slug, a.carte]] : [])))
+
+export const lireReponseSite = (d: { contenus?: Partial<ContenusSite>; prix?: unknown; cartesAuto?: unknown } | undefined): ReponseSite => ({
   contenus: {
     infos: d?.contenus?.infos ?? null, bandeau: d?.contenus?.bandeau ?? null, formules: d?.contenus?.formules ?? null,
     faq: d?.contenus?.faq ?? null, actualites: d?.contenus?.actualites ?? null,
     photos: d?.contenus?.photos ?? null, temoignages: d?.contenus?.temoignages ?? null,
   },
   prix: lirePrix([...new Set([...SLUGS_VITRINE, ...Object.keys(typeof d?.prix === 'object' && d.prix ? d.prix : {})])], d?.prix),
+  cartesAuto: lireCartesAuto(d?.cartesAuto),
 })
 
 export const TITRES_CONTENUS: Record<CleContenu, string> = {
@@ -220,9 +247,18 @@ export function bandeauPublie(contenu: ContenusSite['bandeau'] | undefined): Ban
   }
 }
 
-// Réglages du site pour chaque pack (`packs` : ceux de la base ; sans packs, les cartes du code puis les autres publiées)
-export const formulesPubliees = (contenu: ContenusSite['formules'] | undefined, packs?: readonly Pack[]): TextesFormules =>
-  fusionnerTextesFormules(TEXTES_FORMULES_DU_CODE, contenu?.valeurs, packs?.map(p => p.slug))
+// Réglages du site pour chaque pack (`packs` : ceux de la base ; sans packs, les cartes du code puis les autres publiées).
+// Sans carte publiée, un pack part de sa carte automatique (celle du site), ou de son brouillon masqué si elle est
+// incomplète, sinon de CARTE_NOUVELLE.
+export const formulesPubliees = (contenu: ContenusSite['formules'] | undefined, packs?: readonly Pack[], auto: CartesAuto = {}): TextesFormules =>
+  fusionnerTextesFormules({ ...brouillonsDe(auto), ...cartesAutoCompletes(auto), ...TEXTES_FORMULES_DU_CODE }, contenu?.valeurs, packs?.map(p => p.slug))
+
+// Cartes du site après l'envoi, pour « ce qui change » : une carte automatique non envoyée reste celle du site avant
+// l'envoi (`avant`, formulesPubliees) : la carte composée par le serveur, ou le brouillon masqué d'une carte incomplète
+export const formulesApresEnvoi = (envoi: TextesFormules, avant: TextesFormules, auto: CartesAuto): TextesFormules => ({
+  ...Object.fromEntries(Object.keys(avant).filter(slug => auto[slug] && !envoi[slug]).map(slug => [slug, avant[slug]!])),
+  ...envoi,
+})
 
 // Formulaire : cartes rangées et numérotées 0, 1, 2… (les flèches échangent deux places)
 export const formulesEnFormulaire = (t: TextesFormules): TextesFormules =>
@@ -258,19 +294,45 @@ export function bandeauAEnvoyer(f: BandeauSite): BandeauSite {
 
 const sansTexte = (t: TexteFormule) => ![t.cible, t.accroche, t.repas, t.heures].some(x => nettoyer(x))
 
+// Carte telle qu'envoyée, à la place `ordre` : textes nettoyés, couleur libre en capitales, recommandée seulement affichée
+const carteNettoyee = (t: TexteFormule, ordre: number): TexteFormule => ({
+  afficher: t.afficher, ordre, emoji: t.emoji.trim(), couleur: (estTheme(t.couleur) ? t.couleur : t.couleur.toUpperCase()) as CouleurFormule,
+  niveau: t.niveau, cible: nettoyer(t.cible), accroche: nettoyer(t.accroche), repas: nettoyer(t.repas), heures: nettoyer(t.heures),
+  foyer: t.foyer, recommandee: t.recommandee && t.afficher, valeurEstimee: t.valeurEstimee,
+})
+// Mêmes réglages et mêmes textes une fois nettoyés (la place se compare à part)
+const memeCarte = (t: TexteFormule, modele: TexteFormule) => {
+  const a = carteNettoyee(t, 0)
+  const b = carteNettoyee(modele, 0)
+  return (Object.keys(a) as (keyof TexteFormule)[]).every(k => a[k] === b[k])
+}
+
 // Réglages complets de chaque carte, dans l'ordre (numérotée 0, 1, 2…), textes nettoyés et couleur libre en capitales.
 // Le serveur exige les quatre textes de chaque carte envoyée : la carte masquée d'un pack créé, encore sans aucun
-// texte, n'est pas envoyée (elle reste sans publication). Une carte masquée n'est jamais la recommandée.
-export function formulesAEnvoyer(f: TextesFormules): TextesFormules {
-  const envoyees = trierParOrdre(f).filter(slug => estCarteDuCode(slug) || f[slug]!.afficher || !sansTexte(f[slug]!))
-  return Object.fromEntries(envoyees.map((slug, ordre) => {
+// texte, n'est pas envoyée (elle reste sans publication). Une carte automatique (`auto`) laissée telle quelle ne l'est
+// pas non plus et reste automatique : le brouillon masqué d'une carte incomplète, ou la carte complète restée à sa
+// place de départ (`depart` : cartes du site d'où part le formulaire ; sans lui, elle est envoyée) et suivie d'aucune
+// carte affichée envoyée, car le site range les cartes automatiques après les cartes publiées. Une carte masquée
+// n'est jamais la recommandée.
+export function formulesAEnvoyer(f: TextesFormules, auto: CartesAuto = {}, depart?: TextesFormules): TextesFormules {
+  const places = trierParOrdre(f)
+  const placesDeDepart = depart ? trierParOrdre(depart) : []
+  const envoyees: string[] = []
+  let enFin = true // Aucune carte affichée envoyée après celle-ci
+  for (let i = places.length - 1; i >= 0; i--) {
+    const slug = places[i]!
     const t = f[slug]!
-    return [slug, {
-      afficher: t.afficher, ordre, emoji: t.emoji.trim(), couleur: (estTheme(t.couleur) ? t.couleur : t.couleur.toUpperCase()) as CouleurFormule,
-      niveau: t.niveau, cible: nettoyer(t.cible), accroche: nettoyer(t.accroche), repas: nettoyer(t.repas), heures: nettoyer(t.heures),
-      foyer: t.foyer, recommandee: t.recommandee && t.afficher, valeurEstimee: t.valeurEstimee,
-    } satisfies TexteFormule]
-  }))
+    const a = auto[slug]
+    const telleQuelle = !!a && (a.carte
+      ? enFin && placesDeDepart[i] === slug && memeCarte(t, a.carte)
+      : !!a.brouillon && memeCarte(t, a.brouillon))
+    if (telleQuelle || (!estCarteDuCode(slug) && !t.afficher && sansTexte(t))) continue
+    envoyees.unshift(slug)
+    if (t.afficher) enFin = false
+  }
+  // Le serveur veut au moins une carte affichée dans l'envoi : si seules des cartes automatiques le sont, elles partent
+  if (depart && !envoyees.some(slug => f[slug]!.afficher)) return formulesAEnvoyer(f, auto)
+  return Object.fromEntries(envoyees.map((slug, ordre) => [slug, carteNettoyee(f[slug]!, ordre)]))
 }
 
 // Contrôle simple avant l'envoi, avec les messages du serveur (« Essentiel : accroche : 120 caractères au plus. »)

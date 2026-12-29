@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const ContenuSite = require('../../models/contenuSite');
-const { CONTENUS, CLES, cartesAffichees } = require('../../services/contenuSiteService');
+const { CONTENUS, CLES, cartesAffichees, publicationEffective, detailsPacks } = require('../../services/contenuSiteService');
 const { prixVitrine } = require('../../services/formuleService');
 const { listerPacks } = require('../../services/packService');
 const { texteLlms } = require('../../services/llmsService');
@@ -15,9 +15,14 @@ const { texteLlms } = require('../../services/llmsService');
 // Téléphone : une publication apparaît en 1 minute (6 au plus si la réponse en cache est resservie pendant l'actualisation)
 const CACHE_SITE = 'public, max-age=60, stale-while-revalidate=300';
 
-// Valeurs publiées des clés demandées, en une requête : { cle: valeurs | null } (null : jamais publié ou illisible)
+// Valeurs publiées des clés demandées, en une requête : { cle: valeurs | null } (null : jamais publié ou illisible).
+// « formules » : publication effective, avec les cartes automatiques des packs ouverts à la commande
+// (contenuSiteService.publicationEffective) ; null seulement sans publication ni carte automatique.
 async function lirePublies(cles, maintenant = new Date()) {
-  const docs = await ContenuSite.find({ cle: { $in: cles } }).select('cle valeurs').lean();
+  const [docs, packs] = await Promise.all([
+    ContenuSite.find({ cle: { $in: cles } }).select('cle valeurs').lean(),
+    cles.includes('formules') ? detailsPacks() : null,
+  ]);
   const publies = {};
   for (const cle of cles) {
     const def = CONTENUS[cle];
@@ -28,6 +33,7 @@ async function lirePublies(cles, maintenant = new Date()) {
     if (erreur) { console.error(`Contenu du site « ${cle} » illisible, valeurs du code gardées :`, erreur); continue; }
     publies[cle] = def.publier ? def.publier(valeurs, maintenant) : valeurs;
   }
+  if (packs) publies.formules = publicationEffective(publies.formules, packs);
   return publies;
 }
 

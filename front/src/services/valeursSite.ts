@@ -117,7 +117,7 @@ export function horairesGoogle(horaires: Horaires) {
 export const annonceLivraison = (joursLivraison: string) => (joursLivraison ? `Livraison ${joursLivraison}` : 'Livraison à jour fixe')
 
 // --- Lecture prudente de la réponse du serveur : un champ absent ou mal formé garde la valeur par défaut ---
-const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+export const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const texte = (v: unknown, defaut: string) => (typeof v === 'string' ? v : defaut)
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/
 

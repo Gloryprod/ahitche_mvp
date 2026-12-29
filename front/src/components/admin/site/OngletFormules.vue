@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ChevronDown, ChevronUp, Tags } from 'lucide-vue-next'
+import { AlertCircle, ChevronDown, ChevronUp, Sparkles, Tags } from 'lucide-vue-next'
 import FormuleCard from '@/components/ui/FormuleCard.vue'
 import { FORMULES_DU_CODE, TAILLES_FOYER, formaterPrix, type FormuleVitrine } from '@/config/formules'
 import {
@@ -9,17 +9,19 @@ import {
   type ThemeFormule,
 } from '@/services/valeursSite'
 import { BLANC, contraste, contrasteTexte } from '@/services/couleurs'
-import type { Pack } from '@/services/packs'
-import { NOMS_THEMES, formulesAEnvoyer, nomCourt, nomSurLaCarte } from './champsSite'
+import { textesManquants, type Pack } from '@/services/packs'
+import { NOMS_THEMES, formulesAEnvoyer, nomCourt, nomSurLaCarte, type CartesAuto } from './champsSite'
 
 // Onglet « Formules » de l'écran « Site public » : une carte par pack de la base, dans l'ordre de l'accueil
 // (affichage, ordre, emoji, couleur, niveau, textes, foyer), prix de vente en lecture (il se modifie dans
 // « Formules et prix »), aperçu avec la vraie carte du site et choix de la formule recommandée.
+// Un pack ouvert à la commande sans carte publiée part de sa carte automatique (mention en tête de la carte).
 // Publication, confirmation et historique : SitePublic.vue.
 const textes = defineModel<TextesFormules>('textes', { required: true })
 const props = defineProps<{
   packs: readonly Pack[] // Packs de la base, une carte chacun (clés de `textes`)
   prix: PrixSite // Prix de vente de la base par slug ; null ou absent : celui du code, sinon inconnu ici
+  cartesAuto: CartesAuto // Packs ouverts à la commande sans carte publiée (GET /api/admin/site)
   erreur: { champ: string; message: string }
 }>()
 
@@ -62,7 +64,8 @@ async function deplacer(slug: string, sens: -1 | 1) {
   ;(memeFleche && !memeFleche.disabled ? memeFleche : fleche(sens < 0 ? 'descendre' : 'monter'))?.focus()
 }
 
-// Carte masquée : réglages repliés, à déplier pour la préparer ; dépliée d'office si une erreur la concerne
+// Carte masquée : réglages repliés, à déplier pour la préparer ; dépliée d'office si une erreur la concerne, ou si
+// c'est le brouillon d'une carte automatique incomplète (textes à compléter)
 const depliees = reactive(new Set<string>())
 const ouverte = (slug: string) => textes.value[slug]!.afficher || depliees.has(slug)
 const basculer = (slug: string) => (depliees.has(slug) ? depliees.delete(slug) : depliees.add(slug))
@@ -70,6 +73,12 @@ watch(() => props.erreur.champ, champ => {
   const slug = champ.split('.')[0]
   if (slug && textes.value[slug]) depliees.add(slug)
 })
+watch(() => props.cartesAuto, auto => {
+  for (const [slug, a] of Object.entries(auto)) if (!a.carte) depliees.add(slug)
+}, { immediate: true })
+// Texte qui manque au pack et encore vide ici : signalé sous le champ
+const aCompleter = (slug: string, champ: 'cible' | 'accroche' | 'repas' | 'heures') =>
+  !props.cartesAuto[slug]?.carte && !!props.cartesAuto[slug]?.manquants.includes(champ) && !textes.value[slug]![champ].trim()
 
 // Couleur : trois thèmes prêts à l'emploi, ou une couleur libre (le texte de l'en-tête suit le meilleur contraste)
 const PASTILLES: Record<ThemeFormule, string> = { savane: 'bg-savane/10 ring-1 ring-savane/40', foret: 'bg-foret', marine: 'bg-marine' }
@@ -87,7 +96,7 @@ function alerteCouleur(c: CouleurFormule): string {
 
 // Aperçu : la carte du site avec les valeurs nettoyées comme à l'envoi et le prix que le site affichera.
 // Sans prix connu ici (pack créé : il vient de « Formules et prix »), l'en-tête seulement.
-const envoi = computed(() => formulesAEnvoyer(textes.value))
+const envoi = computed(() => formulesAEnvoyer(textes.value, props.cartesAuto))
 const prixDuCode = (slug: string) => FORMULES_DU_CODE.find(f => f.slug === slug)?.prix ?? null
 const prixAffiche = (slug: string) => props.prix[slug] ?? prixDuCode(slug)
 const apercu = (slug: string): FormuleVitrine => {
@@ -151,6 +160,19 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
         </div>
       </div>
       <p v-if="erreurDe(`${slug}.ordre`)" :id="`${idChamp(`${slug}.ordre`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.ordre`) }}</p>
+
+      <!-- Pack ouvert à la commande sans carte publiée : carte automatique du serveur, ou ce qui lui manque -->
+      <p v-if="cartesAuto[slug]?.carte" :id="`carte-auto-${slug}`" class="flex items-start gap-2 p-3 rounded-xl bg-creme text-xs text-noir">
+        <Sparkles class="w-4 h-4 shrink-0 text-foret" aria-hidden="true" />
+        <span>Carte automatique, créée d'après le pack. Elle est déjà sur le site. Modifiez-la et publiez pour la régler vous-même.</span>
+      </p>
+      <p v-else-if="cartesAuto[slug]" :id="`carte-auto-${slug}`" class="flex items-start gap-2 p-3 rounded-xl bg-or/15 text-xs text-noir">
+        <AlertCircle class="w-4 h-4 shrink-0 text-red-700" aria-hidden="true" />
+        <span>
+          Ce pack est ouvert à la commande, mais sa carte n'apparaît pas : il manque {{ textesManquants(cartesAuto[slug]!.manquants) }}
+          (à compléter ici ou dans <RouterLink :to="{ name: 'formulas-page' }" class="font-bold text-foret underline underline-offset-2 hover:text-savane">Formules et prix</RouterLink>).
+        </span>
+      </p>
 
       <label :for="idChamp(`${slug}.afficher`)" class="flex items-center gap-3 min-h-11 p-3 rounded-xl border cursor-pointer text-sm font-semibold text-noir" :class="textes[slug]!.afficher ? 'border-foret bg-foret/5' : 'border-creme2 bg-white'">
         <input :id="idChamp(`${slug}.afficher`)" v-model="textes[slug]!.afficher" type="checkbox" class="w-5 h-5 accent-foret" v-bind="attributsErreur(`${slug}.afficher`, `aide-afficher-${slug}`)" />
@@ -252,14 +274,14 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
           <div>
             <label :for="idChamp(`${slug}.cible`)" :class="etiquette">Cible *</label>
             <input :id="idChamp(`${slug}.cible`)" v-model="textes[slug]!.cible" type="text" required :maxlength="REGLES_FORMULE.cible.max" autocomplete="off" placeholder="1 personne · par mois" :class="champ" v-bind="attributsErreur(`${slug}.cible`, `aide-cible-${slug}`)" />
-            <p :id="`aide-cible-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span>Sous le nom de la formule.</span><span class="shrink-0">{{ textes[slug]!.cible.length }}/{{ REGLES_FORMULE.cible.max }}</span></p>
+            <p :id="`aide-cible-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span><strong v-if="aCompleter(slug, 'cible')" class="text-red-700">À compléter. </strong>Sous le nom de la formule.</span><span class="shrink-0">{{ textes[slug]!.cible.length }}/{{ REGLES_FORMULE.cible.max }}</span></p>
             <p v-if="erreurDe(`${slug}.cible`)" :id="`${idChamp(`${slug}.cible`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.cible`) }}</p>
           </div>
 
           <div>
             <label :for="idChamp(`${slug}.accroche`)" :class="etiquette">Accroche *</label>
             <input :id="idChamp(`${slug}.accroche`)" v-model="textes[slug]!.accroche" type="text" required :maxlength="REGLES_FORMULE.accroche.max" autocomplete="off" :class="champ" v-bind="attributsErreur(`${slug}.accroche`, `aide-accroche-${slug}`)" />
-            <p :id="`aide-accroche-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span>Entre guillemets sur la carte.</span><span class="shrink-0">{{ textes[slug]!.accroche.length }}/{{ REGLES_FORMULE.accroche.max }}</span></p>
+            <p :id="`aide-accroche-${slug}`" class="mt-1 text-xs flex justify-between gap-2"><span><strong v-if="aCompleter(slug, 'accroche')" class="text-red-700">À compléter. </strong>Entre guillemets sur la carte.</span><span class="shrink-0">{{ textes[slug]!.accroche.length }}/{{ REGLES_FORMULE.accroche.max }}</span></p>
             <p v-if="erreurDe(`${slug}.accroche`)" :id="`${idChamp(`${slug}.accroche`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${slug}.accroche`) }}</p>
           </div>
 
@@ -267,12 +289,12 @@ const fleche = 'cursor-pointer inline-flex items-center justify-center w-11 h-11
             <div class="min-w-0">
               <label :for="idChamp(`${slug}.repas`)" :class="etiquette">Repas *</label>
               <input :id="idChamp(`${slug}.repas`)" v-model="textes[slug]!.repas" type="text" required :maxlength="REGLES_FORMULE.repas.max" autocomplete="off" placeholder="20–30" :class="champ" v-bind="attributsErreur(`${slug}.repas`, `aide-repas-${slug}`)" />
-              <p :id="`aide-repas-${slug}`" class="mt-1 text-xs">« repas possibles »</p>
+              <p :id="`aide-repas-${slug}`" class="mt-1 text-xs"><strong v-if="aCompleter(slug, 'repas')" class="text-red-700">À compléter. </strong>« repas possibles »</p>
             </div>
             <div class="min-w-0">
               <label :for="idChamp(`${slug}.heures`)" :class="etiquette">Heures *</label>
               <input :id="idChamp(`${slug}.heures`)" v-model="textes[slug]!.heures" type="text" required :maxlength="REGLES_FORMULE.heures.max" autocomplete="off" placeholder="2–4h" :class="champ" v-bind="attributsErreur(`${slug}.heures`, `aide-heures-${slug}`)" />
-              <p :id="`aide-heures-${slug}`" class="mt-1 text-xs">« économisées »</p>
+              <p :id="`aide-heures-${slug}`" class="mt-1 text-xs"><strong v-if="aCompleter(slug, 'heures')" class="text-red-700">À compléter. </strong>« économisées »</p>
             </div>
           </div>
           <p class="text-xs -mt-1">Chiffres, espaces et tirets (20–30), plus « h » pour les heures (2–4h).</p>
