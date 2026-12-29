@@ -184,7 +184,7 @@ const bouton = 'cursor-pointer inline-flex items-center justify-center gap-1.5 m
             <Undo2 class="w-4 h-4" aria-hidden="true" /> Annuler la modification<span class="sr-only"> « {{ TITRES_FRISE[cle] }} »</span>
           </button>
         </div>
-        <p v-if="!lectureSeule" :id="`aide-photo-${cle}`" class="text-sm">JPEG, PNG ou WebP<span class="pointer-coarse:hidden">, à choisir ou à glisser sur cette carte</span>. Réduite à 1600 px avant l'envoi ; rien ne change sur le site avant « Publier ».</p>
+        <p v-if="!lectureSeule" :id="`aide-photo-${cle}`" class="text-sm">JPEG, PNG ou WebP<span class="pointer-coarse:hidden">, à choisir ou à glisser sur cette carte</span>, réduite à 1600 px avant l'envoi.</p>
         <!-- Fichier glissé au-dessus de la carte -->
         <p v-if="survol === cle" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-2xl bg-creme/90 text-foret text-base font-bold" aria-hidden="true">
           <ImagePlus class="w-8 h-8" />{{ televersement ? 'Un envoi est déjà en cours' : 'Déposez la photo ici' }}

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useToast } from 'vue-toastification'
 import Swal from 'sweetalert2'
 import {
-  ArrowLeft, CircleCheck, ExternalLink, Eye, History, LayoutGrid, PanelsTopLeft, PenLine, RotateCcw, Send, TriangleAlert, X,
+  ArrowLeft, CircleCheck, ExternalLink, Eye, History, Info, LayoutGrid, PanelsTopLeft, PenLine, RotateCcw, Send, ShieldCheck, TriangleAlert, X,
 } from 'lucide-vue-next'
 import api from '@/stores/api'
 import { useAuthStore } from '@/stores/auth'
@@ -30,6 +30,7 @@ import ApercuDansCadre from './ApercuDansCadre.vue'
 import ApercuInfos from './ApercuInfos.vue'
 import VueEnsembleSite from './VueEnsembleSite.vue'
 import PastilleEtat from './PastilleEtat.vue'
+import EncadreRegle from './EncadreRegle.vue'
 import { PARTIES, alertesSite, estCleContenu, etatPartie, heureCourte, texteModifications, type ResumePartie } from './etatSite'
 import { brouillonLisible, ecrireBrouillon, effacerBrouillon, jeterBrouillons, lireBrouillon, type Brouillon } from './brouillonsSite'
 import {
@@ -757,6 +758,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ INFOS PRATIQUES ============ -->
         <section v-show="partie === 'infos'" id="panneau-infos" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('infos')">
+            <EncadreRegle :icone="ShieldCheck">Pas de promesse de santé ni de prix non validé. Le site change dès la publication.</EncadreRegle>
             <p v-if="erreurs.infos.message && !erreurs.infos.champ" id="erreur-haut-infos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.infos.message }}</p>
 
             <fieldset :disabled="figee('infos')" class="space-y-5 min-w-0">
@@ -848,7 +850,6 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
               </div>
             </fieldset>
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Pas de promesse de santé ni de prix non validé ; le site change dès la publication.</p>
           </form>
 
           <!-- Aperçu : les vrais blocs du site (boutons WhatsApp, pied de page), dans le cadre -->
@@ -864,6 +865,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <section v-show="partie === 'bandeau'" id="panneau-bandeau" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('bandeau')">
             <p>Barre en bas de l'écran, sur les pages publiques seulement ; le visiteur peut la fermer.</p>
+            <EncadreRegle :icone="ShieldCheck">Pas de promesse de santé ni de prix non validé. Le site change dès la publication.</EncadreRegle>
             <p v-if="erreurs.bandeau.message && !erreurs.bandeau.champ" id="erreur-haut-bandeau" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.bandeau.message }}</p>
 
             <fieldset :disabled="figee('bandeau')" class="space-y-4 min-w-0">
@@ -926,7 +928,6 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
               <p v-if="erreurDe('bandeau', 'fin')" :id="`${idChamp('fin')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'fin') }}</p>
             </fieldset>
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Pas de promesse de santé ni de prix non validé ; le site change dès la publication.</p>
           </form>
 
           <ApercuDansCadre cle="bandeau">
@@ -943,6 +944,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ FORMULES ============ -->
         <section v-show="partie === 'formules'" id="panneau-formules" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('formules')">
+            <EncadreRegle :icone="ShieldCheck">Repas et heures gagnées : des estimations, pas des promesses. Pas de promesse de santé.</EncadreRegle>
             <p v-if="erreurs.formules.message && !erreurs.formules.champ" id="erreur-haut-formules" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.formules.message }}</p>
 
             <p v-if="erreurPacks" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">La liste des packs n'a pas pu être chargée : rechargez la page avant de modifier les cartes.</p>
@@ -952,7 +954,6 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
               :site="formulesDuSite" :erreur="erreurs.formules" :lecture-seule="figee('formules')"
             />
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Repas et heures : des estimations, pas des promesses. Pas de promesse de santé.</p>
           </form>
 
           <HistoriqueVersions cle="formules" :versions="versions('formules')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('formules', v)" @voir="voir('formules', $event)" @revenir="revenir('formules', $event)" />
@@ -961,11 +962,11 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <section v-show="partie === 'faq'" id="panneau-faq" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('faq')">
             <p>Section « Vous vous demandez… » de l'accueil, reprise pour Google. Touchez une question pour la modifier.</p>
+            <EncadreRegle :icone="ShieldCheck">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</EncadreRegle>
             <p v-if="erreurs.faq.message && !erreurs.faq.champ" id="erreur-haut-faq" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.faq.message }}</p>
 
             <OngletFaq v-model:questions="faq" :erreur="erreurs.faq" :lecture-seule="figee('faq')" :valeurs="variables" />
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
           </form>
 
           <HistoriqueVersions cle="faq" :versions="versions('faq')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('faq', v)" @voir="voir('faq', $event)" @revenir="revenir('faq', $event)" />
@@ -975,11 +976,11 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <section v-show="partie === 'actualites'" id="panneau-actualites" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('actualites')">
             <p>Section « Ahitché en ce moment » de l'accueil : trois cartes au plus.<template v-if="jamaisPublie('actualites')"> Tant que rien n'est publié, la carte « Suivez-nous » suit les réseaux des Infos pratiques ; une fois publiée, elle garde le texte et le lien saisis ici.</template></p>
+            <EncadreRegle :icone="ShieldCheck">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</EncadreRegle>
             <p v-if="erreurs.actualites.message && !erreurs.actualites.champ" id="erreur-haut-actualites" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.actualites.message }}</p>
 
             <OngletActualites v-model:cartes="actualites" :erreur="erreurs.actualites" :lecture-seule="figee('actualites')" :valeurs="variables" />
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
           </form>
 
           <HistoriqueVersions cle="actualites" :versions="versions('actualites')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('actualites', v)" @voir="voir('actualites', $event)" @revenir="revenir('actualites', $event)" />
@@ -989,11 +990,12 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <section v-show="partie === 'photos'" id="panneau-photos" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('photos')">
             <p>Les 5 photos de la section « De la ferme à votre porte » de l'accueil. La photo du haut de l'accueil reste fixe : c'est elle qui s'affiche en premier sur téléphone.</p>
+            <EncadreRegle :icone="ShieldCheck">Uniquement des photos prises par l'équipe Ahitché, ou fournies avec l'accord écrit de leur auteur et des personnes visibles.</EncadreRegle>
+            <EncadreRegle :icone="Info">Une photo envoyée ne change pas le site : il faut ensuite la décrire, cocher la case des droits et publier.</EncadreRegle>
             <p v-if="erreurs.photos.message && !erreurs.photos.champ" id="erreur-haut-photos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.photos.message }}</p>
 
             <OngletPhotos v-model:photos="photos" v-model:televersement="televersement" :publiees="photosDuSite" :erreur="erreurs.photos" :lecture-seule="figee('photos')" />
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des photos prises par l'équipe Ahitché, ou fournies avec l'accord écrit de leur auteur et des personnes visibles ; le site change dès la publication.</p>
           </form>
 
           <HistoriqueVersions cle="photos" :versions="versions('photos')" :ecriture="ecriture" :occupe="envoi !== '' || televersement !== ''" :ecarts="v => ecartsVersion('photos', v)" @voir="voir('photos', $event)" @revenir="revenir('photos', $event)" />
@@ -1003,14 +1005,14 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <section v-show="partie === 'temoignages'" id="panneau-temoignages" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('temoignages')">
             <p>Section « Ce que disent nos clients » de l'accueil : ces témoignages s'affichent après les avis publiés depuis les espaces clients. Six au plus.</p>
+            <EncadreRegle :icone="ShieldCheck">
+              Uniquement des avis réels, dont la personne a validé le texte et accepté la publication : la date de son accord est obligatoire.
+              Les avis laissés par les clients se gèrent dans
+              <RouterLink to="/dashboard/admin/avis" class="inline-flex items-center min-h-11 font-bold text-savane underline underline-offset-2 hover:text-foret">« Avis clients »</RouterLink>.
+            </EncadreRegle>
             <p v-if="erreurs.temoignages.message && !erreurs.temoignages.champ" id="erreur-haut-temoignages" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.temoignages.message }}</p>
 
             <OngletTemoignages v-model:temoignages="temoignages" :erreur="erreurs.temoignages" :lecture-seule="figee('temoignages')" />
-
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">
-              Uniquement des avis réels, dont la personne a validé le texte et accepté la publication (date de l'accord obligatoire). Les avis des clients se gèrent dans
-              <RouterLink to="/dashboard/admin/avis" class="inline-flex items-center min-h-11 text-savane underline underline-offset-2 hover:text-foret">« Avis clients »</RouterLink>.
-            </p>
           </form>
 
           <HistoriqueVersions cle="temoignages" :versions="versions('temoignages')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('temoignages', v)" @voir="voir('temoignages', $event)" @revenir="revenir('temoignages', $event)" />
