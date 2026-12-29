@@ -41,4 +41,15 @@ suivreClicsWhatsApp()
 // Valeurs publiées depuis l'admin (numéro, horaires, bandeau…) : demandées tout de suite, sans attendre la réponse
 chargerContenuSite()
 
+// Page ouverte sur une ancre (/#faq, « Voir sur le site » de l'admin) : saut direct, le navigateur la garde en place
+// pendant que les contenus arrivent ; le défilement doux visait une position calculée trop tôt (titre sous le menu).
+// Il revient au premier geste (liens du menu).
+if (location.hash) {
+  const racine = document.documentElement.style
+  racine.scrollBehavior = 'auto'
+  const retablir = () => { racine.scrollBehavior = '' }
+  addEventListener('pointerdown', retablir, { once: true, capture: true })
+  addEventListener('keydown', retablir, { once: true, capture: true })
+}
+
 app.mount('#app')

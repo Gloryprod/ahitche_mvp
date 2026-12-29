@@ -35,7 +35,7 @@ onBeforeUnmount(() => observateur?.disconnect())
 
 <template>
   <div>
-    <section id="temoignages" ref="section" class="py-20 bg-creme">
+    <section id="temoignages" ref="section" class="scroll-mt-0 py-20 bg-creme">
       <div class="max-w-6xl mx-auto px-4">
         <div class="text-center mb-10">
           <span class="text-xs font-bold tracking-wider text-foret uppercase bg-savane/10 px-3 py-1 rounded-full">

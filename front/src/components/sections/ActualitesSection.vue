@@ -8,7 +8,7 @@ import CarteActualite from './CarteActualite.vue'
 </script>
 
 <template>
-  <section v-if="ACTUALITES.length" id="actualites" class="py-20 bg-creme">
+  <section v-if="ACTUALITES.length" id="actualites" class="scroll-mt-0 py-20 bg-creme">
     <div class="max-w-6xl mx-auto px-4">
       <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8 text-center sm:text-left">
         <div>

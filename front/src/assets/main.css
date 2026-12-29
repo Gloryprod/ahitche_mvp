@@ -43,7 +43,8 @@
 }
 
 /* Base resets & smooth behaviors */
-/* Défilement doux seulement si l'utilisateur n'a pas demandé à réduire les animations */
+/* Défilement doux seulement si l'utilisateur n'a pas demandé à réduire les animations (coupé à l'ouverture sur
+   une ancre : main.ts) */
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
@@ -53,9 +54,12 @@ body {
   @apply bg-creme text-noir font-body antialiased overflow-x-hidden;
 }
 
-/* Ancres du menu (#formules, #faq…) : le titre de la section ne passe pas sous le menu fixe */
-section[id] {
-  scroll-margin-top: 5rem;
+/* Ancres du menu (#formules, #faq…) : le titre de la section ne passe pas sous le menu fixe. Couche « base » : une
+   classe scroll-mt-* de la section l'emporte (sections de l'accueil visées par « Voir sur le site » de l'admin) */
+@layer base {
+  section[id] {
+    scroll-margin-top: 5rem;
+  }
 }
 
 /* Apparition au défilement (directive v-apparition) : la classe n'est posée que si les animations sont autorisées */
