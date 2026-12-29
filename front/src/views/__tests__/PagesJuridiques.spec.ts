@@ -68,6 +68,18 @@ describe('éditeur et responsables (« Site public »)', () => {
       .toContain("Les entretiens avec la nutritionniste ne commencent qu'avec votre accord, donné à part.")
   })
 
+  it('suites des enquêtes : les cinq points de l’avis de conformité du 27/12', async () => {
+    const pc = await monter(ConfidentialiteView, '/confidentialite')
+    expect(pc.get('h3#usage-prospection').text()).toBe('Les suites de nos enquêtes')
+    expect(pc.get('h3#usage-prospection + ul').findAll(':scope > li').map(li => li.text())).toEqual([
+      'Données : prénom, numéro, nom de l\'enquête, ce que vous souhaitiez, dates de nos messages, votre OUI, NON ou STOP et sa date.',
+      'Pour quoi faire : vous remercier, vous dire ce que vos réponses ont changé et vous envoyer nos offres sur WhatsApp : après votre OUI, ou d\'emblée si vous les aviez acceptées sur le formulaire.',
+      'Base : votre accord pour être recontacté ; pour les offres, votre OUI ou l\'accord donné sur le formulaire.',
+      'Durée : sans réponse, effacement un an au plus après l\'enquête ; après un OUI, un an après votre dernière réponse ou commande ; après un NON ou un STOP, seuls le numéro et la date restent, pour ne plus vous écrire.',
+      'Qui les voit : l\'administrateur et le coordinateur.',
+    ])
+  })
+
   it('pages avec les valeurs publiées', async () => {
     appliquerInfos({ ...INFOS_PAR_DEFAUT, editeur: 'Awa K.', responsablePublication: 'Awa K., porteuse du projet', responsableDonnees: 'Awa K.' })
     const ml = (await monter(MentionsLegalesView, '/mentions-legales')).text()

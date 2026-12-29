@@ -35,6 +35,7 @@ import {
   PanelsTopLeft,
   FileSpreadsheet,
   Send,
+  UserPlus,
 } from 'lucide-vue-next'
 import { peutLire, type Role, type Section } from './roles'
 
@@ -77,6 +78,7 @@ export const GROUPES_MENU: GroupeMenu[] = [
       { id: 'vip', nom: 'Codes VIP', icone: Crown, chemin: '/dashboard/admin/vip', section: 'vip', motsCles: ['vip', 'code', 'achat libre', 'remise'] },
       { id: 'bonus', nom: 'Bonus clients', icone: Gift, chemin: '/dashboard/admin/bonus', section: 'bonus', motsCles: ['bonus', 'cadeau', 'produit offert', 'réduction', 'remplacement', 'geste commercial', 'manquant', 'abîmé'] },
       { id: 'messages', nom: 'Messages', icone: Send, chemin: '/dashboard/admin/messages', section: 'messages', motsCles: ['message groupé', 'e-mail', 'whatsapp', 'envoi', 'annonce', 'nouveauté', 'désinscription', 'stop'] },
+      { id: 'prospection', nom: 'Prospection', icone: UserPlus, chemin: '/dashboard/admin/prospection', section: 'prospection', motsCles: ['prospection', 'participant', 'enquête', 'formulaire', 'offre', 'remise', 'merci', 'whatsapp', 'stop', 'import'] },
     ],
   },
   {

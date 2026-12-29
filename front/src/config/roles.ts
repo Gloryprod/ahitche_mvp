@@ -8,7 +8,7 @@ export const EQUIPE: Role[] = ['admin', 'gestionnaire', 'comptable', 'nutritionn
 export type Section =
   | 'tableauDeBord' | 'commandes' | 'clients' | 'stock' | 'prestataires' | 'logistique'
   | 'finances' | 'simulateurs' | 'nutrition' | 'repas' | 'avis' | 'donneesBase' | 'contenus' | 'complements' | 'mesures' | 'parametres'
-  | 'fiches' | 'vip' | 'equipe' | 'site' | 'enquete' | 'referentiel' | 'bonus' | 'messages'
+  | 'fiches' | 'vip' | 'equipe' | 'site' | 'enquete' | 'referentiel' | 'bonus' | 'messages' | 'prospection'
 
 export const ACCES: Record<Section, { lecture: Role[]; ecriture: Role[] }> = {
   tableauDeBord: { lecture: ['admin', 'gestionnaire', 'comptable', 'coordinateur'], ecriture: [] },
@@ -43,6 +43,8 @@ export const ACCES: Record<Section, { lecture: Role[]; ecriture: Role[] }> = {
   enquete:       { lecture: ['admin', 'coordinateur'],                              ecriture: ['admin'] },
   // Messages groupés aux clients (e-mail, file de liens WhatsApp) et désinscriptions « STOP »
   messages:      { lecture: ['admin', 'coordinateur'],                              ecriture: ['admin', 'coordinateur'] },
+  // Prospection des participants aux enquêtes : l'offre, les sources, l'import et la suppression restent à l'admin
+  prospection:   { lecture: ['admin', 'coordinateur'],                              ecriture: ['admin', 'coordinateur'] },
   mesures:       { lecture: ['admin', 'gestionnaire', 'comptable', 'coordinateur'], ecriture: [] },
   parametres:    { lecture: ['admin', 'comptable', 'coordinateur'],                 ecriture: ['admin', 'comptable', 'coordinateur'] },
 }

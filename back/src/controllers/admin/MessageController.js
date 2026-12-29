@@ -6,9 +6,10 @@ const { EnvoiGroupe, CANAUX, TYPES } = require('../../models/envoiGroupe');
 const emailService = require('../../services/emailServices');
 const { lienDesabonnement, desinscrire } = require('../../services/desabonnementService');
 const { journaliser } = require('../../services/journalService');
-const { echapperRegex } = require('../../utils/texte');
+const { echapperRegex, normaliserTelephone } = require('../../utils/texte');
 const { filtrePeriode } = require('../../utils/dates');
 const { clientsLivres, peutRecevoirOffre } = require('../../services/offresService');
+const { numerosOpposes } = require('../../services/prospectionService');
 
 // Messages groupés aux clients (section « messages » : admin et coordinateur). E-mail par Resend en un appel groupé,
 // WhatsApp par une file de liens wa.me que l'équipe ouvre un par un. Contrat : docs-internes/admin/CONTRAT-messages-groupes.md.
@@ -48,13 +49,16 @@ function compteurs(destinataires) {
   };
 }
 
-// Détail d'un envoi (POST et GET /messages/:id) ; null s'il n'existe pas
+// Détail d'un envoi (POST et GET /messages/:id) ; null s'il n'existe pas. Un numéro entré dans la liste d'opposition
+// de la prospection (STOP) après l'envoi sort de la file WhatsApp : plus de lien pour lui.
 async function detail(id) {
   const e = await EnvoiGroupe.findById(id)
     .populate('auteur', 'username')
     .populate('destinataires.user', 'username telephone')
     .lean();
   if (!e) return null;
+  const opposes = await numerosOpposes(e.destinataires.filter(d => d.whatsapp === 'a_faire').map(d => d.user?.telephone || ''));
+  for (const d of e.destinataires) if (d.whatsapp === 'a_faire' && opposes.has(normaliserTelephone(d.user?.telephone))) d.whatsapp = null;
   return {
     _id: e._id, createdAt: e.createdAt, auteur: e.auteur?.username ?? 'Compte supprimé',
     type: e.type, canaux: e.canaux, objet: e.objet, texte: e.texte,
@@ -193,10 +197,14 @@ async function envoyer(req, res) {
 // Suite de envoyer(), une fois les contrôles passés : enregistrement, appel groupé à Resend, journal
 async function creerEtEnvoyer(req, res, { type, canaux, o, t, ordre }) {
   const parEmail = canaux.includes('email');
-  // Enregistré avant l'envoi : un envoi interrompu reste visible (e-mail sans statut)
+  // Enregistré avant l'envoi : un envoi interrompu reste visible (e-mail sans statut). Pas de lien WhatsApp vers un
+  // numéro de la liste d'opposition de la prospection : un STOP vaut pour le numéro, quelle que soit sa source.
+  const opposes = canaux.includes('whatsapp') ? await numerosOpposes(ordre.map(c => c.telephone || '')) : new Set();
   const envoi = await EnvoiGroupe.create({
     auteur: req.user.id, type, canaux, objet: o, texte: t,
-    destinataires: ordre.map(c => ({ user: c._id, whatsapp: canaux.includes('whatsapp') && c.telephone ? 'a_faire' : null }))
+    destinataires: ordre.map(c => ({
+      user: c._id, whatsapp: canaux.includes('whatsapp') && c.telephone && !opposes.has(normaliserTelephone(c.telephone)) ? 'a_faire' : null
+    }))
   });
 
   if (parEmail) {

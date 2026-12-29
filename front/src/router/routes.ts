@@ -139,6 +139,12 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/components/admin/messages/MessagesGroupes.vue')
       },
       {
+        path: 'prospection',
+        name: 'prospection-page',
+        meta: { roles: ACCES.prospection.lecture },
+        component: () => import('@/components/admin/prospection/ProspectionView.vue')
+      },
+      {
         path: 'equipe',
         name: 'equipe-page',
         meta: { roles: ACCES.equipe.lecture },

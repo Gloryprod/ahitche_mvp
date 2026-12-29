@@ -53,6 +53,7 @@ app.use('/api/admin/stock/lots/import', express.json({ limit: '256kb' }));
 app.use('/api/admin/products/referentiel/import', express.json({ limit: '256kb' })); // Import du référentiel : même cas
 app.use('/api/admin/referentiel/enregistrer', express.json({ limit: '256kb' })); // Écran Référentiel : 200 lignes au plus
 app.use('/api/admin/nutrition/fiches/import', express.json({ limit: '256kb' })); // Import Markdown des fiches : même cas
+app.use('/api/admin/prospection/import', express.json({ limit: '512kb' })); // 500 lignes (prénom, numéro, besoins de 300 caractères accentués)
 app.use(express.json());
 
 app.use(cookieParser());
