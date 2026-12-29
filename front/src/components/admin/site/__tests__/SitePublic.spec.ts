@@ -145,6 +145,22 @@ describe('aperçu à côté du champ', () => {
     expect(vue.get('#vue-modifier').classes()).not.toContain('max-xl:hidden')
     expect(paiement(vue).element.value).toBe('Espèces')
   })
+  it('téléphone : « Publier » depuis « Aperçu » avec un champ refusé ramène sur « Modifier », message au champ', async () => {
+    vi.stubGlobal('scrollBy', vi.fn<() => void>())
+    const { vue } = await monter({ attachTo: document.body })
+    const champ = vue.get<HTMLInputElement>('#champ-site-whatsappNumero')
+    champ.element.scrollIntoView = vi.fn<() => void>()
+    await champ.setValue('12')
+    await vue.get('#onglet-apercu').trigger('click')
+    await flushPromises()
+    await vue.findAll('button').find(b => b.text() === 'Publier')!.trigger('click')
+    await flushPromises()
+    expect(vue.get('#vue-modifier').classes()).not.toContain('max-xl:hidden')
+    expect(vue.get('#onglet-modifier').attributes('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(champ.element)
+    expect(vue.text()).toContain('Numéro WhatsApp : 229 suivi de 8 ou 10 chiffres')
+    vue.unmount()
+  })
   it('infos pratiques : les vrais blocs du site suivent la saisie, dans le cadre', async () => {
     const { vue } = await monter()
     const corps = document.createElement('div') // Corps de l'iframe, fourni par le cadre une fois chargé

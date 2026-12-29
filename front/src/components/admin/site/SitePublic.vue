@@ -219,6 +219,7 @@ const idsDe = (cle: CleContenu) => (cle === 'faq' ? faq.value : cle === 'actuali
 
 async function signaler(cle: CleContenu, message: string, champ = champDeLErreur(cle, message, idsDe(cle), packsCartes.value)) {
   erreurs[cle] = { champ, message }
+  vue.value = 'modifier' // Sous 1280 px, depuis « Aperçu » : le champ en faute est dans l'autre vue
   await nextTick()
   const cible = champ ? document.getElementById(idChamp(champ)) : document.getElementById(`erreur-haut-${cle}`)
   cible?.focus()
@@ -623,14 +624,14 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 </script>
 
 <template>
-  <div :class="['text-sm text-gris', partie ? '2xl:grid 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:gap-4 2xl:items-start' : 'xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start']" @pointerdown.capture="appuiPointeur" @focusin="surFocus">
+  <div :class="['text-sm text-gris', partie ? '' : 'xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start']" @pointerdown.capture="appuiPointeur" @focusin="surFocus">
     <!-- Annonces des lecteurs d'écran : toujours présentes, leur texte change -->
     <p class="sr-only" role="status">{{ annonceBarre }}</p>
     <p class="sr-only" role="status">{{ annonceSucces }}</p>
 
-    <!-- Ordinateur : menu des parties, chacune avec sa pastille d'état. Une partie ouverte, il attend 1536 px : de 1280
-         à 1535 px, la place va au formulaire et à l'aperçu, et « Votre site » ramène au menu -->
-    <nav aria-label="Parties du site" :class="[partie ? 'hidden 2xl:block' : 'hidden xl:block', 'sticky top-8 bg-white rounded-2xl p-2']">
+    <!-- Ordinateur : menu des parties, chacune avec sa pastille d'état. Une partie ouverte, il se masque : la place va
+         au formulaire et à l'aperçu, et « Votre site » ramène au menu -->
+    <nav aria-label="Parties du site" :class="[partie ? 'hidden' : 'hidden xl:block', 'sticky top-8 bg-white rounded-2xl p-2']">
       <ul class="space-y-0.5">
         <li>
           <RouterLink v-slot="{ href, navigate }" :to="{ query: {} }" custom>
@@ -680,7 +681,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ EN-TÊTE DE LA PARTIE OUVERTE ============ -->
         <template v-else>
           <RouterLink v-slot="{ href, navigate }" :to="{ query: {} }" custom>
-            <a :href="href" class="2xl:hidden inline-flex items-center gap-1.5 min-h-11 px-1 text-sm font-bold text-foret hover:text-savane focus-visible:outline-2 focus-visible:outline-foret rounded-lg" @click="navigate">
+            <a :href="href" class="inline-flex items-center gap-1.5 min-h-11 px-1 text-sm font-bold text-foret hover:text-savane focus-visible:outline-2 focus-visible:outline-foret rounded-lg" @click="navigate">
               <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Votre site
             </a>
           </RouterLink>
