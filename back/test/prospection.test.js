@@ -213,7 +213,8 @@ test('D. Merci, puis OUI, puis offre : un seul de chaque ; durées comptées dep
   let r = await message(cCoord, '22997000001');
   const merci = 'Bonjour Awa, ici Ahitché. Vous avez répondu à notre enquête : merci ! Vous nous aviez signalé : Formule : Confort ; En plus : Riz local, Sucre, Sel ; Souhaité : Lait en poudre. Voulez-vous recevoir nos offres ? Répondez OUI.' + STOP;
   verif(r.statut === 200 && r.json.type === 'merci' && r.json.texte === merci, 'd’abord le merci, besoins remplis, ligne STOP', r.json);
-  verif(r.json.lien === `https://wa.me/22997000001?text=${encodeURIComponent(merci)}`, 'lien wa.me', r.json.lien);
+  // Numéro saisi sur 8 chiffres : le lien part vers sa forme à 10 chiffres (« 01 » devant, plan de novembre 2024)
+  verif(r.json.lien === `https://wa.me/2290197000001?text=${encodeURIComponent(merci)}`, 'lien wa.me', r.json.lien);
   r = await message(cAdmin, '22997000013');
   verif(r.statut === 200 && r.json.texte.startsWith('Bonjour, ici Ahitché.') && r.json.texte.endsWith(STOP), 'prénom vide : « Bonjour, »', r.json);
   r = await message(cAdmin, '22997000014');

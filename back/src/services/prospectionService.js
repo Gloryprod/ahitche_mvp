@@ -121,7 +121,9 @@ function construireMessage(modele, prospect, offre) {
   return `${texte.trim()}\n\n${LIGNE_STOP}`;
 }
 
-const lienWhatsApp = (telephone, texte) => `https://wa.me/${telephone}?text=${encodeURIComponent(texte)}`;
+// Numéro saisi sur 8 chiffres (ancien plan) : WhatsApp ne connaît plus que la forme à 10 chiffres, « 01 » devant
+const lienWhatsApp = (telephone, texte) =>
+  `https://wa.me/${/^229\d{8}$/.test(telephone) ? `22901${telephone.slice(3)}` : telephone}?text=${encodeURIComponent(texte)}`;
 
 // ---------------------------------------------------------------------------------------------------------------
 // GARDE-FOU DE L'OFFRE (avis de conformité du 27/12/2026, point 1 et question 5 ; décision du porteur du 28/12 : merci
