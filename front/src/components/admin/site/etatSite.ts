@@ -6,7 +6,7 @@ import { textesManquants, type Pack } from '@/services/packs'
 import { formaterPrix, FORMULES_DU_CODE } from '@/config/formules'
 import { EMPLACEMENTS_FRISE, jourCotonou, type PrixSite } from '@/services/valeursSite'
 import {
-  TITRES_CONTENUS, actualitesPubliees, bandeauPublie, dateLisible, faqPubliee, formulesPubliees, infosPubliees, nomCourt,
+  NOMS_TEXTES_CARTE, TITRES_CONTENUS, actualitesPubliees, bandeauPublie, dateLisible, faqPubliee, formulesPubliees, infosPubliees, nomCourt,
   photosPubliees, temoignagesPublies, type CartesAuto, type CleContenu, type ContenusSite,
 } from './champsSite'
 
@@ -71,7 +71,7 @@ export function alertesSite({ contenus, cartesAuto, packs, prix, aujourdhui = jo
   const nomDe = (slug: string) => packs.find(p => p.slug === slug)?.nom ?? slug
   const alertesFormules = Object.entries(cartesAuto)
     .filter(([, a]) => !a.carte && a.manquants.length)
-    .map(([slug, a]) => `${nomDe(slug)} est ouvert à la commande, mais sa carte n'apparaît pas : il manque ${textesManquants(a.manquants)}.`)
+    .map(([slug, a]) => `${nomDe(slug)} est ouvert à la commande, mais sa carte n'apparaît pas : il manque ${textesManquants(a.manquants, NOMS_TEXTES_CARTE)}.`)
   const cartes = formulesPubliees(contenus.formules, packs.length ? packs : undefined, cartesAuto)
   for (const f of FORMULES_DU_CODE) {
     const pack = packs.find(p => p.slug === f.slug)

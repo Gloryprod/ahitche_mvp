@@ -13,7 +13,7 @@ import {
 import { BLANC, contraste, contrasteTexte } from '@/services/couleurs'
 import { textesManquants, type Pack } from '@/services/packs'
 import {
-  COULEUR_OR, LIBELLES_ETAT_CARTE, NOMS_THEMES, deplacerCarte, etatCarte, formulesAEnvoyer, nomCourt, nomSurLaCarte,
+  COULEUR_OR, LIBELLES_ETAT_CARTE, NOMS_TEXTES_CARTE, NOMS_THEMES, deplacerCarte, etatCarte, formulesAEnvoyer, nomCourt, nomSurLaCarte,
   type CartesAuto, type EtatCarte,
 } from './champsSite'
 import { useGlisser } from './glisser'
@@ -139,7 +139,7 @@ const TEXTES = [
 ] as const
 const CHIFFRES = [
   { champ: 'repas', libelle: 'Repas possibles', exemple: '20–30' },
-  { champ: 'heures', libelle: 'Heures gagnées', exemple: '2–4h' },
+  { champ: 'heures', libelle: 'Heures économisées', exemple: '2–4h' },
 ] as const
 
 // Couleur : trois thèmes réglés pour la lecture, l'or de la charte, ou une autre couleur (le titre suit le meilleur contraste)
@@ -155,10 +155,7 @@ const choisirCouleurLibre = (slug: string, e: Event) => {
 }
 function alerteCouleur(c: CouleurFormule): string {
   if (estTheme(c)) return ''
-  const rapport = contrasteTexte(c)
-  if (rapport < 4.5) {
-    return `Contraste faible (${rapport.toFixed(1).replace('.', ',')} : 1) : le texte de l'en-tête se lit mal. Choisissez une couleur plus claire ou plus foncée.`
-  }
+  if (contrasteTexte(c) < 4.5) return 'Couleur peu lisible : le nom en haut de la carte se lit mal. Choisissez une couleur plus claire ou plus foncée.'
   return contraste(c, BLANC) < 4.5 ? 'Couleur claire : sur le blanc de la carte, les chiffres et le prix s\'affichent en noir.' : ''
 }
 const NIVEAUX = [1, 2, 3] as const
@@ -201,7 +198,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
     <!-- ============ LISTE DES CARTES ============ -->
     <template v-if="!reglages">
       <p>
-        Une ligne par pack, dans l'ordre de l'accueil. Touchez une carte pour la {{ lectureSeule ? 'voir' : 'modifier' }}.<template v-if="!lectureSeule"> Pour changer l'ordre, glissez la poignée ou utilisez les flèches.</template>
+        Une ligne par pack, dans l'ordre de l'accueil. Touchez une carte pour la {{ lectureSeule ? 'voir' : 'modifier' }}.<template v-if="!lectureSeule"> Pour changer l'ordre, faites glisser les points à gauche ou utilisez les flèches.</template>
         Le nom et le prix viennent de « Formules et prix ».
       </p>
 
@@ -324,7 +321,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
       <p v-else-if="cartesAuto[ouverte]" :id="`carte-auto-${ouverte}`" class="flex items-start gap-2 p-3 rounded-xl bg-or/15 text-sm text-noir">
         <AlertCircle class="w-4 h-4 shrink-0 text-red-700" aria-hidden="true" />
         <span>
-          Ce pack est ouvert à la commande, mais sa carte n'apparaît pas : il manque {{ textesManquants(cartesAuto[ouverte]!.manquants) }}
+          Ce pack est ouvert à la commande, mais sa carte n'apparaît pas : il manque {{ textesManquants(cartesAuto[ouverte]!.manquants, NOMS_TEXTES_CARTE) }}
           (à compléter ici ou dans <RouterLink :to="{ name: 'formulas-page' }" class="font-bold text-foret underline underline-offset-2 hover:text-savane">Formules et prix</RouterLink>).
         </span>
       </p>
@@ -421,13 +418,13 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
             <div>
               <label :for="idChamp(`${ouverte}.afficher`)" :class="[caseACocher, reglages.afficher ? 'border-foret bg-foret/5' : 'border-creme2 bg-white']">
                 <input :id="idChamp(`${ouverte}.afficher`)" v-model="reglages.afficher" type="checkbox" class="w-5 h-5 accent-foret" v-bind="attributsErreur(`${ouverte}.afficher`, `aide-afficher-${ouverte}`)" />
-                Afficher sur l'accueil
+                Afficher sur le site
               </label>
               <p :id="`aide-afficher-${ouverte}`" class="mt-1 text-sm">
                 <template v-if="packDe(ouverte).statut === 'inactif'">Pack inactif : sa carte reste masquée sur l'accueil, même cochée.</template>
                 <template v-else-if="packDe(ouverte).bientotDisponible">Bientôt disponible : ce pack ne peut pas encore être commandé.</template>
                 <template v-else-if="!reglages.afficher">
-                  Masquée : la carte n'apparaît pas sur l'accueil.<template v-if="!envoi[ouverte]"> Ses réglages ne sont enregistrés qu'avec ses quatre textes.</template>
+                  Masquée : gardée ici, mais absente du site.<template v-if="!envoi[ouverte]"> Ses réglages ne sont enregistrés qu'avec ses quatre textes.</template>
                 </template>
                 <template v-else>Affichée : sa place se règle dans la liste des cartes.</template>
               </p>
@@ -442,7 +439,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
               <p :id="`aide-recommandee-${ouverte}`" class="mt-1 text-sm">
                 <template v-if="!reglages.afficher">Affichez d'abord la carte.</template>
                 <template v-else>
-                  Badge « Le plus choisi » tant que le visiteur n'a pas indiqué la taille de son foyer. Une seule carte à la fois<template v-if="autreRecommandee && !recommandeeAffichee(ouverte)"> : elle remplacera {{ nomCourt(packDe(autreRecommandee).nom) }}</template>.
+                  La carte affiche « Le plus choisi » tant que le visiteur n'a pas dit combien il est à la maison. Une seule carte à la fois<template v-if="autreRecommandee && !recommandeeAffichee(ouverte)"> : elle remplacera {{ nomCourt(packDe(autreRecommandee).nom) }}</template>.
                 </template>
               </p>
             </div>
@@ -453,7 +450,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
                 <option v-for="taille in TAILLES_FOYER" :key="taille.valeur" :value="taille.valeur">{{ taille.libelle }}</option>
                 <option value="">Aucune taille</option>
               </select>
-              <p :id="`aide-foyer-${ouverte}`" class="mt-1 text-sm">Réponse au comparateur « Combien êtes-vous à la maison ? ». Plusieurs cartes peuvent viser la même taille.</p>
+              <p :id="`aide-foyer-${ouverte}`" class="mt-1 text-sm">Carte proposée quand le visiteur répond à « Combien êtes-vous à la maison ? ». Plusieurs cartes peuvent avoir la même réponse.</p>
               <p v-if="erreurDe(`${ouverte}.foyer`)" :id="`${idChamp(`${ouverte}.foyer`)}-erreur`" role="alert" :class="erreurChamp">{{ erreurDe(`${ouverte}.foyer`) }}</p>
             </div>
 
@@ -476,13 +473,13 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
                 Prix de vente : <strong class="tabular-nums">{{ formaterPrix(prix[ouverte]!) }} FCFA</strong> par mois
               </p>
               <p v-else-if="prixDuCode(ouverte) !== null" class="text-noir">
-                Pas de prix de vente en base (formule inactive, bientôt disponible ou sans prix) : le site affiche le prix par défaut,
+                Aucun prix de vente dans « Formules et prix » (pack inactif, bientôt disponible ou sans prix) : le site affiche le prix de secours,
                 <strong class="tabular-nums whitespace-nowrap">{{ formaterPrix(prixDuCode(ouverte)!) }} FCFA</strong>.
               </p>
-              <p v-else class="text-noir">Le prix vient de l'écran « Formules et prix » : la carte ne s'affiche qu'avec un prix de vente en base et un pack ouvert à la commande (pas « bientôt disponible »).</p>
+              <p v-else class="text-noir">Le prix vient de l'écran « Formules et prix » : la carte ne s'affiche qu'avec un prix de vente et un pack ouvert à la commande.</p>
               <p v-if="typeof prix[ouverte] === 'number' && prixDuCode(ouverte) !== null && prix[ouverte] !== prixDuCode(ouverte)">Prix de secours, affiché si le serveur ne répond pas : <span class="tabular-nums whitespace-nowrap">{{ formaterPrix(prixDuCode(ouverte)!) }} FCFA</span>.</p>
               <RouterLink :to="{ name: 'formulas-page' }" class="inline-flex items-center gap-1.5 min-h-11 text-savane font-bold hover:text-foret">
-                <Tags class="w-4 h-4 shrink-0" aria-hidden="true" /> Modifier le prix dans Formules et prix
+                <Tags class="w-4 h-4 shrink-0" aria-hidden="true" /> Ouvrir « Formules et prix »
               </RouterLink>
             </div>
           </section>
@@ -497,7 +494,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
           <div :class="['max-w-[340px] mx-auto', apercu(ouverte).recommandee ? 'pt-4' : '']">
             <FormuleCard :formule="apercu(ouverte)" :entete-seule="prixAffiche(ouverte) === null" />
           </div>
-          <p v-if="prixAffiche(ouverte) === null" class="mt-2 text-sm text-gris">En-tête seulement : repas, heures et prix s'affichent avec le prix de vente du pack.</p>
+          <p v-if="prixAffiche(ouverte) === null" class="mt-2 text-sm text-gris">Haut de la carte seulement : repas, heures et prix s'afficheront quand le pack aura un prix de vente.</p>
         </template>
         <!-- Même rangée que la section des formules : glissée sur téléphone, trois colonnes sur ordinateur -->
         <div v-else-if="surLeSite.length" class="flex md:flex-wrap md:justify-center gap-4 md:gap-8 items-stretch overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-4 px-4 pt-6 pb-4 [scrollbar-width:none]">
@@ -505,7 +502,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
             <FormuleCard :formule="apercu(slug)" />
           </div>
         </div>
-        <p v-else class="text-sm text-gris">Aucune carte affichée : la section des formules n'a pas de pack à montrer.</p>
+        <p v-else class="text-sm text-gris">Aucune carte affichée : la section « Nos formules » n'a rien à montrer.</p>
       </div>
     </ApercuDansCadre>
   </div>

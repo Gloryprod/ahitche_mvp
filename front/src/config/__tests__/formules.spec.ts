@@ -369,7 +369,7 @@ describe('onglet Formules de l’admin : une carte par pack', () => {
     const liste = changements(champsFormules(PACKS), avant, formulesAEnvoyer(f))
     expect(liste.find(c => c.libelle === 'Découverte : afficher')).toMatchObject({ avant: 'non', apres: 'oui' })
     expect(liste.find(c => c.libelle === 'Découverte : ordre')).toMatchObject({ avant: 'masquée', apres: '4e place' })
-    expect(liste.find(c => c.libelle === 'Découverte : couleur')).toMatchObject({ avant: 'Savane clair', apres: 'couleur libre #7A3E9D' })
+    expect(liste.find(c => c.libelle === 'Découverte : couleur')).toMatchObject({ avant: 'Vert clair', apres: 'couleur libre #7A3E9D' })
     expect(changements(champsFormules(PACKS), avant, formulesAEnvoyer(formulesEnFormulaire(avant)))).toEqual([])
   })
 
@@ -441,7 +441,7 @@ describe('carte automatique d’un pack ouvert', () => {
     expect((onglet.get('#champ-site-ahi-etudiant-repas').element as HTMLInputElement).value).toBe('20')
     await onglet.setProps({ carte: 'ahi-decouverte' })
     expect(onglet.get('#carte-auto-ahi-decouverte').text()).toBe(
-      'Ce pack est ouvert à la commande, mais sa carte n\'apparaît pas : il manque la cible et l\'emoji (à compléter ici ou dans Formules et prix).',
+      'Ce pack est ouvert à la commande, mais sa carte n\'apparaît pas : il manque « Pour qui » et « Emoji » (à compléter ici ou dans Formules et prix).',
     )
     await onglet.setProps({ carte: 'ahi-essentiel' })
     expect(onglet.find('[id^="carte-auto-"]').exists()).toBe(false)
@@ -592,7 +592,7 @@ describe('brouillon d’une carte automatique incomplète', () => {
       },
       global: { stubs: { RouterLink: RouterLinkStub } },
     })
-    expect(onglet.get('#carte-auto-ahi-etudiant').text()).toContain('il manque l\'accroche et les heures')
+    expect(onglet.get('#carte-auto-ahi-etudiant').text()).toContain('il manque « Accroche » et « Heures économisées »')
     expect((onglet.get('#champ-site-ahi-etudiant-cible').element as HTMLInputElement).value).toBe('1 étudiant · par mois')
     const aide = (champ: string) => onglet.get(`#aide-${champ}-ahi-etudiant`).text()
     expect(aide('accroche')).toContain('À compléter')

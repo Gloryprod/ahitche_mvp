@@ -68,7 +68,7 @@ describe('alertes de chaque partie', () => {
     const packs = [...PACKS_DU_CODE, pack('ahi-etudiant', 'AHI Étudiant')]
     const cartesAuto = { 'ahi-etudiant': { carte: null, manquants: ['accroche', 'repas'], brouillon: null } }
     expect(alertes({}, { packs, cartesAuto }).formules)
-      .toEqual(['AHI Étudiant est ouvert à la commande, mais sa carte n\'apparaît pas : il manque l\'accroche et les repas.'])
+      .toEqual(['AHI Étudiant est ouvert à la commande, mais sa carte n\'apparaît pas : il manque « Accroche » et « Repas possibles ».'])
     expect(alertes({}, { prix: { ...PRIX, 'ahi-confort': null } }).formules)
       .toEqual(['Confort : pas de prix de vente dans « Formules et prix ». Le site affiche le prix de secours, 50 300 FCFA.'])
     // Pack « bientôt disponible » : sa carte ne s'affiche pas, son prix manquant n'est pas une alerte

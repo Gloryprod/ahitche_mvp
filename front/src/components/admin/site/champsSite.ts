@@ -46,6 +46,10 @@ export interface ContenusSite {
 // départ de l'onglet quand `carte` manque.
 export interface CarteAuto { carte: TexteFormule | null; manquants: string[]; brouillon: TexteFormule | null }
 export type CartesAuto = Record<string, CarteAuto>
+// Textes manquants nommés comme les champs de l'onglet (« il manque « Pour qui » et « Accroche » »), pour textesManquants
+export const NOMS_TEXTES_CARTE: Record<string, string> = {
+  cible: '« Pour qui »', accroche: '« Accroche »', repas: '« Repas possibles »', heures: '« Heures économisées »', emoji: '« Emoji »',
+}
 
 // Réponse de GET /api/admin/site : contenus publiés, prix de vente de la base (lecture seule ici, lot B ; les trois
 // cartes du code, et chaque autre pack dont le serveur donne le prix) et cartes automatiques
@@ -81,7 +85,7 @@ export const lireReponseSite = (d: { contenus?: Partial<ContenusSite>; prix?: un
 })
 
 export const TITRES_CONTENUS: Record<CleContenu, string> = {
-  infos: 'Infos pratiques', bandeau: 'Bandeau d\'annonce', formules: 'Cartes des formules', faq: 'Questions fréquentes', actualites: 'Actualités',
+  infos: 'Infos pratiques', bandeau: 'Bandeau d\'annonce', formules: 'Cartes des packs', faq: 'Questions fréquentes', actualites: 'Actualités',
   photos: 'Photos de la frise', temoignages: 'Témoignages',
 }
 
@@ -138,7 +142,7 @@ export const nomSurLaCarte = (pack: Pick<Pack, 'slug' | 'nom'>) =>
   FORMULES_DU_CODE.find(f => f.slug === pack.slug)?.nom ?? pack.nom.toLocaleUpperCase('fr-FR')
 const nomDuPack = (packs: readonly Pack[], slug: string) => packs.find(p => p.slug === slug)?.nom ?? slug
 
-export const NOMS_THEMES: Record<ThemeFormule, string> = { savane: 'Savane clair', foret: 'Forêt', marine: 'Marine' }
+export const NOMS_THEMES: Record<ThemeFormule, string> = { savane: 'Vert clair', foret: 'Vert foncé', marine: 'Bleu marine' }
 // Or de la charte (--color-or, main.css) : quatrième pastille de l'onglet Formules, une couleur libre pour le serveur
 export const COULEUR_OR = '#F2B705'
 const lireCouleur = (c: CouleurFormule) => (estTheme(c) ? NOMS_THEMES[c] : c.toUpperCase() === COULEUR_OR ? 'Or' : `couleur libre ${c.toUpperCase()}`)
@@ -204,11 +208,11 @@ export function champsFormules(packs: readonly Pack[] = PACKS_DU_CODE): Champ<Te
         { id: `${p.slug}.emoji`, libelle: `${court} : emoji`, lire: v => r(v).emoji },
         { id: `${p.slug}.couleur`, libelle: `${court} : couleur`, lire: v => lireCouleur(r(v).couleur) },
         { id: `${p.slug}.niveau`, libelle: `${court} : niveau de confort`, lire: v => `${r(v).niveau} sur 3` },
-        { id: `${p.slug}.cible`, libelle: `${court} : cible`, lire: v => lireTexte(r(v).cible) },
+        { id: `${p.slug}.cible`, libelle: `${court} : pour qui`, lire: v => lireTexte(r(v).cible) },
         { id: `${p.slug}.accroche`, libelle: `${court} : accroche`, lire: v => lireTexte(r(v).accroche) },
         { id: `${p.slug}.repas`, libelle: `${court} : repas`, lire: v => lireTexte(r(v).repas, ' repas possibles') },
-        { id: `${p.slug}.heures`, libelle: `${court} : heures`, lire: v => lireTexte(r(v).heures, ' économisées') },
-        { id: `${p.slug}.foyer`, libelle: `${court} : taille de foyer`, lire: v => libelleFoyer(r(v).foyer) },
+        { id: `${p.slug}.heures`, libelle: `${court} : heures économisées`, lire: v => lireTexte(r(v).heures, ' économisées') },
+        { id: `${p.slug}.foyer`, libelle: `${court} : conseillée pour`, lire: v => libelleFoyer(r(v).foyer) },
         { id: `${p.slug}.valeurEstimee`, libelle: `${court} : valeur estimée barrée`, lire: v => (r(v).valeurEstimee ? 'affichée' : 'masquée') },
       ]
     }),

@@ -305,7 +305,7 @@ function enregistrerReponse(cle: CleContenu, contenu: ContenuRecu, message: stri
 
 const envoi = ref<CleContenu | ''>('')
 const OBJETS_PUBLICATION: Record<CleContenu, string> = {
-  infos: 'les infos pratiques', bandeau: 'le bandeau d\'annonce', formules: 'les cartes des formules', faq: 'les questions fréquentes', actualites: 'les actualités',
+  infos: 'les infos pratiques', bandeau: 'le bandeau d\'annonce', formules: 'les cartes des packs', faq: 'les questions fréquentes', actualites: 'les actualités',
   photos: 'les photos de la frise', temoignages: 'les témoignages',
 }
 
