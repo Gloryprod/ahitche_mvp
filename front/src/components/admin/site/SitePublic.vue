@@ -31,6 +31,7 @@ import ApercuInfos from './ApercuInfos.vue'
 import VueEnsembleSite from './VueEnsembleSite.vue'
 import PastilleEtat from './PastilleEtat.vue'
 import EncadreRegle from './EncadreRegle.vue'
+import SqueletteSite from './SqueletteSite.vue'
 import { PARTIES, alertesSite, estCleContenu, etatPartie, heureCourte, texteModifications, type ResumePartie } from './etatSite'
 import { brouillonLisible, ecrireBrouillon, effacerBrouillon, jeterBrouillons, lireBrouillon, type Brouillon } from './brouillonsSite'
 import {
@@ -669,7 +670,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         </p>
       </div>
 
-      <p v-if="isLoading" class="bg-white rounded-2xl p-6 text-center">Chargement des contenus du site…</p>
+      <SqueletteSite v-if="isLoading" libelle="Chargement des contenus du site…" cartes :nombre="4" />
       <p v-else-if="isError" role="alert" class="bg-red-50 text-red-700 rounded-2xl p-6 text-center">Les contenus du site n'ont pas pu être chargés.</p>
 
       <template v-else>
@@ -948,7 +949,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             <p v-if="erreurs.formules.message && !erreurs.formules.champ" id="erreur-haut-formules" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.formules.message }}</p>
 
             <p v-if="erreurPacks" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">La liste des packs n'a pas pu être chargée : rechargez la page avant de modifier les cartes.</p>
-            <p v-else-if="!packsPrets" role="status" class="text-sm">Chargement des packs…</p>
+            <SqueletteSite v-else-if="!packsPrets" libelle="Chargement des packs…" />
             <OngletFormules
               v-else v-model:textes="formules" v-model:carte="carteOuverte" :packs="packsCartes" :prix="prixBase" :cartes-auto="cartesAuto"
               :site="formulesDuSite" :erreur="erreurs.formules" :lecture-seule="figee('formules')"
@@ -1079,7 +1080,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
           <button ref="boutonFermer" type="button" class="cursor-pointer w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-lg bg-creme" aria-label="Fermer" @click="fermerFenetre"><X class="w-4 h-4" aria-hidden="true" /></button>
         </div>
         <p class="text-sm">Publiée par {{ fenetre.version?.publiePar.nom || 'un administrateur' }}.</p>
-        <p v-if="fenetre.chargement" role="status">Chargement de la version…</p>
+        <SqueletteSite v-if="fenetre.chargement" libelle="Chargement de la version…" />
         <p v-else-if="fenetre.erreur" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ fenetre.erreur }}</p>
         <dl v-else class="divide-y divide-creme2">
           <div v-for="l in fenetre.lignes" :key="l.libelle" class="py-2">

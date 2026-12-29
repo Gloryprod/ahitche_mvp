@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Newspaper } from 'lucide-vue-next'
 import CarteActualite from '@/components/sections/CarteActualite.vue'
 import IconeActualite from '@/components/sections/IconeActualite.vue'
 import { carteAffichee, type Actualite } from '@/config/actualites'
@@ -8,6 +9,7 @@ import {
 import ApercuDansCadre from './ApercuDansCadre.vue'
 import ChampAvecVariables from './ChampAvecVariables.vue'
 import ChampsLien from './ChampsLien.vue'
+import EtatVide from './EtatVide.vue'
 import ListeElementsSite from './ListeElementsSite.vue'
 import { AIDE_LIEN_ACTUALITE, CLASSES_FORMULAIRE, NOMS_ICONES, actualitesAEnvoyer, idChamp, idElement, type CarteFormulaire } from './champsSite'
 
@@ -44,7 +46,6 @@ const CHAMPS_COURTS = [
 
 <template>
   <div class="space-y-3">
-    <p v-if="!cartes.length" class="text-sm p-2.5 rounded-xl bg-creme text-noir">Aucune carte : la section « Actualités » n'apparaît plus sur l'accueil.</p>
     <ListeElementsSite
       v-model:liste="cartes"
       prefixe="actualites"
@@ -55,6 +56,9 @@ const CHAMPS_COURTS = [
       :titre="c => c.titre"
       :creer="creer"
     >
+      <template #vide>
+        <EtatVide :icone="Newspaper" titre="Aucune actualité">La section « Ahitché en ce moment » n'apparaît plus sur l'accueil. Ajoutez une carte pour la faire revenir.</EtatVide>
+      </template>
       <template #panneau="{ element }">
           <div class="space-y-3 min-w-0">
             <div v-for="c in CHAMPS_COURTS" :key="c.nom">

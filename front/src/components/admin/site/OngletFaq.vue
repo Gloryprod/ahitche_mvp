@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { CircleHelp } from 'lucide-vue-next'
 import FaqSection from '@/components/sections/FaqSection.vue'
 import { REGLES_FAQ, lienFaqValide, nouvelId, remplacerVariables, type QuestionFaq, type ValeursVariables } from '@/services/valeursSite'
 import ApercuDansCadre from './ApercuDansCadre.vue'
 import ChampAvecVariables from './ChampAvecVariables.vue'
 import ChampsLien from './ChampsLien.vue'
+import EtatVide from './EtatVide.vue'
 import ListeElementsSite from './ListeElementsSite.vue'
 import { CLASSES_FORMULAIRE, AIDE_LIEN_FAQ, faqAEnvoyer, idChamp, idElement, type QuestionFormulaire } from './champsSite'
 
@@ -44,6 +46,9 @@ const apercu = computed<QuestionFaq[]>(() => faqAEnvoyer(questions.value)
       :titre="q => q.question"
       :creer="creer"
     >
+      <template #vide>
+        <EtatVide :icone="CircleHelp" titre="Aucune question">Ajoutez au moins une question avant de publier : la section « Vous vous demandez… » en a besoin.</EtatVide>
+      </template>
       <template #badge="{ element }">
         <span v-if="!element.visible" class="shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-creme2 text-noir">Masquée</span>
       </template>

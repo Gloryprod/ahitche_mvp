@@ -2,8 +2,9 @@
 import { nextTick, ref, watch } from 'vue'
 import Swal from 'sweetalert2'
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
+import { motion } from 'motion-v'
 import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, GripVertical, Plus, Trash2 } from 'lucide-vue-next'
-import { STYLE_SWAL, deplacerElement } from './champsSite'
+import { STYLE_SWAL, TRANSITION_DOUCE, apparition, deplacerElement } from './champsSite'
 import { useGlisser } from './glisser'
 
 // Liste des onglets « Questions fréquentes », « Actualités » et « Témoignages » : une ligne compacte par élément
@@ -24,6 +25,7 @@ const props = defineProps<{
 }>()
 
 const ouverts = ref<Record<string, boolean>>({})
+const ajoute = ref('') // Élément tout juste ajouté : il apparaît en douceur
 const annonce = ref('')
 const idBouton = (action: string, id: string) => `site-${props.prefixe}-${action}-${id}`
 const idPanneau = (id: string) => `site-${props.prefixe}-panneau-${id}`
@@ -106,6 +108,7 @@ async function ajouter() {
   const nouvelle = [...liste.value, element]
   liste.value = nouvelle
   ouverts.value[element.id] = true
+  ajoute.value = element.id
   annonce.value = `${nomMajuscule} ajouté${accord} en position ${nouvelle.length}.`
   await nextTick()
   const panneau = document.getElementById(idPanneau(element.id))
@@ -118,6 +121,7 @@ const actionMenu = 'flex items-center gap-2 min-h-11 px-3 rounded-lg font-semibo
 <template>
   <div class="space-y-3">
     <p class="sr-only" role="status">{{ annonce }}</p>
+    <slot v-if="!liste.length" name="vide" />
     <ol ref="lignes" class="space-y-2">
       <li
         v-for="(e, i) in liste"
@@ -129,65 +133,68 @@ const actionMenu = 'flex items-center gap-2 min-h-11 px-3 rounded-lg font-semibo
         ]"
         :style="glisse?.id === e.id ? { transform: `translateY(${glisse.dy}px)` } : undefined"
       >
-        <div class="flex items-center gap-1 p-1">
-          <span
-            v-if="!lectureSeule && liste.length > 1"
-            :data-poignee="e.id"
-            class="shrink-0 self-stretch w-11 flex items-center justify-center rounded-lg text-gris cursor-grab active:cursor-grabbing touch-none select-none hover:bg-creme2"
-            title="Glisser pour changer la place"
-            aria-hidden="true"
-            @pointerdown="saisir($event, e.id)"
-          >
-            <GripVertical class="w-5 h-5" />
-          </span>
-          <h3 class="flex-1 min-w-0">
-            <button
-              :id="idBouton('titre', e.id)"
-              type="button"
-              class="cursor-pointer w-full flex items-center gap-2 min-h-11 px-2 rounded-lg text-left text-sm font-bold text-noir hover:text-foret focus-visible:outline-2 focus-visible:outline-foret"
-              :aria-expanded="!!ouverts[e.id]"
-              :aria-controls="idPanneau(e.id)"
-              @click="ouverts[e.id] = !ouverts[e.id]"
+        <!-- Ligne tout juste ajoutée : apparition en fondu (le glisser, lui, déplace la ligne entière) -->
+        <motion.div :initial="e.id === ajoute ? apparition({ opacity: 0 }) : false" :animate="{ opacity: 1 }" :transition="TRANSITION_DOUCE">
+          <div class="flex items-center gap-1 p-1">
+            <span
+              v-if="!lectureSeule && liste.length > 1"
+              :data-poignee="e.id"
+              class="shrink-0 self-stretch w-11 flex items-center justify-center rounded-lg text-gris cursor-grab active:cursor-grabbing touch-none select-none hover:bg-creme2"
+              title="Glisser pour changer la place"
+              aria-hidden="true"
+              @pointerdown="saisir($event, e.id)"
             >
-              <ChevronDown class="w-4 h-4 shrink-0 text-foret transition-transform motion-reduce:transition-none" :class="ouverts[e.id] ? 'rotate-180' : ''" aria-hidden="true" />
-              <span class="shrink-0 tabular-nums text-gris">{{ i + 1 }}.</span>
-              <span class="min-w-0 break-words">{{ titreDe(e) }}</span>
-            </button>
-          </h3>
-          <slot name="badge" :element="e" />
-          <DropdownMenuRoot v-if="!lectureSeule">
-            <DropdownMenuTrigger
-              :data-menu="e.id"
-              class="cursor-pointer shrink-0 w-11 h-11 inline-flex items-center justify-center rounded-lg text-foret hover:bg-creme2 focus-visible:outline-2 focus-visible:outline-foret data-[state=open]:bg-creme2"
-              :aria-label="`Actions : ${le} ${nom} ${i + 1}, ${titreDe(e)}`"
-            >
-              <Ellipsis class="w-5 h-5" aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuPortal>
-              <DropdownMenuContent
-                align="end" :side-offset="4" :collision-padding="12"
-                class="z-50 min-w-44 rounded-xl border border-creme2 bg-white p-1 shadow-lg font-body text-sm"
-                @close-auto-focus="fermetureMenu"
+              <GripVertical class="w-5 h-5" />
+            </span>
+            <h3 class="flex-1 min-w-0">
+              <button
+                :id="idBouton('titre', e.id)"
+                type="button"
+                class="cursor-pointer w-full flex items-center gap-2 min-h-11 px-2 rounded-lg text-left text-sm font-bold text-noir hover:text-foret focus-visible:outline-2 focus-visible:outline-foret"
+                :aria-expanded="!!ouverts[e.id]"
+                :aria-controls="idPanneau(e.id)"
+                @click="ouverts[e.id] = !ouverts[e.id]"
               >
-                <DropdownMenuItem v-if="i > 0" :class="actionMenu" @select="monterDescendre(i, -1)">
-                  <ArrowUp class="w-4 h-4 text-foret" aria-hidden="true" /> Monter
-                </DropdownMenuItem>
-                <DropdownMenuItem v-if="i < liste.length - 1" :class="actionMenu" @select="monterDescendre(i, 1)">
-                  <ArrowDown class="w-4 h-4 text-foret" aria-hidden="true" /> Descendre
-                </DropdownMenuItem>
-                <DropdownMenuItem :class="actionMenu" @select="aSupprimer = e.id">
-                  <Trash2 class="w-4 h-4 text-foret" aria-hidden="true" /> Supprimer
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenuPortal>
-          </DropdownMenuRoot>
-        </div>
-        <div v-show="ouverts[e.id]" :id="idPanneau(e.id)" class="px-3 pb-3 sm:px-4 sm:pb-4 pt-3 border-t border-creme2">
-          <fieldset :disabled="lectureSeule" class="min-w-0">
-            <legend class="sr-only">{{ nomMajuscule }} {{ i + 1 }}</legend>
-            <slot name="panneau" :element="e" :index="i" />
-          </fieldset>
-        </div>
+                <ChevronDown class="w-4 h-4 shrink-0 text-foret transition-transform motion-reduce:transition-none" :class="ouverts[e.id] ? 'rotate-180' : ''" aria-hidden="true" />
+                <span class="shrink-0 tabular-nums text-gris">{{ i + 1 }}.</span>
+                <span class="min-w-0 break-words">{{ titreDe(e) }}</span>
+              </button>
+            </h3>
+            <slot name="badge" :element="e" />
+            <DropdownMenuRoot v-if="!lectureSeule">
+              <DropdownMenuTrigger
+                :data-menu="e.id"
+                class="cursor-pointer shrink-0 w-11 h-11 inline-flex items-center justify-center rounded-lg text-foret hover:bg-creme2 focus-visible:outline-2 focus-visible:outline-foret data-[state=open]:bg-creme2"
+                :aria-label="`Actions : ${le} ${nom} ${i + 1}, ${titreDe(e)}`"
+              >
+                <Ellipsis class="w-5 h-5" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuContent
+                  align="end" :side-offset="4" :collision-padding="12"
+                  class="z-50 min-w-44 rounded-xl border border-creme2 bg-white p-1 shadow-lg font-body text-sm"
+                  @close-auto-focus="fermetureMenu"
+                >
+                  <DropdownMenuItem v-if="i > 0" :class="actionMenu" @select="monterDescendre(i, -1)">
+                    <ArrowUp class="w-4 h-4 text-foret" aria-hidden="true" /> Monter
+                  </DropdownMenuItem>
+                  <DropdownMenuItem v-if="i < liste.length - 1" :class="actionMenu" @select="monterDescendre(i, 1)">
+                    <ArrowDown class="w-4 h-4 text-foret" aria-hidden="true" /> Descendre
+                  </DropdownMenuItem>
+                  <DropdownMenuItem :class="actionMenu" @select="aSupprimer = e.id">
+                    <Trash2 class="w-4 h-4 text-foret" aria-hidden="true" /> Supprimer
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenuPortal>
+            </DropdownMenuRoot>
+          </div>
+          <div v-show="ouverts[e.id]" :id="idPanneau(e.id)" class="px-3 pb-3 sm:px-4 sm:pb-4 pt-3 border-t border-creme2">
+            <fieldset :disabled="lectureSeule" class="min-w-0">
+              <legend class="sr-only">{{ nomMajuscule }} {{ i + 1 }}</legend>
+              <slot name="panneau" :element="e" :index="i" />
+            </fieldset>
+          </div>
+        </motion.div>
       </li>
     </ol>
     <div v-if="!lectureSeule">

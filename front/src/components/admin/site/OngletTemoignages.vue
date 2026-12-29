@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { MessageSquareQuote } from 'lucide-vue-next'
 import CarteTemoignage from '@/components/sections/CarteTemoignage.vue'
 import { REGLES_TEMOIGNAGE, jourCotonou, nouvelId, type Temoignage, type TemoignageSite } from '@/services/valeursSite'
 import ApercuDansCadre from './ApercuDansCadre.vue'
+import EtatVide from './EtatVide.vue'
 import ListeElementsSite from './ListeElementsSite.vue'
 import { CLASSES_FORMULAIRE, idChamp, idElement, temoignagesAEnvoyer } from './champsSite'
 
@@ -36,7 +38,6 @@ const etoiles = (n: number) => `${n} étoile${n > 1 ? 's' : ''} sur 5`
 
 <template>
   <div class="space-y-3">
-    <p v-if="!temoignages.length" class="text-sm p-2.5 rounded-xl bg-creme text-noir">Aucun témoignage : seuls les avis publiés depuis les espaces clients s'affichent sur l'accueil.</p>
     <ListeElementsSite
       v-model:liste="temoignages"
       prefixe="temoignages"
@@ -48,6 +49,9 @@ const etoiles = (n: number) => `${n} étoile${n > 1 ? 's' : ''} sur 5`
       :titre="t => t.prenom"
       :creer="creer"
     >
+      <template #vide>
+        <EtatVide :icone="MessageSquareQuote" titre="Aucun témoignage">Seuls les avis publiés depuis les espaces clients s'affichent sur l'accueil.</EtatVide>
+      </template>
       <template #badge="{ element }">
         <span v-if="!element.visible" class="shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-creme2 text-noir">Masqué</span>
       </template>
