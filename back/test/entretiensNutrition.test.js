@@ -347,7 +347,8 @@ test('I. Journal : l’action seulement, ni réponse, ni score, ni nom ; journau
   ]);
   verif(lignes.every(l => l.entiteId === '' && l.avant === null && l.apres === null), 'ni identifiant, ni avant, ni après', lignes);
   const journal = JSON.stringify(await AuditLog.find({ entite: { $ne: 'Seuils du SCA' } }).lean());
-  verif(!/fictif|fictive|Test (user|client)|56[.,]5|Téléphone|WhatsApp|Visite/.test(journal.replace(/Demande fictive/g, '')), 'aucune réponse, aucun score, aucun nom de client', journal);
+  // Les dates du journal (« …:56.532Z ») sont retirées : sinon « 56.5 » y apparaît une fois sur cent environ
+  verif(!/fictif|fictive|Test (user|client)|56[.,]5|Téléphone|WhatsApp|Visite/.test(journal.replace(/Demande fictive/g, '').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, '')), 'aucune réponse, aucun score, aucun nom de client', journal);
   verif(!/Bouillie|Poisson frit|Sauce gombo|diabète/.test(ctx.journal()), 'journaux du serveur sans réponse', ctx.journal());
 });
 
