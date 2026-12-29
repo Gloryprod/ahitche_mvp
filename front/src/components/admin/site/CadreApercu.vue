@@ -46,6 +46,9 @@ function preparer() {
   styles = new MutationObserver(() => copierStyles(doc))
   styles.observe(document.head, { childList: true, subtree: true, characterData: true })
   doc.addEventListener('click', bloquerLiens, true)
+  // Fichier lâché sur l'aperçu : le cadre ne l'ouvre pas à la place du site
+  doc.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'none' })
+  doc.addEventListener('drop', (e) => e.preventDefault())
   if ('ResizeObserver' in fenetre) {
     // Cadre masqué (vue « Modifier » sur téléphone) : hauteur 0 ignorée, la dernière est gardée
     contenu = new fenetre.ResizeObserver(() => { const h = Math.ceil(doc.body.getBoundingClientRect().height); if (h > 0) hauteur.value = h })

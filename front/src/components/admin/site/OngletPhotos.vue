@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { ImagePlus, Loader2, RotateCcw, Undo2 } from 'lucide-vue-next'
 import api from '@/stores/api'
 import { messageErreur } from '@/services/erreurs'
@@ -69,6 +70,14 @@ function survoler(cle: EmplacementFrise, e: DragEvent) {
 function quitter(e: DragEvent) {
   if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) survol.value = ''
 }
+// Fichier lâché hors d'une carte (entre deux cartes, ailleurs dans l'écran) : le navigateur ouvrirait l'image à la place
+// de l'admin. Une carte qui accepte le dépôt l'a déjà traité (defaultPrevented).
+useEventListener(window, 'dragover', (e: DragEvent) => {
+  if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files')) return
+  e.preventDefault()
+  e.dataTransfer.dropEffect = 'none'
+})
+useEventListener(window, 'drop', (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault() })
 function deposer(cle: EmplacementFrise, e: DragEvent) {
   survol.value = ''
   if (!avecFichier(e)) return

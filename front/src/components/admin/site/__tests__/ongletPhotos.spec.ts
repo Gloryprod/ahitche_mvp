@@ -64,4 +64,19 @@ describe('photos de la frise', () => {
     expect(vue.props('photos').fermeProduction).toEqual(photoDuCode()) // Les autres emplacements ne changent pas
     vue.unmount()
   })
+  it('un fichier lâché hors d\'une carte : le navigateur ne l\'ouvre pas à la place de l\'admin, rien n\'est envoyé', () => {
+    const vue = monter(copierPhotos(SITE))
+    const dataTransfer = { types: ['Files'], files: [new File(['x'], 'champ.jpg', { type: 'image/jpeg' })], dropEffect: 'copy' }
+    const lacher = (type: string) => {
+      const e = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(e, 'dataTransfer', { value: dataTransfer })
+      document.body.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(lacher('dragover')).toBe(true)
+    expect(dataTransfer.dropEffect).toBe('none')
+    expect(lacher('drop')).toBe(true)
+    expect(api.post).not.toHaveBeenCalled()
+    vue.unmount()
+  })
 })
