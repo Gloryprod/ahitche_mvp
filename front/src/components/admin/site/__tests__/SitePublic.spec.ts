@@ -122,15 +122,45 @@ describe('barre et clavier', () => {
     expect(champ.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
     vue.unmount()
   })
+  it('refus immédiat du serveur après la confirmation : le focus finit sur le champ en faute, message affiché', async () => {
+    const { vue } = await monter({ attachTo: document.body })
+    const champ = paiement(vue).element
+    champ.scrollIntoView = vi.fn<() => void>()
+    await paiement(vue).setValue('Espèces')
+    vi.mocked(api.put).mockRejectedValue(Object.assign(new Error('Refus'), {
+      isAxiosError: true, response: { status: 400, data: { message: 'Moyens de paiement : texte refusé.' } },
+    }))
+    const publier = vue.findAll('button').find(b => b.text() === 'Publier')!
+    publier.element.focus() // Comme un vrai clic : la fenêtre lui rendra le focus
+    await publier.trigger('click')
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('.swal2-confirm')!.click()
+    // La fenêtre rend le focus au bouton « Publier » 100 ms après sa fermeture
+    await new Promise(r => setTimeout(r, 250))
+    await flushPromises()
+    expect(api.put).toHaveBeenCalledOnce()
+    expect(document.activeElement).toBe(champ)
+    expect(vue.text()).toContain('Moyens de paiement : texte refusé.')
+    vue.unmount()
+  })
 })
 
 describe('aperçu à côté du champ', () => {
+  it('dès 1280 px, sans barre d\'onglets : le formulaire et le cadre ne sont plus des onglets', async () => {
+    const ecouteurs = { addEventListener: vi.fn<() => void>(), removeEventListener: vi.fn<() => void>() }
+    vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: media === '(min-width: 1280px)', ...ecouteurs }))
+    const { vue } = await monter()
+    expect(vue.get('#vue-modifier').attributes('role')).toBeUndefined()
+    expect(vue.get('#cadre-apercu').attributes('role')).toBeUndefined()
+    expect(vue.get('#cadre-apercu').attributes('aria-labelledby')).toBeUndefined()
+  })
   it('téléphone : « Modifier | Aperçu » bascule d\'une vue à l\'autre sans perdre la saisie', async () => {
     vi.stubGlobal('scrollBy', vi.fn<() => void>())
     const { vue } = await monter()
     const onglet = (id: string) => vue.get(`#onglet-${id}`)
     const cadre = () => vue.get('#cadre-apercu').classes()
     expect(onglet('modifier').attributes('aria-selected')).toBe('true')
+    expect([vue.get('#vue-modifier').attributes('role'), vue.get('#cadre-apercu').attributes('role')]).toEqual(['tabpanel', 'tabpanel'])
     expect(cadre()).toContain('max-xl:invisible') // Masqué sous 1280 px mais mis en page : sa hauteur est connue d'avance
     await paiement(vue).setValue('Espèces')
     await onglet('apercu').trigger('click')

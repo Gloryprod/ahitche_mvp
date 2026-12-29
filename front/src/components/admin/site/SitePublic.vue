@@ -2,8 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue'
 import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useMediaQuery } from '@vueuse/core'
 import { useToast } from 'vue-toastification'
-import Swal from 'sweetalert2'
+import Swal, { type SweetAlertOptions } from 'sweetalert2'
 import {
   ArrowLeft, CircleCheck, ExternalLink, Eye, History, Info, LayoutGrid, PanelsTopLeft, PenLine, RotateCcw, Send, ShieldCheck, TriangleAlert, X,
 } from 'lucide-vue-next'
@@ -92,6 +93,8 @@ const carteOuverte = computed({
 type VuePartie = 'modifier' | 'apercu'
 const vue = ref<VuePartie>('modifier')
 const taille = ref<TailleApercu>('telephone')
+// Dès 1280 px, la barre « Modifier | Aperçu » est masquée : le formulaire et le cadre ne sont plus des onglets
+const large = useMediaQuery('(min-width: 1280px)')
 const corpsApercu = ref<HTMLElement | null>(null)
 provide(CLE_APERCU, cle => (partie.value === cle ? corpsApercu.value : null))
 watch(partie, () => { vue.value = 'modifier' })
@@ -306,6 +309,17 @@ const OBJETS_PUBLICATION: Record<CleContenu, string> = {
   photos: 'les photos de la frise', temoignages: 'les témoignages',
 }
 
+// Confirmation avant un envoi : SweetAlert2 rend le focus à l'élément d'avant (le bouton « Publier ») un instant après
+// sa fermeture. `fermee` attend ce moment : un refus du serveur arrivé très vite met ensuite le focus sur le champ en faute.
+async function confirmer(options: SweetAlertOptions) {
+  let fin = () => {}
+  const fermeture = new Promise<void>(r => { fin = r })
+  const { isConfirmed } = await Swal.fire({ ...STYLE_SWAL, ...options, didClose: () => fin() })
+  // 1 s au plus : une autre fenêtre ouverte entre-temps annule ce retour du focus, et `didClose` avec lui
+  const fermee = Promise.race([fermeture, new Promise<void>(r => setTimeout(r, 1000))])
+  return { isConfirmed, fermee }
+}
+
 async function publier(cle: CleContenu) {
   if (!ecriture.value || envoi.value || (cle === 'photos' && televersement.value) || (cle === 'formules' && !packsPrets.value)) return
   erreurs[cle] = { champ: '', message: '' }
@@ -313,8 +327,7 @@ async function publier(cle: CleContenu) {
   if (probleme) return signaler(cle, probleme.message, probleme.champ)
   const liste = listeChangementsDe(cle)
   if (!liste.length) return toast.info('Aucun changement par rapport au site.')
-  const choix = await Swal.fire({
-    ...STYLE_SWAL,
+  const choix = await confirmer({
     title: `Publier ${OBJETS_PUBLICATION[cle]} ?`,
     html: `<p style="font-size:.875rem;margin-bottom:.5rem">Le site change dès la publication. Ce qui change :</p>${listeChangements(liste)}`,
     showCancelButton: true, confirmButtonText: 'Publier', cancelButtonText: 'Annuler', focusCancel: true,
@@ -329,6 +342,7 @@ async function publier(cle: CleContenu) {
     const { data: r } = await api.put(`/api/admin/site/${cle}`, { valeurs })
     enregistrerReponse(cle, r.contenu, r.message)
   } catch (err) {
+    await choix.fermee
     await signaler(cle, messageErreur(err, 'La publication a échoué. Réessayez.'))
   } finally {
     envoi.value = ''
@@ -421,8 +435,7 @@ async function revenir(cle: CleContenu, version: Version) {
   }
   const liste = ecartsAvecLeSite(cle, v.valeurs)
   const brouillon = modifiee(cle)
-  const choix = await Swal.fire({
-    ...STYLE_SWAL,
+  const choix = await confirmer({
     title: `Revenir à la version du ${dateHeure(version.publieLe)} ?`,
     html: `<p style="font-size:.875rem;margin-bottom:.5rem">Elle est republiée tout de suite, comme une nouvelle publication.${brouillon ? ' Vos modifications non publiées du formulaire seront remplacées.' : ''}</p>${liste.length ? listeChangements(liste) : '<p style="font-size:.875rem">Aucune différence avec le site actuel.</p>'}`,
     showCancelButton: true, confirmButtonText: 'Revenir à cette version', cancelButtonText: 'Annuler', focusCancel: true,
@@ -434,6 +447,7 @@ async function revenir(cle: CleContenu, version: Version) {
     const { data: r } = await api.post(`/api/admin/site/${cle}/versions/${version._id}/restaurer`)
     enregistrerReponse(cle, r.contenu, r.message)
   } catch (err) {
+    await choix.fermee
     await signaler(cle, messageErreur(err, 'Le retour à cette version a échoué.'), '')
   } finally {
     envoi.value = ''
@@ -755,7 +769,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 
         <!-- Formulaire de la partie et son aperçu : côte à côte dès 1280 px (l'aperçu « Ordinateur » passe au-dessus) -->
         <div :class="['relative xl:grid xl:gap-4 xl:items-start', taille === 'telephone' ? 'xl:grid-cols-[minmax(0,1fr)_auto]' : '']">
-          <div id="vue-modifier" :role="partie ? 'tabpanel' : undefined" :aria-labelledby="partie ? 'onglet-modifier' : undefined" :class="['min-w-0 space-y-4', vue === 'apercu' ? 'max-xl:hidden' : '']">
+          <div id="vue-modifier" :role="partie && !large ? 'tabpanel' : undefined" :aria-labelledby="partie && !large ? 'onglet-modifier' : undefined" :class="['min-w-0 space-y-4', vue === 'apercu' ? 'max-xl:hidden' : '']">
         <!-- ============ INFOS PRATIQUES ============ -->
         <section v-show="partie === 'infos'" id="panneau-infos" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('infos')">
@@ -1026,8 +1040,8 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
             v-if="partie"
             id="cadre-apercu"
             v-model:taille="taille"
-            role="tabpanel"
-            aria-labelledby="onglet-apercu"
+            :role="large ? undefined : 'tabpanel'"
+            :aria-labelledby="large ? undefined : 'onglet-apercu'"
             :titre="`Aperçu : ${TITRES_CONTENUS[partie]}`"
             :class="['scroll-mt-32', vue === 'modifier' ? 'max-xl:invisible max-xl:absolute max-xl:inset-x-0 max-xl:top-0 max-xl:h-0 max-xl:overflow-hidden' : '', taille === 'ordinateur' ? 'xl:order-first' : '']"
             @pret="corpsApercu = $event"
