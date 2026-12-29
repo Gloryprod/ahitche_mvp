@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
@@ -18,6 +18,8 @@ import NosFormules from '@/components/sections/NosFormules.vue'
 
 // Valeurs estimées (prix barrés) de la section des formules : aucune dans ces tests
 vi.mock('@/stores/api', () => ({ default: { get: async () => ({ data: {} }) } }))
+// L'éditeur d'une carte se place en haut de l'écran à l'ouverture : scrollIntoView, absent de jsdom
+beforeEach(() => { Element.prototype.scrollIntoView = vi.fn<() => void>() })
 
 const SLUGS = ['ahi-essentiel', 'ahi-equilibre', 'ahi-confort']
 const recommandees = () => FORMULES.filter(f => f.recommandee).map(f => f.slug)
@@ -420,22 +422,29 @@ describe('carte automatique d’un pack ouvert', () => {
     expect(lireReponseSite(undefined).cartesAuto).toEqual({})
   })
 
-  it('onglet Formules : mention de la carte automatique, et ce qui manque à un pack incomplet', () => {
+  it('onglet Formules : mention de la carte automatique, et ce qui manque à un pack incomplet', async () => {
     const { cartesAuto, prix } = reponse()
+    const site = formulesPubliees(undefined, PACKS_AUTO, cartesAuto)
     const onglet = mount(OngletFormules, {
-      props: { textes: formulesEnFormulaire(formulesPubliees(undefined, PACKS_AUTO, cartesAuto)), packs: PACKS_AUTO, prix, cartesAuto, erreur: { champ: '', message: '' } },
+      props: { textes: formulesEnFormulaire(site), packs: PACKS_AUTO, prix, cartesAuto, site, erreur: { champ: '', message: '' }, carte: '' },
       global: { stubs: { RouterLink: RouterLinkStub } },
     })
+    // Liste : la carte automatique et le pack incomplet se repèrent sans ouvrir l'éditeur
+    expect(onglet.get('#resume-ahi-etudiant').text()).toContain('Automatique')
+    expect(onglet.get('#resume-ahi-decouverte').text()).toContain('Textes à compléter')
+    await onglet.setProps({ carte: 'ahi-etudiant' })
     expect(onglet.get('#carte-auto-ahi-etudiant').text()).toBe(
       'Carte automatique, créée d\'après le pack. Elle est déjà sur le site. Modifiez-la et publiez pour la régler vous-même.',
     )
+    // Carte automatique affichée : réglages repris, aperçu avec le prix de la base
+    expect((onglet.get('#champ-site-ahi-etudiant-afficher').element as HTMLInputElement).checked).toBe(true)
+    expect((onglet.get('#champ-site-ahi-etudiant-repas').element as HTMLInputElement).value).toBe('20')
+    await onglet.setProps({ carte: 'ahi-decouverte' })
     expect(onglet.get('#carte-auto-ahi-decouverte').text()).toBe(
       'Ce pack est ouvert à la commande, mais sa carte n\'apparaît pas : il manque la cible et l\'emoji (à compléter ici ou dans Formules et prix).',
     )
-    expect(onglet.find('#carte-auto-ahi-essentiel').exists()).toBe(false)
-    // Carte automatique affichée : réglages ouverts, aperçu avec le prix de la base
-    expect((onglet.get('#champ-site-ahi-etudiant-afficher').element as HTMLInputElement).checked).toBe(true)
-    expect((onglet.get('#champ-site-ahi-etudiant-repas').element as HTMLInputElement).value).toBe('20')
+    await onglet.setProps({ carte: 'ahi-essentiel' })
+    expect(onglet.find('[id^="carte-auto-"]').exists()).toBe(false)
   })
 
   it('site public : la carte reçue avec son nom, son prix et ses quatre textes s’affiche en dernier', () => {
@@ -575,19 +584,22 @@ describe('brouillon d’une carte automatique incomplète', () => {
     expect(controlerFormules(envoi, PACKS_B)).toBeNull()
   })
 
-  it('onglet Formules : carte dépliée, textes du pack repris, champs manquants marqués « À compléter »', async () => {
+  it('onglet Formules : éditeur de la carte, textes du pack repris, champs manquants marqués « À compléter »', async () => {
     const onglet = mount(OngletFormules, {
-      props: { textes: formulaire(), packs: PACKS_B, prix, cartesAuto, erreur: { champ: '', message: '' } },
+      props: {
+        textes: formulaire(), packs: PACKS_B, prix, cartesAuto, site: formulesPubliees(undefined, PACKS_B, cartesAuto),
+        erreur: { champ: '', message: '' }, carte: 'ahi-etudiant',
+      },
       global: { stubs: { RouterLink: RouterLinkStub } },
     })
     expect(onglet.get('#carte-auto-ahi-etudiant').text()).toContain('il manque l\'accroche et les heures')
     expect((onglet.get('#champ-site-ahi-etudiant-cible').element as HTMLInputElement).value).toBe('1 étudiant · par mois')
     const aide = (champ: string) => onglet.get(`#aide-${champ}-ahi-etudiant`).text()
-    expect(aide('accroche')).toContain('À compléter.')
-    expect(aide('heures')).toContain('À compléter.')
-    expect(aide('cible')).not.toContain('À compléter.')
-    expect(aide('repas')).not.toContain('À compléter.')
+    expect(aide('accroche')).toContain('À compléter')
+    expect(aide('heures')).toContain('À compléter')
+    expect(aide('cible')).not.toContain('À compléter')
+    expect(aide('repas')).not.toContain('À compléter')
     await onglet.get('#champ-site-ahi-etudiant-accroche').setValue('Les bases du mois.')
-    expect(aide('accroche')).not.toContain('À compléter.')
+    expect(aide('accroche')).not.toContain('À compléter')
   })
 })

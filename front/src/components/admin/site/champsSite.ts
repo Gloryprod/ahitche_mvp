@@ -133,7 +133,36 @@ export const nomSurLaCarte = (pack: Pick<Pack, 'slug' | 'nom'>) =>
 const nomDuPack = (packs: readonly Pack[], slug: string) => packs.find(p => p.slug === slug)?.nom ?? slug
 
 export const NOMS_THEMES: Record<ThemeFormule, string> = { savane: 'Savane clair', foret: 'Forêt', marine: 'Marine' }
-const lireCouleur = (c: CouleurFormule) => (estTheme(c) ? NOMS_THEMES[c] : `couleur libre ${c.toUpperCase()}`)
+// Or de la charte (--color-or, main.css) : quatrième pastille de l'onglet Formules, une couleur libre pour le serveur
+export const COULEUR_OR = '#F2B705'
+const lireCouleur = (c: CouleurFormule) => (estTheme(c) ? NOMS_THEMES[c] : c.toUpperCase() === COULEUR_OR ? 'Or' : `couleur libre ${c.toUpperCase()}`)
+
+// État d'une carte dans la liste de l'onglet Formules : pack « bientôt disponible » ; carte automatique laissée telle
+// quelle (absente de `envoi`, formulesAEnvoyer avec les cartes du site au départ) ; sinon affichée ou masquée, comme
+// sur le site (un pack inactif n'y a pas de carte)
+export type EtatCarte = 'affichee' | 'masquee' | 'automatique' | 'bientot'
+export const LIBELLES_ETAT_CARTE: Record<EtatCarte, string> = { affichee: 'Affichée', masquee: 'Masquée', automatique: 'Automatique', bientot: 'Bientôt' }
+export function etatCarte(pack: Pack, t: TexteFormule, auto: CartesAuto, envoi: TextesFormules): EtatCarte {
+  if (pack.bientotDisponible) return 'bientot'
+  if (auto[pack.slug]?.carte && !envoi[pack.slug]) return 'automatique'
+  return t.afficher && pack.statut !== 'inactif' ? 'affichee' : 'masquee'
+}
+
+// Ordre des cartes : `liste`, les slugs rangés de la liste, se partage ses numéros d'ordre ; la carte de la place `de`
+// passe à la place `vers` (les flèches : la voisine ; le glisser : n'importe quelle place). Les cartes hors de la liste
+// (packs « bientôt ») gardent leur numéro. false : rien à déplacer.
+export function deplacerCarte(t: TextesFormules, liste: readonly string[], de: number, vers: number): boolean {
+  if (de === vers || de < 0 || vers < 0 || de >= liste.length || vers >= liste.length) return false
+  const numeros = liste.map(s => t[s]!.ordre).sort((a, b) => a - b)
+  const rangee = [...liste]
+  rangee.splice(vers, 0, ...rangee.splice(de, 1))
+  rangee.forEach((s, i) => { t[s]!.ordre = numeros[i]! })
+  return true
+}
+// Glisser : place visée quand le pointeur est à la hauteur `y`, d'après le milieu de chaque ligne (la ligne glissée,
+// place `de`, ne compte pas)
+export const placeVisee = (milieux: readonly number[], de: number, y: number) => milieux.filter((m, i) => i !== de && m < y).length
+
 const lireTexte = (t: string, suite = '') => (t ? `${t}${suite}` : '(vide)')
 
 // Réglages d'une carte ; absente des valeurs : celle d'un pack sans publication

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
+import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useToast } from 'vue-toastification'
 import Swal from 'sweetalert2'
@@ -75,6 +75,12 @@ const partie = computed<CleContenu | null>(() => {
   return estCleContenu(demande) ? demande : null
 })
 const CLES = PARTIES.map(p => p.cle)
+// Carte ouverte dans l'éditeur des Formules : « ?onglet=formules&carte=<slug> » (bouton précédent du navigateur)
+const router = useRouter()
+const carteOuverte = computed({
+  get: () => (partie.value === 'formules' && typeof route.query.carte === 'string' ? route.query.carte : ''),
+  set: (slug: string) => { void router.push({ query: { onglet: 'formules', ...(slug ? { carte: slug } : {}) } }) },
+})
 
 // Packs de la base : une carte chacun dans l'onglet Formules (rempli seulement avec la liste, pour n'en oublier aucun)
 const { packs, chargementPacks, erreurPacks } = usePacks()
@@ -909,17 +915,14 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ FORMULES ============ -->
         <section v-show="partie === 'formules'" id="panneau-formules" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('formules')">
-            <div class="space-y-1">
-              <p>Cartes de l'accueil, une par pack de la base : affichage, place, emoji, couleur, niveau et textes. Le nom du pack et son prix viennent de la base (écran « Formules et prix ») ; un pack ouvert à la commande sans carte réglée ici s'affiche avec une carte automatique, créée d'après le pack.</p>
-            </div>
             <p v-if="erreurs.formules.message && !erreurs.formules.champ" id="erreur-haut-formules" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.formules.message }}</p>
 
             <p v-if="erreurPacks" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">La liste des packs n'a pas pu être chargée : rechargez la page avant de modifier les cartes.</p>
             <p v-else-if="!packsPrets" role="status" class="text-sm">Chargement des packs…</p>
-            <fieldset v-else :disabled="figee('formules')" class="min-w-0">
-              <legend class="sr-only">Cartes des formules du site</legend>
-              <OngletFormules v-model:textes="formules" :packs="packsCartes" :prix="prixBase" :cartes-auto="cartesAuto" :erreur="erreurs.formules" />
-            </fieldset>
+            <OngletFormules
+              v-else v-model:textes="formules" v-model:carte="carteOuverte" :packs="packsCartes" :prix="prixBase" :cartes-auto="cartesAuto"
+              :site="formulesDuSite" :erreur="erreurs.formules" :lecture-seule="figee('formules')"
+            />
 
             <p class="pt-3 border-t border-creme2 text-noir font-semibold">Repas et heures : des estimations, pas des promesses. Pas de promesse de santé.</p>
           </form>
