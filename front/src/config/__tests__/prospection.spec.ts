@@ -65,7 +65,7 @@ describe('message suivant d’un participant (jamais de relance)', () => {
   const ENQUETE = { _id: 's1', nom: 'Enquête du site', type: 'enquete_site' as const, accordOffres: false }
   const FICHE = { _id: 's2', nom: 'Fiche du marché', type: 'import' as const, accordOffres: true }
   const LE = '2026-12-27T10:00:00.000Z'
-  const nouveau = { statut: 'a_contacter' as const, messagesEnvoyes: [], source: ENQUETE }
+  const nouveau = { statut: 'a_contacter' as const, messagesEnvoyes: [], source: ENQUETE, accordOffresLe: null }
   const merciEnvoye = { ...nouveau, statut: 'contacte' as const, messagesEnvoyes: [{ type: 'merci' as const, le: LE }] }
 
   it('le merci une seule fois, puis rien tant que le OUI n’est pas noté', () => {
@@ -87,6 +87,13 @@ describe('message suivant d’un participant (jamais de relance)', () => {
     // Offre directe envoyée, puis retour au mode par défaut : pas de merci après l'offre
     const servi = { ...nouveau, source: FICHE, statut: 'contacte' as const, messagesEnvoyes: [{ type: 'offre' as const, le: LE }] }
     expect(prochainMessage(servi, 'merci_puis_oui')).toBeNull()
+  })
+  it('offres acceptées sur l’enquête : l’offre d’emblée en mode direct seulement, une fois', () => {
+    const accepte = { ...nouveau, accordOffresLe: LE } // Source « Enquête du site », sans accord aux offres
+    expect(prochainMessage(accepte, 'direct')).toBe('offre')
+    expect(prochainMessage(accepte, 'merci_puis_oui')).toBe('merci') // Merci d'abord, même avec l'accord
+    expect(prochainMessage({ ...accepte, statut: 'contacte', messagesEnvoyes: [{ type: 'merci', le: LE }] }, 'direct')).toBe('offre')
+    expect(prochainMessage({ ...accepte, statut: 'contacte', messagesEnvoyes: [{ type: 'offre', le: LE }] }, 'direct')).toBeNull()
   })
   it('rien pour un client, un refus, ou sans offre', () => {
     expect(prochainMessage({ ...nouveau, statut: 'client' }, 'direct')).toBeNull()

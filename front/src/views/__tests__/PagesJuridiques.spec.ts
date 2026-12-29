@@ -78,6 +78,10 @@ describe('éditeur et responsables (« Site public »)', () => {
       'Durée : sans réponse, effacement un an au plus après l\'enquête ; après un OUI, un an après votre dernière réponse ou commande ; après un NON ou un STOP, seuls le numéro et la date restent, pour ne plus vous écrire.',
       'Qui les voit : l\'administrateur et le coordinateur.',
     ])
+    // Seconde case de l'enquête (avis du 27/12, question 5)
+    const enquete = pc.get('h3#usage-enquete + ul').text()
+    expect(enquete).toContain('Votre accord pour recevoir nos offres, si vous le donnez.')
+    expect(enquete).toContain('Vous envoyer nos offres sur WhatsApp, si vous l\'avez accepté.')
   })
 
   it('pages avec les valeurs publiées', async () => {

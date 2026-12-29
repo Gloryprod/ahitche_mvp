@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, reactive, nextTick, onMounted } from 'vue'
+import { ref, reactive, computed, nextTick, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import api from '@/stores/api'
 import { messageErreur } from '@/services/erreurs'
 import { lienWhatsApp } from '@/config/contact'
-import { FORMULES_ENQUETE, AVIS_PRODUIT, LIMITES_ENQUETE, type AvisProduit } from '@/config/enquete'
+import { FORMULES_ENQUETE, AVIS_PRODUIT, LIMITES_ENQUETE, OFFRES_INCOMPLET, type AvisProduit } from '@/config/enquete'
 import LienAccueil from '@/components/ui/LienAccueil.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
@@ -42,7 +42,9 @@ const detailOuvert = ref(false)
 const avisProduits = reactive<Record<string, AvisProduit>>({})
 const remplacements = reactive<Record<string, string>>({})
 const suggestion = ref('')
-const contact = reactive({ prenom: '', telephone: '', accordRecontact: false })
+const contact = reactive({ prenom: '', telephone: '', accordRecontact: false, accordOffres: false })
+// Offres seulement avec le numéro et l'accord pour être recontacté (le serveur refuse le reste) : rappel sous la case
+const offresIncompletes = computed(() => contact.accordOffres && (!contact.telephone.trim() || !contact.accordRecontact))
 const piege = ref('') // Champ « site » : invisible, laissé vide par une personne, rempli par les robots
 
 // Un produit choisi dans une liste n'est plus proposé dans l'autre
@@ -71,6 +73,10 @@ async function envoyer() {
     document.getElementById('noteGlobale-1')?.focus()
     return
   }
+  if (offresIncompletes.value) {
+    document.getElementById('enquete-accord-offres')?.focus() // Le message est sous la case
+    return
+  }
   if (contact.telephone.trim() && !contact.accordRecontact) {
     erreur.value = 'Pour être recontacté, coche la case d\'accord.'
     document.getElementById('enquete-accord')?.focus()
@@ -91,7 +97,7 @@ async function envoyer() {
       })),
       suggestion: texte(suggestion.value),
       contact: texte(contact.prenom) || texte(contact.telephone)
-        ? { prenom: texte(contact.prenom), telephone: texte(contact.telephone), accordRecontact: contact.accordRecontact }
+        ? { prenom: texte(contact.prenom), telephone: texte(contact.telephone), accordRecontact: contact.accordRecontact, accordOffres: contact.accordOffres || undefined }
         : undefined,
       site: piege.value,
     })
@@ -240,6 +246,17 @@ const etiquette = 'block text-sm font-semibold text-noir'
             <input id="enquete-accord" v-model="contact.accordRecontact" type="checkbox" class="accent-foret w-5 h-5 mt-0.5 shrink-0" />
             J'accepte qu'Ahitché me recontacte au sujet de mes réponses
           </label>
+          <!-- Facultative, jamais cochée d'avance (avis de conformité du 27/12/2026, question 5) -->
+          <label class="flex items-start gap-2.5 text-sm text-noir cursor-pointer">
+            <input
+              id="enquete-accord-offres" v-model="contact.accordOffres" type="checkbox" class="accent-foret w-5 h-5 mt-0.5 shrink-0"
+              :aria-describedby="offresIncompletes ? 'enquete-accord-offres-rappel' : undefined"
+            />
+            J'accepte aussi de recevoir les offres d'Ahitché sur WhatsApp (facultatif). Je peux arrêter à tout moment en répondant STOP.
+          </label>
+          <p v-if="offresIncompletes" id="enquete-accord-offres-rappel" role="alert" class="p-3 rounded-xl border border-or bg-white text-sm font-semibold text-noir">
+            {{ OFFRES_INCOMPLET }}
+          </p>
         </section>
 
         <!-- Champ piège pour les robots : hors écran, ignoré au clavier et par les lecteurs d'écran -->
@@ -253,8 +270,8 @@ const etiquette = 'block text-sm font-semibold text-noir'
         </BaseButton>
 
         <p class="text-xs text-gris leading-relaxed">
-          Réponses anonymes si tu ne laisses pas ton numéro. Elles servent seulement à améliorer nos packs et sont effacées au bout d'un an.
-          Merci de ne pas indiquer d'information de santé.
+          Réponses anonymes si tu ne laisses pas ton numéro. Elles servent à améliorer nos packs et sont effacées au bout d'un an.
+          Ton numéro sert seulement à ce que tu as coché. Merci de ne pas indiquer d'information de santé.
           <RouterLink to="/confidentialite" class="font-semibold text-foret underline underline-offset-2">Politique de confidentialité</RouterLink>
         </p>
       </form>

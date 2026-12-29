@@ -13,8 +13,11 @@ defineProps<{ participant: Prospect; source: string }>()
         <p class="font-bold text-noir break-words">{{ participant.prenom || 'Sans prénom' }}</p>
         <p class="text-sm text-noir tabular-nums">{{ formaterNumero(participant.telephone) }}</p>
       </div>
-      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" :class="statutProspect(participant.statut).classe">
-        {{ statutProspect(participant.statut).libelle }}
+      <span class="flex flex-wrap justify-end gap-1.5">
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" :class="statutProspect(participant.statut).classe">
+          {{ statutProspect(participant.statut).libelle }}
+        </span>
+        <span v-if="participant.accordOffresLe" class="px-2 py-0.5 rounded-full text-[11px] font-bold border border-foret text-foret">Offres acceptées</span>
       </span>
     </div>
     <p class="text-xs break-words"><span class="font-bold text-noir">Source :</span> {{ source }}</p>
