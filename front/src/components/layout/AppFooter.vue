@@ -1,6 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { lienWhatsApp, WHATSAPP_AFFICHAGE, RESEAUX_SOCIAUX, HORAIRES } from '@/config/contact'
+import { lienWhatsApp, reseauxDe, WHATSAPP_AFFICHAGE, RESEAUX_SOCIAUX, HORAIRES } from '@/config/contact'
+import { formaterHoraires, formaterNumero, type InfosSite } from '@/services/valeursSite'
+
+// « infos » : aperçu de l'écran « Site public » de l'admin, avec les valeurs en cours de saisie ; sinon celles du site
+const props = defineProps<{ infos?: InfosSite }>()
+const numero = computed(() => (props.infos ? formaterNumero(props.infos.whatsappNumero) : WHATSAPP_AFFICHAGE.value))
+const lien = computed(() => (props.infos ? `https://wa.me/${props.infos.whatsappNumero}` : lienWhatsApp()))
+const reseaux = computed(() => (props.infos ? reseauxDe(props.infos) : RESEAUX_SOCIAUX.value))
+const horaires = computed(() => (props.infos ? formaterHoraires(props.infos.horaires) : HORAIRES.value))
 
 const annee = new Date().getFullYear()
 const route = useRoute()
@@ -21,7 +30,7 @@ const ancre = (cible: string) => (route.path === '/' ? cible : '/' + cible)
           </div>
           <p class="text-gris text-sm mb-4">Le marché, organisé pour vous.</p>
           <a
-            :href="lienWhatsApp()"
+            :href="lien"
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex items-center gap-2 min-h-11 text-savane font-bold hover:text-foret transition-colors text-sm"
@@ -29,13 +38,13 @@ const ancre = (cible: string) => (route.path === '/' ? cible : '/' + cible)
             <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M11.971 0C5.362 0 0 5.373 0 11.994c0 2.117.554 4.103 1.523 5.828L.057 23.882l6.218-1.632A11.946 11.946 0 0011.97 24c6.61 0 11.972-5.373 11.972-11.994C23.942 5.372 18.58 0 11.97 0zm.001 21.818a9.917 9.917 0 01-5.062-1.384l-.363-.216-3.761.987 1.004-3.665-.237-.376a9.918 9.918 0 01-1.523-5.295c0-5.475 4.453-9.934 9.942-9.934 5.488 0 9.941 4.46 9.941 9.934 0 5.476-4.453 9.935-9.941 9.935z" fill-rule="evenodd" clip-rule="evenodd"/>
             </svg>
-            <span><span class="sr-only">WhatsApp : </span>{{ WHATSAPP_AFFICHAGE }}</span>
+            <span><span class="sr-only">WhatsApp : </span>{{ numero }}</span>
           </a>
 
           <!-- Réseaux sociaux : config/contact.ts, modifiables dans l'admin (« Site public ») ; un lien vidé masque le réseau -->
-          <p v-if="RESEAUX_SOCIAUX.length" class="text-xs font-bold text-foret uppercase tracking-wider mt-5 mb-2">Suivez-nous</p>
-          <ul v-if="RESEAUX_SOCIAUX.length" class="flex gap-3">
-            <li v-for="reseau in RESEAUX_SOCIAUX" :key="reseau.nom">
+          <p v-if="reseaux.length" class="text-xs font-bold text-foret uppercase tracking-wider mt-5 mb-2">Suivez-nous</p>
+          <ul v-if="reseaux.length" class="flex gap-3">
+            <li v-for="reseau in reseaux" :key="reseau.nom">
               <a
                 :href="reseau.url"
                 target="_blank"
@@ -52,7 +61,7 @@ const ancre = (cible: string) => (route.path === '/' ? cible : '/' + cible)
 
         <div>
           <h2 class="text-sm font-bold text-foret uppercase tracking-wider mb-3 font-body">Horaires</h2>
-          <p class="text-gris text-sm leading-relaxed">{{ HORAIRES }}</p>
+          <p class="text-gris text-sm leading-relaxed">{{ horaires }}</p>
         </div>
 
         <div>

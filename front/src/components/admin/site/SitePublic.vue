@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue'
 import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useMediaQuery } from '@vueuse/core'
 import { useToast } from 'vue-toastification'
-import Swal from 'sweetalert2'
+import Swal, { type SweetAlertOptions } from 'sweetalert2'
 import {
-  ArrowLeft, CircleCheck, ExternalLink, Eye, History, LayoutGrid, PanelsTopLeft, PenLine, RotateCcw, Send, TriangleAlert, X,
+  ArrowLeft, CircleCheck, ExternalLink, Eye, History, Info, LayoutGrid, PanelsTopLeft, PenLine, RotateCcw, Send, ShieldCheck, TriangleAlert, X,
 } from 'lucide-vue-next'
 import api from '@/stores/api'
 import { useAuthStore } from '@/stores/auth'
@@ -25,23 +26,28 @@ import OngletActualites from './OngletActualites.vue'
 import OngletPhotos from './OngletPhotos.vue'
 import OngletTemoignages from './OngletTemoignages.vue'
 import HistoriqueVersions from './HistoriqueVersions.vue'
+import CadreApercu from './CadreApercu.vue'
+import ApercuDansCadre from './ApercuDansCadre.vue'
+import ApercuInfos from './ApercuInfos.vue'
 import VueEnsembleSite from './VueEnsembleSite.vue'
 import PastilleEtat from './PastilleEtat.vue'
+import EncadreRegle from './EncadreRegle.vue'
+import SqueletteSite from './SqueletteSite.vue'
 import { PARTIES, alertesSite, estCleContenu, etatPartie, heureCourte, texteModifications, type ResumePartie } from './etatSite'
 import { brouillonLisible, ecrireBrouillon, effacerBrouillon, jeterBrouillons, lireBrouillon, type Brouillon } from './brouillonsSite'
 import {
-  JOURS_SEMAINE, annonceLivraison, formaterHoraires, formaterNumero, lienBandeauValide, valeursVariables, type BandeauSite,
+  JOURS_SEMAINE, annonceLivraison, formaterNumero, lienBandeauValide, valeursVariables, type BandeauSite,
   type CarteActualite, type EmplacementFrise, type InfosSite, type PhotosSite, type QuestionFaq, type TemoignageSite, type TextesFormules,
 } from '@/services/valeursSite'
 import {
-  CHAMPS_BANDEAU, CHAMPS_INFOS, PACKS_DU_CODE, champsFormules, formulesEnFormulaire, STYLE_SWAL, TITRES_CONTENUS, actualitesAEnvoyer, actualitesEnFormulaire, actualitesPubliees,
+  CHAMPS_BANDEAU, CHAMPS_INFOS, CLE_APERCU, PACKS_DU_CODE, champsFormules, formulesEnFormulaire, STYLE_SWAL, TITRES_CONTENUS, actualitesAEnvoyer, actualitesEnFormulaire, actualitesPubliees,
   bandeauAEnvoyer, bandeauPublie, cartesAutoCompletes, champDeLErreur, changements, controlerActualites, controlerFaq, controlerFormules, dateHeure, ecartsActualites,
   ecartsFaq, faqAEnvoyer, faqEnFormulaire, faqPubliee, formulesAEnvoyer, formulesApresEnvoi, formulesPubliees, infosAEnvoyer, infosPubliees, lignesActualites, lignesFaq,
   lireReponseSite, periodeBandeau,
   controlerPhotos, controlerTemoignages, copierPhotos, copierTemoignages, ecartsPhotos, ecartsTemoignages, lignesPhotos, lignesTemoignages,
   photosAEnvoyer, photosPubliees, temoignagesAEnvoyer, temoignagesPublies, ecartsValeurs, versionPrecedente,
   type CarteFormulaire, type Changement, type CleContenu, type ContenuEcran, type ContenusSite, type EcartsVersion, type LigneVersion,
-  type QuestionFormulaire, type ReponseSite, type Version,
+  type QuestionFormulaire, type ReponseSite, type TailleApercu, type Version,
 } from './champsSite'
 
 // « Site public » (docs-internes/admin/CONTRAT-site-public-A.md à -D.md), section « site » : lecture admin et
@@ -81,6 +87,30 @@ const carteOuverte = computed({
   get: () => (partie.value === 'formules' && typeof route.query.carte === 'string' ? route.query.carte : ''),
   set: (slug: string) => { void router.push({ query: { onglet: 'formules', ...(slug ? { carte: slug } : {}) } }) },
 })
+
+// Aperçu (lot 4), rendu dans l'iframe de CadreApercu : sous 1280 px, « Modifier | Aperçu » montre l'un ou l'autre (rien
+// n'est démonté, la saisie reste) ; dès 1280 px, l'aperçu est à côté du formulaire
+type VuePartie = 'modifier' | 'apercu'
+const vue = ref<VuePartie>('modifier')
+const taille = ref<TailleApercu>('telephone')
+// Dès 1280 px, la barre « Modifier | Aperçu » est masquée : le formulaire et le cadre ne sont plus des onglets
+const large = useMediaQuery('(min-width: 1280px)')
+const corpsApercu = ref<HTMLElement | null>(null)
+provide(CLE_APERCU, cle => (partie.value === cle ? corpsApercu.value : null))
+watch(partie, () => { vue.value = 'modifier' })
+const onglets = ref<HTMLElement | null>(null)
+let positionFormulaire = 0 // Retour à « Modifier » : le formulaire reprend là où il était
+async function choisirVue(v: VuePartie) {
+  if (v === vue.value) return
+  if (v === 'apercu') positionFormulaire = scrollY
+  vue.value = v
+  await nextTick()
+  if (v === 'modifier') return scrollTo({ top: positionFormulaire, behavior: 'instant' })
+  // L'aperçu commence juste sous les onglets
+  const haut = document.getElementById('cadre-apercu')?.getBoundingClientRect().top
+  const bas = onglets.value?.getBoundingClientRect().bottom ?? 0
+  if (haut !== undefined && (haut < bas || haut > innerHeight / 2)) scrollBy({ top: haut - bas - 8, behavior: 'instant' })
+}
 
 // Packs de la base : une carte chacun dans l'onglet Formules (rempli seulement avec la liste, pour n'en oublier aucun)
 const { packs, chargementPacks, erreurPacks } = usePacks()
@@ -152,24 +182,22 @@ const listeChangementsDe = (cle: CleContenu) => ({
 const aChange = (cle: CleContenu) => listeChangementsDe(cle).length > 0
 
 // --- Aperçu en direct ---
-const lienEssai = (message: string) => `https://wa.me/${envoiInfos.value.whatsappNumero}?text=${encodeURIComponent(message)}`
 const apercuNumero = computed(() => formaterNumero(envoiInfos.value.whatsappNumero))
 const numeroValide = computed(() => /^229(\d{8}|\d{10})$/.test(envoiInfos.value.whatsappNumero))
-const apercuHoraires = computed(() => formaterHoraires(envoiInfos.value.horaires))
 const apercuBandeau = computed<BandeauSite>(() => ({
   ...envoiBandeau.value,
   message: envoiBandeau.value.message || 'Votre message apparaîtra ici.',
   lien: envoiBandeau.value.texteLien ? envoiBandeau.value.lien : '',
 }))
 const MESSAGES = [
-  { cle: 'commande', libelle: 'Commander une formule', aide: 'Boutons « Commander » du menu, du haut de l\'accueil et du bouton flottant.' },
+  { cle: 'commande', libelle: 'Commander un pack', aide: 'Boutons « Commander » du menu, du haut de l\'accueil et du bouton flottant.' },
   { cle: 'premiereCommande', libelle: 'Première commande', aide: 'Section « Comment ça marche ».' },
-  { cle: 'complements', libelle: 'Produits de la semaine', aide: 'Section « Disponible cette semaine ».' },
+  { cle: 'complements', libelle: 'Compléments de la semaine', aide: 'Section « Disponible cette semaine ».' },
   { cle: 'fondateur', libelle: 'Client fondateur', aide: 'Section des témoignages.' },
 ] as const
 // Libellés identiques à ceux de CHAMPS_INFOS (messages d'erreur du serveur)
 const CHAMPS_MENTIONS = [
-  { id: 'editeur', libelle: 'Éditeur du site', exemple: 'Nom du porteur du projet', aide: 'Mentions légales et conditions générales, suivi de « (projet en cours d\'immatriculation) ».' },
+  { id: 'editeur', libelle: 'Éditeur du site', exemple: 'Nom du porteur du projet', aide: 'Nom et prénoms complets du porteur. Affiché dans les Mentions légales et les CG ; « (projet en cours d\'immatriculation) » s\'ajoute seul.' },
   { id: 'responsablePublication', libelle: 'Responsable de la publication', exemple: 'Nom et fonction', aide: 'Mentions légales.' },
   { id: 'responsableDonnees', libelle: 'Responsable des données', exemple: 'Nom ou entité', aide: 'Politique de confidentialité.' },
 ] as const
@@ -196,6 +224,7 @@ const idsDe = (cle: CleContenu) => (cle === 'faq' ? faq.value : cle === 'actuali
 
 async function signaler(cle: CleContenu, message: string, champ = champDeLErreur(cle, message, idsDe(cle), packsCartes.value)) {
   erreurs[cle] = { champ, message }
+  vue.value = 'modifier' // Sous 1280 px, depuis « Aperçu » : le champ en faute est dans l'autre vue
   await nextTick()
   const cible = champ ? document.getElementById(idChamp(champ)) : document.getElementById(`erreur-haut-${cle}`)
   cible?.focus()
@@ -216,7 +245,7 @@ function controler(cle: CleContenu): { champ: string; message: string } | null {
   if (cle === 'photos') return controlerPhotos(envoiPhotos.value)
   if (cle === 'temoignages') return controlerTemoignages(envoiTemoignages.value)
   const b = envoiBandeau.value
-  if (b.lien && !lienBandeauValide(b.lien)) return { champ: 'lien', message: 'Lien du bandeau : un chemin du site (ex. /blog) ou une adresse https://wa.me/…' }
+  if (b.lien && !lienBandeauValide(b.lien)) return { champ: 'lien', message: 'Lien du bandeau : une page du site (ex. /blog) ou une adresse https://wa.me/…' }
   if (b.debut && b.fin && b.fin < b.debut) return { champ: 'fin', message: 'Fin du bandeau : ne peut pas précéder le début.' }
   return null
 }
@@ -276,8 +305,19 @@ function enregistrerReponse(cle: CleContenu, contenu: ContenuRecu, message: stri
 
 const envoi = ref<CleContenu | ''>('')
 const OBJETS_PUBLICATION: Record<CleContenu, string> = {
-  infos: 'les infos pratiques', bandeau: 'le bandeau d\'annonce', formules: 'les cartes des formules', faq: 'les questions fréquentes', actualites: 'les actualités',
+  infos: 'les infos pratiques', bandeau: 'le bandeau d\'annonce', formules: 'les cartes des packs', faq: 'les questions fréquentes', actualites: 'les actualités',
   photos: 'les photos de la frise', temoignages: 'les témoignages',
+}
+
+// Confirmation avant un envoi : SweetAlert2 rend le focus à l'élément d'avant (le bouton « Publier ») un instant après
+// sa fermeture. `fermee` attend ce moment : un refus du serveur arrivé très vite met ensuite le focus sur le champ en faute.
+async function confirmer(options: SweetAlertOptions) {
+  let fin = () => {}
+  const fermeture = new Promise<void>(r => { fin = r })
+  const { isConfirmed } = await Swal.fire({ ...STYLE_SWAL, ...options, didClose: () => fin() })
+  // 1 s au plus : une autre fenêtre ouverte entre-temps annule ce retour du focus, et `didClose` avec lui
+  const fermee = Promise.race([fermeture, new Promise<void>(r => setTimeout(r, 1000))])
+  return { isConfirmed, fermee }
 }
 
 async function publier(cle: CleContenu) {
@@ -287,8 +327,7 @@ async function publier(cle: CleContenu) {
   if (probleme) return signaler(cle, probleme.message, probleme.champ)
   const liste = listeChangementsDe(cle)
   if (!liste.length) return toast.info('Aucun changement par rapport au site.')
-  const choix = await Swal.fire({
-    ...STYLE_SWAL,
+  const choix = await confirmer({
     title: `Publier ${OBJETS_PUBLICATION[cle]} ?`,
     html: `<p style="font-size:.875rem;margin-bottom:.5rem">Le site change dès la publication. Ce qui change :</p>${listeChangements(liste)}`,
     showCancelButton: true, confirmButtonText: 'Publier', cancelButtonText: 'Annuler', focusCancel: true,
@@ -303,6 +342,7 @@ async function publier(cle: CleContenu) {
     const { data: r } = await api.put(`/api/admin/site/${cle}`, { valeurs })
     enregistrerReponse(cle, r.contenu, r.message)
   } catch (err) {
+    await choix.fermee
     await signaler(cle, messageErreur(err, 'La publication a échoué. Réessayez.'))
   } finally {
     envoi.value = ''
@@ -395,10 +435,9 @@ async function revenir(cle: CleContenu, version: Version) {
   }
   const liste = ecartsAvecLeSite(cle, v.valeurs)
   const brouillon = modifiee(cle)
-  const choix = await Swal.fire({
-    ...STYLE_SWAL,
+  const choix = await confirmer({
     title: `Revenir à la version du ${dateHeure(version.publieLe)} ?`,
-    html: `<p style="font-size:.875rem;margin-bottom:.5rem">Elle est republiée tout de suite, comme une nouvelle publication.${brouillon ? ' Vos modifications non publiées du formulaire seront remplacées.' : ''}</p>${liste.length ? listeChangements(liste) : '<p style="font-size:.875rem">Aucune différence avec le site actuel.</p>'}`,
+    html: `<p style="font-size:.875rem;margin-bottom:.5rem">Elle remplace tout de suite le contenu du site.${brouillon ? ' Vos modifications non publiées seront effacées.' : ''}</p>${liste.length ? listeChangements(liste) : '<p style="font-size:.875rem">Aucune différence avec le site actuel.</p>'}`,
     showCancelButton: true, confirmButtonText: 'Revenir à cette version', cancelButtonText: 'Annuler', focusCancel: true,
   })
   if (!choix.isConfirmed) return
@@ -408,6 +447,7 @@ async function revenir(cle: CleContenu, version: Version) {
     const { data: r } = await api.post(`/api/admin/site/${cle}/versions/${version._id}/restaurer`)
     enregistrerReponse(cle, r.contenu, r.message)
   } catch (err) {
+    await choix.fermee
     await signaler(cle, messageErreur(err, 'Le retour à cette version a échoué.'), '')
   } finally {
     envoi.value = ''
@@ -419,13 +459,13 @@ async function revenir(cle: CleContenu, version: Version) {
 const compte = computed(() => auth.user.value?.id ?? '')
 const brouillonTrouve = reactive<Record<CleContenu, Brouillon | null>>({
   infos: null, bandeau: null, formules: null, faq: null, actualites: null, photos: null, temoignages: null,
-}) // Brouillon d'une visite précédente, en attente de « Reprendre » ou « Jeter » : rien n'est écrit par-dessus
+}) // Brouillon d'une visite précédente, en attente de « Reprendre » ou « Effacer » : rien n'est écrit par-dessus
 const brouillonRefuse = ref(false) // Le navigateur refuse de garder les brouillons (navigation privée, stockage plein)
 // Aucun brouillon possible (navigateur qui refuse, compte inconnu) : la barre et l'avertissement le disent
 const sansBrouillon = computed(() => brouillonRefuse.value || !compte.value)
 const versionEnLigne = (cle: CleContenu) => versions(cle)[0] ?? null
 const modifiee = (cle: CleContenu) => touchee(cle) && aChange(cle)
-// Brouillon en attente de « Reprendre » ou « Jeter » : champs bloqués, pour que rien ne soit saisi sans être gardé
+// Brouillon en attente de « Reprendre » ou « Effacer » : champs bloqués, pour que rien ne soit saisi sans être gardé
 const figee = (cle: CleContenu) => !ecriture.value || !!brouillonTrouve[cle]
 // Partie modifiée ici alors que quelqu'un a publié depuis (autre poste, autre onglet)
 const depassee = (cle: CleContenu) => !brouillonTrouve[cle] && touchee(cle) && depart[cle].version !== (versionEnLigne(cle)?._id ?? null)
@@ -515,7 +555,7 @@ const bloquee = computed(() => envoi.value !== '' || (partie.value === 'photos' 
   || (partie.value === 'formules' && !packsPrets.value))
 const noteBarre = computed(() => {
   if (partie.value === 'photos' && televersement.value) return 'Envoi d\'une photo en cours…'
-  if (sansBrouillon.value) return 'Ce navigateur ne garde pas les brouillons : publiez avant de fermer la page.'
+  if (sansBrouillon.value) return 'Ce navigateur ne garde pas vos modifications : publiez avant de fermer la page.'
   return 'Gardées sur cet appareil jusqu\'à la publication.'
 })
 
@@ -530,8 +570,12 @@ const surFocus = () => { if (!focusPointeur) garderChampVisible() }
 
 function garderChampVisible() {
   const el = document.activeElement
-  if (!barre.value || !(el instanceof HTMLElement) || el === document.body || barre.value.contains(el)) return
-  if (el.getBoundingClientRect().bottom > barre.value.getBoundingClientRect().top) el.scrollIntoView({ block: 'center' })
+  if (!(el instanceof HTMLElement) || el === document.body || barre.value?.contains(el) || onglets.value?.contains(el)) return
+  const r = el.getBoundingClientRect()
+  const o = onglets.value?.getBoundingClientRect()
+  const sousBarre = !!barre.value && r.bottom > barre.value.getBoundingClientRect().top
+  const sousOnglets = !!o && o.height > 0 && r.bottom > o.top && r.top < o.bottom
+  if (sousBarre || sousOnglets) el.scrollIntoView({ block: 'center' })
 }
 
 async function annulerModifications(cle: CleContenu) {
@@ -540,9 +584,9 @@ async function annulerModifications(cle: CleContenu) {
   const choix = await Swal.fire({
     ...STYLE_SWAL,
     icon: 'warning',
-    title: 'Annuler les modifications ?',
-    text: `${TITRES_CONTENUS[cle]} : ${texteModifications(n)} ${n > 1 ? 'seront effacées' : 'sera effacée'}, ici et sur cet appareil. Le formulaire reprend ${jamaisPublie(cle) ? 'le contenu par défaut' : 'la version en ligne'}.`,
-    showCancelButton: true, confirmButtonText: 'Annuler les modifications', cancelButtonText: 'Garder', focusCancel: true,
+    title: 'Effacer les modifications ?',
+    text: `${TITRES_CONTENUS[cle]} : ${texteModifications(n)} ${n > 1 ? 'seront effacées' : 'sera effacée'}. Vous retrouverez ${jamaisPublie(cle) ? 'le contenu par défaut' : 'la version en ligne'}.`,
+    showCancelButton: true, confirmButtonText: 'Effacer', cancelButtonText: 'Garder', focusCancel: true,
   })
   if (choix.isConfirmed && contenusSite.value) remplir(cle, contenusSite.value) // Formulaire = site : brouillon effacé
 }
@@ -557,7 +601,7 @@ async function confirmerDepart(cles: CleContenu[]): Promise<boolean> {
     icon: 'warning',
     title: 'Modifications non publiées',
     text: `${noms} : le site ne change qu'après « Publier ». ${sansBrouillon.value
-      ? 'Ce navigateur ne garde pas les brouillons : vos modifications seront perdues.'
+      ? 'Ce navigateur ne garde pas vos modifications : elles seront perdues.'
       : 'Vos modifications restent gardées sur cet appareil.'}`,
     showCancelButton: true, confirmButtonText: 'Quitter quand même', cancelButtonText: 'Rester', focusCancel: true,
   })
@@ -596,13 +640,14 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 </script>
 
 <template>
-  <div class="text-sm text-gris xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start" @pointerdown.capture="appuiPointeur" @focusin="surFocus">
+  <div :class="['text-sm text-gris', partie ? '' : 'xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-4 xl:items-start']" @pointerdown.capture="appuiPointeur" @focusin="surFocus">
     <!-- Annonces des lecteurs d'écran : toujours présentes, leur texte change -->
     <p class="sr-only" role="status">{{ annonceBarre }}</p>
     <p class="sr-only" role="status">{{ annonceSucces }}</p>
 
-    <!-- Ordinateur : menu des parties, chacune avec sa pastille d'état -->
-    <nav aria-label="Parties du site" class="hidden xl:block sticky top-8 bg-white rounded-2xl p-2">
+    <!-- Ordinateur : menu des parties, chacune avec sa pastille d'état. Une partie ouverte, il se masque : la place va
+         au formulaire et à l'aperçu, et « Votre site » ramène au menu -->
+    <nav aria-label="Parties du site" :class="[partie ? 'hidden' : 'hidden xl:block', 'sticky top-8 bg-white rounded-2xl p-2']">
       <ul class="space-y-0.5">
         <li>
           <RouterLink v-slot="{ href, navigate }" :to="{ query: {} }" custom>
@@ -634,12 +679,12 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
           </span>
         </div>
         <p v-if="!partie">
-          Les contenus de l'accueil, modifiables sans code. Chaque publication est enregistrée ; l'historique garde les 10 dernières versions.
+          Les textes et photos du site, à modifier ici. Chaque publication est gardée : vous pouvez revenir à l'une des 10 dernières.
           <template v-if="!ecriture"> Seul l'administrateur publie.</template>
         </p>
       </div>
 
-      <p v-if="isLoading" class="bg-white rounded-2xl p-6 text-center">Chargement des contenus du site…</p>
+      <SqueletteSite v-if="isLoading" libelle="Chargement des contenus du site…" cartes :nombre="4" />
       <p v-else-if="isError" role="alert" class="bg-red-50 text-red-700 rounded-2xl p-6 text-center">Les contenus du site n'ont pas pu être chargés.</p>
 
       <template v-else>
@@ -652,7 +697,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ EN-TÊTE DE LA PARTIE OUVERTE ============ -->
         <template v-else>
           <RouterLink v-slot="{ href, navigate }" :to="{ query: {} }" custom>
-            <a :href="href" class="xl:hidden inline-flex items-center gap-1.5 min-h-11 px-1 text-sm font-bold text-foret hover:text-savane focus-visible:outline-2 focus-visible:outline-foret rounded-lg" @click="navigate">
+            <a :href="href" class="inline-flex items-center gap-1.5 min-h-11 px-1 text-sm font-bold text-foret hover:text-savane focus-visible:outline-2 focus-visible:outline-foret rounded-lg" @click="navigate">
               <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Votre site
             </a>
           </RouterLink>
@@ -662,6 +707,9 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
               <PastilleEtat :etat="etat(partie)" texte />
             </div>
             <p>{{ lignePublication(partie) }}</p>
+            <a :href="PARTIES.find(p => p.cle === partie)!.ancre" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 min-h-11 text-sm font-bold text-foret underline underline-offset-2 hover:text-savane">
+              Voir sur le site <ExternalLink class="w-4 h-4" aria-hidden="true" /><span class="sr-only"> (nouvel onglet)</span>
+            </a>
             <ul v-if="alertes[partie].length" class="rounded-xl border border-amber-200 bg-amber-50 p-2.5 space-y-1.5 text-amber-900">
               <li v-for="a in alertes[partie]" :key="a" class="flex items-start gap-2">
                 <TriangleAlert class="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
@@ -684,31 +732,48 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
           <!-- Brouillon d'une visite précédente -->
           <div v-if="ecriture && brouillonTrouve[partie]" class="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2 text-amber-900">
             <p class="flex items-start gap-2 font-bold">
-              <History class="w-5 h-5 shrink-0" aria-hidden="true" /> Brouillon retrouvé (modifié le {{ dateHeure(brouillonTrouve[partie]!.modifieLe) }})
+              <History class="w-5 h-5 shrink-0" aria-hidden="true" /> Modifications retrouvées (du {{ dateHeure(brouillonTrouve[partie]!.modifieLe) }})
             </p>
             <p v-if="brouillonTrouve[partie]!.base !== (versionEnLigne(partie)?._id ?? null)">
-              Quelqu'un a publié entre-temps<template v-if="versionEnLigne(partie)"> (le {{ dateHeure(versionEnLigne(partie)!.publieLe) }} par {{ auteur(versionEnLigne(partie)!) }})</template> :
-              ce brouillon part d'une version plus ancienne. Vérifiez « Ce qui change » avant de publier.
+              Quelqu'un a publié cette partie pendant que vous la modifiiez<template v-if="versionEnLigne(partie)"> (le {{ dateHeure(versionEnLigne(partie)!.publieLe) }} par {{ auteur(versionEnLigne(partie)!) }})</template>.
+              Si vous publiez, votre version remplacera la sienne : relisez la liste des changements.
             </p>
             <p v-else>Vos modifications non publiées de la dernière fois, gardées sur cet appareil.</p>
-            <p class="font-semibold">Choisissez d'abord : Reprendre ou Jeter. Les champs restent bloqués jusque-là.</p>
+            <p class="font-semibold">Choisissez Reprendre ou Effacer pour pouvoir modifier.</p>
             <div class="flex flex-wrap gap-2">
               <button type="button" class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl bg-foret text-white font-bold hover:bg-savane focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret" @click="reprendre(partie)">Reprendre</button>
-              <button type="button" class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-amber-300 bg-white text-noir font-bold hover:bg-creme focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret" @click="jeter(partie)">Jeter</button>
+              <button type="button" class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-amber-300 bg-white text-noir font-bold hover:bg-creme focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret" @click="jeter(partie)">Effacer</button>
             </div>
           </div>
           <!-- Modifiée ici pendant que quelqu'un publiait -->
           <p v-if="ecriture && depassee(partie)" class="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
             <TriangleAlert class="w-5 h-5 shrink-0 text-amber-700" aria-hidden="true" />
             <span class="min-w-0">
-              Quelqu'un a publié cette partie depuis le début de vos modifications<template v-if="versionEnLigne(partie)"> (le {{ dateHeure(versionEnLigne(partie)!.publieLe) }} par {{ auteur(versionEnLigne(partie)!) }})</template> :
-              elles partent d'une version plus ancienne. Vérifiez « Ce qui change » avant de publier.
+              Quelqu'un a publié cette partie pendant que vous la modifiiez<template v-if="versionEnLigne(partie)"> (le {{ dateHeure(versionEnLigne(partie)!.publieLe) }} par {{ auteur(versionEnLigne(partie)!) }})</template>.
+              Si vous publiez, votre version remplacera la sienne : relisez la liste des changements.
             </span>
           </p>
+
+          <!-- Téléphone et tablette : un geste pour passer du formulaire à l'aperçu ; collés en haut de l'écran -->
+          <div ref="onglets" v-onglets role="tablist" aria-label="Vue de la partie" class="xl:hidden sticky top-15 lg:top-0 z-20 grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white border border-creme2 shadow-sm">
+            <button
+              v-for="o in ([{ cle: 'modifier', libelle: ecriture ? 'Modifier' : 'Contenu', icone: PenLine }, { cle: 'apercu', libelle: 'Aperçu', icone: Eye }] as const)"
+              :id="`onglet-${o.cle}`" :key="o.cle" type="button" role="tab" :aria-selected="vue === o.cle" :aria-controls="o.cle === 'modifier' ? 'vue-modifier' : 'cadre-apercu'"
+              :class="['cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-11 rounded-xl text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foret', vue === o.cle ? 'bg-foret text-white' : 'text-foret hover:bg-creme']"
+              @click="choisirVue(o.cle)"
+            >
+              <component :is="o.icone" class="w-4 h-4" aria-hidden="true" /> {{ o.libelle }}
+            </button>
+          </div>
         </template>
+
+        <!-- Formulaire de la partie et son aperçu : côte à côte dès 1280 px (l'aperçu « Ordinateur » passe au-dessus) -->
+        <div :class="['relative xl:grid xl:gap-4 xl:items-start', taille === 'telephone' ? 'xl:grid-cols-[minmax(0,1fr)_auto]' : '']">
+          <div id="vue-modifier" :role="partie && !large ? 'tabpanel' : undefined" :aria-labelledby="partie && !large ? 'onglet-modifier' : undefined" :class="['min-w-0 space-y-4', vue === 'apercu' ? 'max-xl:hidden' : '']">
         <!-- ============ INFOS PRATIQUES ============ -->
-        <section v-show="partie === 'infos'" id="panneau-infos" aria-labelledby="titre-partie" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+        <section v-show="partie === 'infos'" id="panneau-infos" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('infos')">
+            <EncadreRegle :icone="ShieldCheck">Pas de promesse de santé ni de prix non validé. Le site change dès la publication.</EncadreRegle>
             <p v-if="erreurs.infos.message && !erreurs.infos.champ" id="erreur-haut-infos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.infos.message }}</p>
 
             <fieldset :disabled="figee('infos')" class="space-y-5 min-w-0">
@@ -724,7 +789,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
                   <p v-if="erreurDe('infos', 'whatsappNumero')" :id="`${idChamp('whatsappNumero')}-erreur`" :class="erreurChamp">{{ erreurDe('infos', 'whatsappNumero') }}</p>
                 </div>
                 <div v-for="m in MESSAGES" :key="m.cle">
-                  <label :for="idChamp(`messages.${m.cle}`)" :class="etiquette">Message « {{ m.libelle }} » *</label>
+                  <label :for="idChamp(`messages.${m.cle}`)" :class="etiquette">Message prêt à envoyer « {{ m.libelle }} » *</label>
                   <textarea :id="idChamp(`messages.${m.cle}`)" v-model="infos.messages[m.cle]" rows="2" required maxlength="300" :class="[champ, 'resize-y']" :aria-describedby="`aide-${m.cle}`" v-bind="attributsErreur('infos', `messages.${m.cle}`)" @keydown="sansRetourLigne"></textarea>
                   <p :id="`aide-${m.cle}`" class="mt-1 text-sm flex justify-between gap-2"><span>{{ m.aide }}</span><span class="shrink-0">{{ infos.messages[m.cle].length }}/300</span></p>
                   <p v-if="erreurDe('infos', `messages.${m.cle}`)" :id="`${idChamp(`messages.${m.cle}`)}-erreur`" :class="erreurChamp">{{ erreurDe('infos', `messages.${m.cle}`) }}</p>
@@ -746,7 +811,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
 
               <!-- Horaires -->
               <div class="space-y-3">
-                <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Horaires de réponse</h3>
+                <h3 class="text-xs font-bold text-foret uppercase tracking-wider">Horaires d'ouverture</h3>
                 <fieldset :id="idChamp('horaires.jours')" tabindex="-1" :aria-describedby="erreurDe('infos', 'horaires.jours') ? `${idChamp('horaires.jours')}-erreur` : undefined">
                   <legend :class="etiquette">Jours d'ouverture *</legend>
                   <div class="mt-1 flex flex-wrap gap-2">
@@ -794,57 +859,28 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
                 <div v-for="r in CHAMPS_MENTIONS" :key="r.id">
                   <label :for="idChamp(r.id)" :class="etiquette">{{ r.libelle }}</label>
                   <input :id="idChamp(r.id)" v-model="infos[r.id]" type="text" maxlength="120" autocomplete="off" :placeholder="r.exemple" :class="champ" :aria-describedby="`aide-${r.id}`" v-bind="attributsErreur('infos', r.id)" />
-                  <p :id="`aide-${r.id}`" class="mt-1 text-sm">{{ r.aide }} Vide : la ligne n'apparaît pas.</p>
+                  <p :id="`aide-${r.id}`" class="mt-1 text-sm">{{ r.aide }} À remplir : vide, la ligne manque sur le site.</p>
                   <p v-if="erreurDe('infos', r.id)" :id="`${idChamp(r.id)}-erreur`" :class="erreurChamp">{{ erreurDe('infos', r.id) }}</p>
                 </div>
               </div>
             </fieldset>
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Pas de promesse de santé ni de prix non validé ; le site change dès la publication.</p>
           </form>
 
-          <!-- Aperçu en direct -->
-          <aside class="bg-white rounded-2xl p-4 space-y-4 lg:sticky lg:top-4 min-w-0" aria-labelledby="titre-apercu-infos">
-            <h3 id="titre-apercu-infos" class="font-bold text-noir text-base">Aperçu</h3>
-            <div class="space-y-2">
-              <p class="text-xs font-bold text-foret uppercase tracking-wider">WhatsApp</p>
-              <p class="text-noir font-bold">{{ apercuNumero || '—' }}</p>
-              <ul class="space-y-1.5">
-                <li v-for="m in MESSAGES" :key="m.cle">
-                  <a v-if="numeroValide" :href="lienEssai(envoiInfos.messages[m.cle])" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-11 text-savane font-bold hover:text-foret">
-                    <ExternalLink class="w-4 h-4 shrink-0" aria-hidden="true" /> Essayer « {{ m.libelle }} »
-                  </a>
-                  <span v-else class="text-sm">Numéro incomplet : lien indisponible.</span>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-foret uppercase tracking-wider">Horaires</p>
-              <p class="text-noir">{{ apercuHoraires }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-foret uppercase tracking-wider">Livraison et paiement</p>
-              <p class="text-noir">{{ annonceLivraison(envoiInfos.joursLivraison) }}</p>
-              <p class="text-noir">Vous payez à la livraison : {{ envoiInfos.paiement || '—' }}, une fois vos vivres reçus.</p>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-foret uppercase tracking-wider">Réseaux sociaux</p>
-              <ul class="text-noir">
-                <li v-for="r in ([{ nom: 'Facebook', url: envoiInfos.facebook }, { nom: 'TikTok', url: envoiInfos.tiktok }])" :key="r.nom" class="break-all">
-                  {{ r.nom }} : <a v-if="r.url" :href="r.url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-11 text-savane font-semibold underline underline-offset-2">{{ r.url }}</a><span v-else class="text-gris">masqué</span>
-                </li>
-              </ul>
-            </div>
-          </aside>
+          <!-- Aperçu : les vrais blocs du site (boutons WhatsApp, pied de page), dans le cadre -->
+          <ApercuDansCadre cle="infos">
+            <ApercuInfos :infos="envoiInfos" :numero-valide="numeroValide" />
+          </ApercuDansCadre>
 
           <!-- Historique -->
-          <HistoriqueVersions cle="infos" :versions="versions('infos')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('infos', v)" class="lg:col-span-2" @voir="voir('infos', $event)" @revenir="revenir('infos', $event)" />
+          <HistoriqueVersions cle="infos" :versions="versions('infos')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('infos', v)" @voir="voir('infos', $event)" @revenir="revenir('infos', $event)" />
         </section>
 
         <!-- ============ BANDEAU D'ANNONCE ============ -->
-        <section v-show="partie === 'bandeau'" id="panneau-bandeau" aria-labelledby="titre-partie" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+        <section v-show="partie === 'bandeau'" id="panneau-bandeau" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('bandeau')">
             <p>Barre en bas de l'écran, sur les pages publiques seulement ; le visiteur peut la fermer.</p>
+            <EncadreRegle :icone="ShieldCheck">Pas de promesse de santé. Prix : ceux du site, au mois, jamais par jour. Promotion ou date de livraison : seulement si elle est confirmée. Le site change dès la publication.</EncadreRegle>
             <p v-if="erreurs.bandeau.message && !erreurs.bandeau.champ" id="erreur-haut-bandeau" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.bandeau.message }}</p>
 
             <fieldset :disabled="figee('bandeau')" class="space-y-4 min-w-0">
@@ -862,12 +898,12 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
               </div>
 
               <fieldset :id="idChamp('ton')" tabindex="-1">
-                <legend :class="etiquette">Ton</legend>
+                <legend :class="etiquette">Couleur</legend>
                 <div class="mt-1 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
                   <label class="flex items-center gap-2 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.ton === 'info' ? 'border-foret bg-foret/5' : 'border-creme2'">
                     <input v-model="bandeau.ton" type="radio" value="info" name="ton-bandeau" class="w-4 h-4 accent-foret" />
                     <span class="w-4 h-4 rounded-full bg-foret shrink-0" aria-hidden="true"></span>
-                    <span><strong class="text-noir">Info</strong><span class="block text-sm">Fond vert forêt</span></span>
+                    <span><strong class="text-noir">Info</strong><span class="block text-sm">Fond vert foncé</span></span>
                   </label>
                   <label class="flex items-center gap-2 min-h-11 p-3 rounded-xl border cursor-pointer" :class="bandeau.ton === 'important' ? 'border-foret bg-foret/5' : 'border-creme2'">
                     <input v-model="bandeau.ton" type="radio" value="important" name="ton-bandeau" class="w-4 h-4 accent-foret" />
@@ -907,31 +943,32 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
               <p v-if="erreurDe('bandeau', 'fin')" :id="`${idChamp('fin')}-erreur`" :class="erreurChamp">{{ erreurDe('bandeau', 'fin') }}</p>
             </fieldset>
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Pas de promesse de santé ni de prix non validé ; le site change dès la publication.</p>
           </form>
 
-          <aside class="bg-white rounded-2xl p-4 space-y-3 lg:sticky lg:top-4 min-w-0" aria-labelledby="titre-apercu-bandeau">
-            <h3 id="titre-apercu-bandeau" class="font-bold text-noir text-base">Aperçu</h3>
-            <BandeauAnnonce :bandeau="apercuBandeau" apercu />
-            <p>{{ periodeBandeau(envoiBandeau) }}</p>
-          </aside>
+          <ApercuDansCadre cle="bandeau">
+            <div class="p-4 space-y-3 text-sm text-gris">
+              <p>Barre en bas de l'écran, sur les pages publiques :</p>
+              <BandeauAnnonce :bandeau="apercuBandeau" apercu />
+              <p>{{ periodeBandeau(envoiBandeau) }}</p>
+            </div>
+          </ApercuDansCadre>
 
-          <HistoriqueVersions cle="bandeau" :versions="versions('bandeau')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('bandeau', v)" class="lg:col-span-2" @voir="voir('bandeau', $event)" @revenir="revenir('bandeau', $event)" />
+          <HistoriqueVersions cle="bandeau" :versions="versions('bandeau')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('bandeau', v)" @voir="voir('bandeau', $event)" @revenir="revenir('bandeau', $event)" />
         </section>
 
         <!-- ============ FORMULES ============ -->
         <section v-show="partie === 'formules'" id="panneau-formules" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('formules')">
+            <EncadreRegle :icone="ShieldCheck">Repas et heures économisées : des estimations prudentes, tirées du contenu du pack. Pas de promesse de santé.</EncadreRegle>
             <p v-if="erreurs.formules.message && !erreurs.formules.champ" id="erreur-haut-formules" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.formules.message }}</p>
 
             <p v-if="erreurPacks" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">La liste des packs n'a pas pu être chargée : rechargez la page avant de modifier les cartes.</p>
-            <p v-else-if="!packsPrets" role="status" class="text-sm">Chargement des packs…</p>
+            <SqueletteSite v-else-if="!packsPrets" libelle="Chargement des packs…" />
             <OngletFormules
               v-else v-model:textes="formules" v-model:carte="carteOuverte" :packs="packsCartes" :prix="prixBase" :cartes-auto="cartesAuto"
               :site="formulesDuSite" :erreur="erreurs.formules" :lecture-seule="figee('formules')"
             />
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Repas et heures : des estimations, pas des promesses. Pas de promesse de santé.</p>
           </form>
 
           <HistoriqueVersions cle="formules" :versions="versions('formules')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('formules', v)" @voir="voir('formules', $event)" @revenir="revenir('formules', $event)" />
@@ -939,12 +976,12 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ QUESTIONS FRÉQUENTES ============ -->
         <section v-show="partie === 'faq'" id="panneau-faq" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('faq')">
-            <p>Section « Vous vous demandez… » de l'accueil, reprise pour Google. Touchez une question pour la modifier.</p>
+            <p>Section « Vous vous demandez… » de l'accueil, reprise pour Google. Touchez une question pour {{ ecriture ? 'la modifier' : 'la lire' }}.</p>
+            <EncadreRegle :icone="ShieldCheck">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</EncadreRegle>
             <p v-if="erreurs.faq.message && !erreurs.faq.champ" id="erreur-haut-faq" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.faq.message }}</p>
 
             <OngletFaq v-model:questions="faq" :erreur="erreurs.faq" :lecture-seule="figee('faq')" :valeurs="variables" />
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
           </form>
 
           <HistoriqueVersions cle="faq" :versions="versions('faq')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('faq', v)" @voir="voir('faq', $event)" @revenir="revenir('faq', $event)" />
@@ -953,12 +990,12 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ ACTUALITÉS ============ -->
         <section v-show="partie === 'actualites'" id="panneau-actualites" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('actualites')">
-            <p>Section « Ahitché en ce moment » de l'accueil : trois cartes au plus.<template v-if="jamaisPublie('actualites')"> Tant que rien n'est publié, la carte « Suivez-nous » suit les réseaux des Infos pratiques ; une fois publiée, elle garde le texte et le lien saisis ici.</template></p>
+            <p>Section « Ahitché en ce moment » de l'accueil : trois cartes au plus.<template v-if="jamaisPublie('actualites')"> Avant la première publication, la carte « Suivez-nous » reprend les liens Facebook et TikTok des Infos pratiques. Ensuite, elle garde ce qui est écrit ici.</template></p>
+            <EncadreRegle :icone="ShieldCheck">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</EncadreRegle>
             <p v-if="erreurs.actualites.message && !erreurs.actualites.champ" id="erreur-haut-actualites" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.actualites.message }}</p>
 
             <OngletActualites v-model:cartes="actualites" :erreur="erreurs.actualites" :lecture-seule="figee('actualites')" :valeurs="variables" />
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des faits vérifiés, sans date inventée ni promesse de santé ou de prix.</p>
           </form>
 
           <HistoriqueVersions cle="actualites" :versions="versions('actualites')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('actualites', v)" @voir="voir('actualites', $event)" @revenir="revenir('actualites', $event)" />
@@ -967,12 +1004,13 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <!-- ============ PHOTOS DE LA FRISE ============ -->
         <section v-show="partie === 'photos'" id="panneau-photos" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('photos')">
-            <p>Les 5 photos de la section « De la ferme à votre porte » de l'accueil. La photo du haut de l'accueil reste fixe : c'est elle qui s'affiche en premier sur téléphone.</p>
+            <p>Les 5 photos de la section « De la ferme à votre porte » de l'accueil. La grande photo du haut de l'accueil ne se change pas ici.</p>
+            <EncadreRegle :icone="ShieldCheck">Uniquement des photos prises par l'équipe Ahitché, ou dont l'auteur a donné son accord écrit (ou sous licence vérifiable). Dans tous les cas, chaque personne visible doit avoir donné son accord écrit (ses parents pour un enfant). Gardez ces accords.</EncadreRegle>
+            <EncadreRegle :icone="Info">Une photo envoyée ne change pas le site : il faut ensuite la décrire, cocher la case des droits et publier.</EncadreRegle>
             <p v-if="erreurs.photos.message && !erreurs.photos.champ" id="erreur-haut-photos" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.photos.message }}</p>
 
             <OngletPhotos v-model:photos="photos" v-model:televersement="televersement" :publiees="photosDuSite" :erreur="erreurs.photos" :lecture-seule="figee('photos')" />
 
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">Uniquement des photos prises par l'équipe Ahitché, ou fournies avec l'accord écrit de leur auteur et des personnes visibles ; le site change dès la publication.</p>
           </form>
 
           <HistoriqueVersions cle="photos" :versions="versions('photos')" :ecriture="ecriture" :occupe="envoi !== '' || televersement !== ''" :ecarts="v => ecartsVersion('photos', v)" @voir="voir('photos', $event)" @revenir="revenir('photos', $event)" />
@@ -982,18 +1020,34 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
         <section v-show="partie === 'temoignages'" id="panneau-temoignages" aria-labelledby="titre-partie" class="space-y-4">
           <form class="bg-white rounded-2xl p-4 space-y-5 min-w-0" novalidate aria-labelledby="titre-partie" @submit.prevent="publier('temoignages')">
             <p>Section « Ce que disent nos clients » de l'accueil : ces témoignages s'affichent après les avis publiés depuis les espaces clients. Six au plus.</p>
+            <EncadreRegle :icone="ShieldCheck">
+              Uniquement des avis réels. La personne a validé le texte et accepté sa publication par écrit (un message WhatsApp suffit) :
+              gardez ce message, sa date est obligatoire. Si elle demande le retrait, supprimez le témoignage et publiez.
+              Les avis laissés par les clients se gèrent dans
+              <RouterLink to="/dashboard/admin/avis" class="inline-flex items-center min-h-11 font-bold text-savane underline underline-offset-2 hover:text-foret">« Avis clients »</RouterLink>.
+            </EncadreRegle>
             <p v-if="erreurs.temoignages.message && !erreurs.temoignages.champ" id="erreur-haut-temoignages" role="alert" tabindex="-1" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ erreurs.temoignages.message }}</p>
 
             <OngletTemoignages v-model:temoignages="temoignages" :erreur="erreurs.temoignages" :lecture-seule="figee('temoignages')" />
-
-            <p class="pt-3 border-t border-creme2 text-noir font-semibold">
-              Uniquement des avis réels, dont la personne a validé le texte et accepté la publication (date de l'accord obligatoire). Les avis des clients se gèrent dans
-              <RouterLink to="/dashboard/admin/avis" class="inline-flex items-center min-h-11 text-savane underline underline-offset-2 hover:text-foret">« Avis clients »</RouterLink>.
-            </p>
           </form>
 
           <HistoriqueVersions cle="temoignages" :versions="versions('temoignages')" :ecriture="ecriture" :occupe="envoi !== ''" :ecarts="v => ecartsVersion('temoignages', v)" @voir="voir('temoignages', $event)" @revenir="revenir('temoignages', $event)" />
         </section>
+
+          </div>
+
+          <!-- Aperçu. Vue « Modifier » : le cadre reste mis en page, invisible, pour garder sa hauteur (pas de saut à l'ouverture) -->
+          <CadreApercu
+            v-if="partie"
+            id="cadre-apercu"
+            v-model:taille="taille"
+            :role="large ? undefined : 'tabpanel'"
+            :aria-labelledby="large ? undefined : 'onglet-apercu'"
+            :titre="`Aperçu : ${TITRES_CONTENUS[partie]}`"
+            :class="['scroll-mt-32', vue === 'modifier' ? 'max-xl:invisible max-xl:absolute max-xl:inset-x-0 max-xl:top-0 max-xl:h-0 max-xl:overflow-hidden' : '', taille === 'ordinateur' ? 'xl:order-first' : '']"
+            @pret="corpsApercu = $event"
+          />
+        </div>
 
         <!-- ============ BARRE DE PUBLICATION ============ -->
         <!-- Collée en bas de l'écran, au-dessus de la barre du bas de l'admin sur téléphone ; à la fin de la page, elle
@@ -1016,7 +1070,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
                 class="cursor-pointer flex-1 sm:flex-none inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-white/50 font-bold hover:bg-white/10 disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-or"
                 @click="annulerModifications(partie)"
               >
-                Annuler
+                Effacer
               </button>
               <button
                 type="button" :disabled="bloquee"
@@ -1041,7 +1095,7 @@ const erreurChamp = 'mt-1 text-sm font-semibold text-red-700'
           <button ref="boutonFermer" type="button" class="cursor-pointer w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-lg bg-creme" aria-label="Fermer" @click="fermerFenetre"><X class="w-4 h-4" aria-hidden="true" /></button>
         </div>
         <p class="text-sm">Publiée par {{ fenetre.version?.publiePar.nom || 'un administrateur' }}.</p>
-        <p v-if="fenetre.chargement" role="status">Chargement de la version…</p>
+        <SqueletteSite v-if="fenetre.chargement" libelle="Chargement de la version…" />
         <p v-else-if="fenetre.erreur" role="alert" class="p-3 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">{{ fenetre.erreur }}</p>
         <dl v-else class="divide-y divide-creme2">
           <div v-for="l in fenetre.lignes" :key="l.libelle" class="py-2">

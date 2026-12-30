@@ -146,7 +146,7 @@ describe('contrôles avant l’envoi : messages du serveur', () => {
     expect(controlerTemoignages([t('a', { note: 0 })], aujourdhui)?.champ).toBe('temoignages.a.note')
     expect(controlerTemoignages([t('a', { texte: 'Court' })], aujourdhui)?.message).toBe('Témoignage 1 : texte : 20 caractères au moins.')
     expect(controlerTemoignages([t('a', { texte: 'Avec {accolade} dans le texte.' })], aujourdhui)?.message)
-      .toBe('Témoignage 1 : texte : les accolades ne sont acceptées que dans les réponses et les résumés, pour les variables.')
+      .toBe('Témoignage 1 : texte : les accolades { } ne sont pas acceptées ici.')
     expect(controlerTemoignages([t('a', { quartier: 'x'.repeat(61) })], aujourdhui)?.message).toBe('Témoignage 1 : quartier : 60 caractères au plus.')
   })
   it('témoignages : date de l’accord obligatoire, ni avant 2026 ni dans le futur', () => {
@@ -168,13 +168,13 @@ describe('contrôles avant l’envoi : messages du serveur', () => {
   it('une erreur du serveur désigne le bon champ', () => {
     const ids = ['a', 'b']
     expect(champDeLErreur('photos', 'Photo « Récolte et tri » : description : 10 caractères au moins.')).toBe('photos.fermeRecolte.alt')
-    expect(champDeLErreur('photos', 'Photo « Livraison » : cochez la case des droits (photo prise…).')).toBe('photos.fermeLivraison.droits')
-    expect(champDeLErreur('photos', 'Photo « Production » : adresse refusée ; envoyez la photo depuis cet écran.')).toBe('photos.fermeProduction.url')
+    expect(champDeLErreur('photos', 'Photo « Livraison » : cochez la case des droits (photo de l\'équipe Ahitché, de son auteur avec son accord écrit, ou sous licence ; et accord écrit de chaque personne visible).')).toBe('photos.fermeLivraison.droits')
+    expect(champDeLErreur('photos', 'Photo « Production » : photo non reconnue : envoyez-la de nouveau avec « Remplacer la photo ».')).toBe('photos.fermeProduction.url')
     expect(champDeLErreur('photos', 'Emplacement de photo inconnu : x.')).toBe('')
     expect(champDeLErreur('temoignages', 'Témoignage 2 : date de l\'accord dans le futur (nous sommes le 13/11/2026 à Cotonou).', ids)).toBe('temoignages.b.accordLe')
     expect(champDeLErreur('temoignages', 'Témoignage 1 : note, un nombre entier de 1 à 5.', ids)).toBe('temoignages.a.note')
     expect(champDeLErreur('temoignages', 'Témoignage 2 : « Afficher sur le site », oui ou non.', ids)).toBe('temoignages.b.visible')
-    expect(champDeLErreur('temoignages', 'Témoignage 1 : identifiant invalide (…).', ids)).toBe('temoignages.a.prenom')
+    expect(champDeLErreur('temoignages', 'Témoignage 1 : problème d\'enregistrement. Rechargez la page, puis recommencez.', ids)).toBe('temoignages.a.prenom')
     expect(champDeLErreur('temoignages', 'Témoignages : 6 au plus.', ids)).toBe('')
   })
 })

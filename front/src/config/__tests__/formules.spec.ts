@@ -165,10 +165,24 @@ describe('onglet Formules de l’admin', () => {
 
   it('place l’erreur du serveur sous le bon champ', () => {
     expect(champDeLErreur('formules', 'Confort : accroche : 120 caractères au plus.')).toBe('ahi-confort.accroche')
-    expect(champDeLErreur('formules', 'Essentiel : heures, chiffres, tiret et « h » seulement (ex. 2–4h).')).toBe('ahi-essentiel.heures')
+    expect(champDeLErreur('formules', 'Essentiel : « Heures économisées », chiffres, tiret et « h » seulement (ex. 2–4h).')).toBe('ahi-essentiel.heures')
     expect(champDeLErreur('formules', 'Équilibré : taille de foyer, 1, 2-3 ou 4-6.')).toBe('ahi-equilibre.foyer')
-    expect(champDeLErreur('formules', 'Formule recommandée : une seule au plus.')).toBe('recommandee')
     expect(champDeLErreur('formules', 'Confort : valeur estimée barrée, oui ou non.')).toBe('ahi-confort.valeurEstimee')
+  })
+
+  // Messages de back/src/services/contenuSiteService.js, mot pour mot, après la relecture des libellés
+  it('libellés relus : l’erreur du serveur reste à côté du champ', () => {
+    expect(champDeLErreur('formules', 'Carte recommandée : une seule au plus parmi les cartes affichées.')).toBe('recommandee')
+    expect(champDeLErreur('formules', 'Essentiel : « Pour qui » : obligatoire.')).toBe('ahi-essentiel.cible')
+    expect(champDeLErreur('formules', 'Confort : « Heures économisées » : 15 caractères au plus.')).toBe('ahi-confort.heures')
+    expect(champDeLErreur('formules', 'Essentiel : afficher sur le site, oui ou non.')).toBe('ahi-essentiel.afficher')
+    expect(champDeLErreur('bandeau', 'Couleur du bandeau : « info » ou « important ».')).toBe('ton')
+    expect(champDeLErreur('infos', 'Message WhatsApp « Commander un pack » : obligatoire.')).toBe('messages.commande')
+    expect(champDeLErreur('infos', 'Message WhatsApp « Compléments de la semaine » : 300 caractères au plus.')).toBe('messages.complements')
+    // Le contrôle du navigateur donne le même message que le serveur
+    const f = formulesEnFormulaire(formulesPubliees(undefined))
+    f['ahi-essentiel']!.cible = ''
+    expect(controlerFormules(formulesAEnvoyer(f))).toEqual({ champ: 'ahi-essentiel.cible', message: 'Essentiel : « Pour qui » : obligatoire.' })
   })
 
   it('valeur estimée barrée : affichée par défaut, masquable par carte, envoyée et annoncée à la confirmation', () => {
@@ -369,7 +383,7 @@ describe('onglet Formules de l’admin : une carte par pack', () => {
     const liste = changements(champsFormules(PACKS), avant, formulesAEnvoyer(f))
     expect(liste.find(c => c.libelle === 'Découverte : afficher')).toMatchObject({ avant: 'non', apres: 'oui' })
     expect(liste.find(c => c.libelle === 'Découverte : ordre')).toMatchObject({ avant: 'masquée', apres: '4e place' })
-    expect(liste.find(c => c.libelle === 'Découverte : couleur')).toMatchObject({ avant: 'Savane clair', apres: 'couleur libre #7A3E9D' })
+    expect(liste.find(c => c.libelle === 'Découverte : couleur')).toMatchObject({ avant: 'Vert clair', apres: 'couleur libre #7A3E9D' })
     expect(changements(champsFormules(PACKS), avant, formulesAEnvoyer(formulesEnFormulaire(avant)))).toEqual([])
   })
 
@@ -441,7 +455,7 @@ describe('carte automatique d’un pack ouvert', () => {
     expect((onglet.get('#champ-site-ahi-etudiant-repas').element as HTMLInputElement).value).toBe('20')
     await onglet.setProps({ carte: 'ahi-decouverte' })
     expect(onglet.get('#carte-auto-ahi-decouverte').text()).toBe(
-      'Ce pack est ouvert à la commande, mais sa carte n\'apparaît pas : il manque la cible et l\'emoji (à compléter ici ou dans Formules et prix).',
+      'Ce pack est ouvert à la commande, mais sa carte n\'apparaît pas : il manque « Pour qui » et « Emoji » (à compléter ici ou dans Formules et prix).',
     )
     await onglet.setProps({ carte: 'ahi-essentiel' })
     expect(onglet.find('[id^="carte-auto-"]').exists()).toBe(false)
@@ -539,7 +553,7 @@ describe('cartes automatiques complètes laissées telles quelles', () => {
     // Masquer les trois cartes du code fait monter les cartes automatiques, qui restent telles quelles
     expect(liste(f).map(c => c.libelle)).toEqual([
       ...SLUGS.flatMap(s => [`${NOMS[s]} : afficher`, `${NOMS[s]} : ordre`]), 'Étudiant : ordre', 'Solo : ordre',
-      'Formule recommandée', // L'Équilibré, masqué, n'est plus mis en avant
+      'Carte recommandée', // L'Équilibré, masqué, n'est plus mis en avant
     ])
   })
 })
@@ -577,7 +591,7 @@ describe('brouillon d’une carte automatique incomplète', () => {
   it('complété et affiché, il est envoyé ; à moitié rempli, les textes manquants sont signalés', () => {
     const f = formulaire()
     Object.assign(f['ahi-etudiant']!, { accroche: 'Les bases du mois.', afficher: true })
-    expect(controlerFormules(formulesAEnvoyer(f, cartesAuto), PACKS_B)).toEqual({ champ: 'ahi-etudiant.heures', message: 'Étudiant : heures : obligatoire.' })
+    expect(controlerFormules(formulesAEnvoyer(f, cartesAuto), PACKS_B)).toEqual({ champ: 'ahi-etudiant.heures', message: 'Étudiant : « Heures économisées » : obligatoire.' })
     f['ahi-etudiant']!.heures = '2h'
     const envoi = formulesAEnvoyer(f, cartesAuto)
     expect(envoi['ahi-etudiant']).toMatchObject({ afficher: true, cible: '1 étudiant · par mois', accroche: 'Les bases du mois.', repas: '20', heures: '2h' })
@@ -592,7 +606,7 @@ describe('brouillon d’une carte automatique incomplète', () => {
       },
       global: { stubs: { RouterLink: RouterLinkStub } },
     })
-    expect(onglet.get('#carte-auto-ahi-etudiant').text()).toContain('il manque l\'accroche et les heures')
+    expect(onglet.get('#carte-auto-ahi-etudiant').text()).toContain('il manque « Accroche » et « Heures économisées »')
     expect((onglet.get('#champ-site-ahi-etudiant-cible').element as HTMLInputElement).value).toBe('1 étudiant · par mois')
     const aide = (champ: string) => onglet.get(`#aide-${champ}-ahi-etudiant`).text()
     expect(aide('accroche')).toContain('À compléter')

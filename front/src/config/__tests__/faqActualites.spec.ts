@@ -172,9 +172,9 @@ describe('contrôles avant l’envoi : messages du serveur', () => {
     expect(controlerFaq([q('a', { reponse: 'Avec < et > dedans.' })])?.message).toBe('Question 1 : réponse : les caractères < et > ne sont pas acceptés.')
   })
   it('FAQ : variables et accolades', () => {
-    expect(controlerFaq([q('a', { reponse: 'Le prix est {prix}, voilà.' })])?.message).toContain('Question 1 : réponse : variable inconnue : {prix}. Variables possibles : {paiement},')
-    expect(controlerFaq([q('a', { reponse: 'Une accolade { seule ici.' })])?.message).toBe('Question 1 : réponse : accolade seule ; une variable s\'écrit entre accolades, par exemple {paiement}.')
-    expect(controlerFaq([q('a', { question: 'Payer par {paiement} ?' })])?.message).toBe('Question 1 : question : les accolades ne sont acceptées que dans les réponses et les résumés, pour les variables.')
+    expect(controlerFaq([q('a', { reponse: 'Le prix est {prix}, voilà.' })])?.message).toBe('Question 1 : réponse : info du site inconnue : {prix}. Ajoutez les infos avec les boutons « + » sous le champ.')
+    expect(controlerFaq([q('a', { reponse: 'Une accolade { seule ici.' })])?.message).toBe('Question 1 : réponse : accolade { ou } en trop : ajoutez les infos avec les boutons « + ».')
+    expect(controlerFaq([q('a', { question: 'Payer par {paiement} ?' })])?.message).toBe('Question 1 : question : les accolades { } ne sont pas acceptées ici.')
   })
   it('FAQ : au moins une question affichée, 15 au plus, lien complet', () => {
     expect(controlerFaq([])?.message).toBe('Questions fréquentes : ajoutez au moins une question.')
@@ -198,8 +198,8 @@ describe('contrôles avant l’envoi : messages du serveur', () => {
     expect(controlerActualites([carte('a', { lien: { texte: 'Voir', vers: 'https://exemple.com/x' } })])?.champ).toBe('actualites.a.lien.vers')
   })
   it('identifiants invalides ou en double refusés ; nouvel identifiant unique', () => {
-    expect(controlerFaq([q('a'), q('a')])?.message).toContain('Question 2 : identifiant')
-    expect(controlerFaq([q('A')])?.message).toContain('Question 1 : identifiant')
+    expect(controlerFaq([q('a'), q('a')])?.message).toBe('Question 2 : problème d\'enregistrement. Rechargez la page, puis recommencez.')
+    expect(controlerFaq([q('A')])?.message).toBe('Question 1 : problème d\'enregistrement. Rechargez la page, puis recommencez.')
     expect(nouvelId('question', [], 1000)).toBe('question-rs')
     expect(nouvelId('question', ['question-rs'], 1000)).toBe('question-rs-2')
     expect(nouvelId('actualite', [], Date.now())).toMatch(/^[a-z0-9-]{1,40}$/)
@@ -208,10 +208,10 @@ describe('contrôles avant l’envoi : messages du serveur', () => {
     const ids = ['a', 'b', 'c']
     expect(champDeLErreur('faq', 'Question 3 : réponse : 700 caractères au plus.', ids)).toBe('faq.c.reponse')
     expect(champDeLErreur('faq', 'Question 2 : texte du lien : obligatoire.', ids)).toBe('faq.b.lien.texte')
-    expect(champDeLErreur('faq', 'Question 1 : adresse du lien : chemin du site invalide.', ids)).toBe('faq.a.lien.vers')
+    expect(champDeLErreur('faq', 'Question 1 : adresse du lien : page du site invalide (une page du site (ex. /mentions-legales) ou une section de l\'accueil (ex. #formules)).', ids)).toBe('faq.a.lien.vers')
     expect(champDeLErreur('faq', 'Question 2 : « Afficher sur le site », oui ou non.', ids)).toBe('faq.b.question')
     expect(champDeLErreur('faq', 'Questions fréquentes : 15 questions au plus.', ids)).toBe('')
-    expect(champDeLErreur('actualites', 'Carte 2 : icône, « lancement », « partenaire » ou « communaute ».', ids)).toBe('actualites.b.icone')
+    expect(champDeLErreur('actualites', 'Carte 2 : icône : choisissez Livraison, Partenaire ou Communauté.', ids)).toBe('actualites.b.icone')
     expect(champDeLErreur('actualites', 'Carte 9 : titre : 90 caractères au plus.', ids)).toBe('')
   })
 })

@@ -103,7 +103,7 @@ describe('état de chaque ligne', () => {
   it('la couleur « Or » se lit en clair dans la confirmation', () => {
     const f = formulaire()
     f['ahi-essentiel']!.couleur = COULEUR_OR
-    expect(changements(champsFormules(PACKS), site, formulesAEnvoyer(f))).toContainEqual({ libelle: 'Essentiel : couleur', avant: 'Savane clair', apres: 'Or' })
+    expect(changements(champsFormules(PACKS), site, formulesAEnvoyer(f))).toContainEqual({ libelle: 'Essentiel : couleur', avant: 'Vert clair', apres: 'Or' })
   })
 })
 

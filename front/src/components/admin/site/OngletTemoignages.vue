@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { MessageSquareQuote } from 'lucide-vue-next'
 import CarteTemoignage from '@/components/sections/CarteTemoignage.vue'
 import { REGLES_TEMOIGNAGE, jourCotonou, nouvelId, type Temoignage, type TemoignageSite } from '@/services/valeursSite'
+import ApercuDansCadre from './ApercuDansCadre.vue'
+import EtatVide from './EtatVide.vue'
 import ListeElementsSite from './ListeElementsSite.vue'
 import { CLASSES_FORMULAIRE, idChamp, idElement, temoignagesAEnvoyer } from './champsSite'
 
@@ -35,7 +38,6 @@ const etoiles = (n: number) => `${n} étoile${n > 1 ? 's' : ''} sur 5`
 
 <template>
   <div class="space-y-3">
-    <p v-if="!temoignages.length" class="text-sm p-2.5 rounded-xl bg-creme text-noir">Aucun témoignage : seuls les avis publiés depuis les espaces clients s'affichent sur l'accueil.</p>
     <ListeElementsSite
       v-model:liste="temoignages"
       prefixe="temoignages"
@@ -47,15 +49,17 @@ const etoiles = (n: number) => `${n} étoile${n > 1 ? 's' : ''} sur 5`
       :titre="t => t.prenom"
       :creer="creer"
     >
-      <template #badge="{ element }">
-        <span v-if="!element.visible" class="shrink-0 mt-2.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-creme2 text-noir">Masqué</span>
+      <template #vide>
+        <EtatVide :icone="MessageSquareQuote" titre="Aucun témoignage">Seuls les avis publiés depuis les espaces clients s'affichent sur l'accueil.</EtatVide>
       </template>
-      <template #panneau="{ element, index }">
-        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+      <template #badge="{ element }">
+        <span v-if="!element.visible" class="shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-creme2 text-noir">Masqué</span>
+      </template>
+      <template #panneau="{ element }">
           <div class="space-y-3 min-w-0">
             <label :for="id(element, 'visible')" class="flex items-center gap-3 min-h-11 p-3 rounded-xl border cursor-pointer" :class="element.visible ? 'border-foret bg-foret/5' : 'border-creme2'">
               <input :id="id(element, 'visible')" v-model="element.visible" type="checkbox" class="w-5 h-5 accent-foret" :aria-describedby="decrit(element, 'visible', false)" />
-              <span><strong class="text-noir">Afficher sur le site</strong><span class="block text-sm">Masqué : gardé ici, mais absent de l'accueil.</span></span>
+              <span><strong class="text-noir">Afficher sur le site</strong><span class="block text-sm">Masqué : gardé ici, mais absent du site.</span></span>
             </label>
             <p v-if="erreurDe(element, 'visible')" :id="`${id(element, 'visible')}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurDe(element, 'visible') }}</p>
 
@@ -69,7 +73,7 @@ const etoiles = (n: number) => `${n} étoile${n > 1 ? 's' : ''} sur 5`
               <div class="min-w-0">
                 <label :for="id(element, 'quartier')" :class="CLASSES_FORMULAIRE.etiquette">Quartier</label>
                 <input :id="id(element, 'quartier')" v-model="element.quartier" type="text" :maxlength="REGLES_TEMOIGNAGE.quartier.max" autocomplete="off" :class="CLASSES_FORMULAIRE.champ" :aria-invalid="erreurDe(element, 'quartier') ? 'true' : undefined" :aria-describedby="decrit(element, 'quartier')" />
-                <p :id="`${id(element, 'quartier')}-aide`" class="mt-1 text-sm flex justify-between gap-2"><span>Facultatif.</span><span class="shrink-0 tabular-nums">{{ element.quartier.length }}/{{ REGLES_TEMOIGNAGE.quartier.max }}</span></p>
+                <p :id="`${id(element, 'quartier')}-aide`" class="mt-1 text-sm flex justify-between gap-2"><span>Facultatif, seulement si la personne l'a accepté.</span><span class="shrink-0 tabular-nums">{{ element.quartier.length }}/{{ REGLES_TEMOIGNAGE.quartier.max }}</span></p>
                 <p v-if="erreurDe(element, 'quartier')" :id="`${id(element, 'quartier')}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurDe(element, 'quartier') }}</p>
               </div>
             </div>
@@ -106,17 +110,18 @@ const etoiles = (n: number) => `${n} étoile${n > 1 ? 's' : ''} sur 5`
               <p v-if="erreurDe(element, 'accordLe')" :id="`${id(element, 'accordLe')}-erreur`" :class="CLASSES_FORMULAIRE.erreur">{{ erreurDe(element, 'accordLe') }}</p>
             </div>
           </div>
-
-          <!-- Aperçu : la vraie carte de l'accueil -->
-          <div class="min-w-0 space-y-2 max-w-[300px] mx-auto lg:mx-0 w-full">
-            <p class="text-xs font-bold text-foret uppercase tracking-wider">Aperçu</p>
-            <div class="bg-creme rounded-3xl p-3">
-              <CarteTemoignage :temoignage="apercu(element)" :rang="index" />
-            </div>
-            <p v-if="!element.visible" class="text-sm">Masqué : cette carte n'apparaît pas sur l'accueil.</p>
-          </div>
-        </div>
       </template>
     </ListeElementsSite>
+
+    <!-- Aperçu (cadre de l'écran) : les vraies cartes de l'accueil, dans l'ordre, après les avis des clients -->
+    <ApercuDansCadre cle="temoignages">
+      <ul v-if="temoignages.length" class="p-4 space-y-4 bg-creme">
+        <li v-for="(t, i) in temoignages" :key="t.id" class="max-w-[300px] mx-auto space-y-1">
+          <CarteTemoignage :temoignage="apercu(t)" :rang="i" />
+          <p v-if="!t.visible" class="text-sm text-gris">Masqué : cette carte n'apparaît pas sur l'accueil.</p>
+        </li>
+      </ul>
+      <p v-else class="p-4 text-sm text-gris">Aucun témoignage : seuls les avis des clients s'affichent sur l'accueil.</p>
+    </ApercuDansCadre>
   </div>
 </template>

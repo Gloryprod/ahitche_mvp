@@ -52,7 +52,7 @@ describe('brouillon gardé dans le navigateur', () => {
     expect(premier.lireBrouillon('u1', 'faq')?.valeurs).toEqual(['saisie du second']) // Le plus récent d'abord
     second.effacerBrouillon('u1', 'faq') // Le second publie : son brouillon part, celui du premier reste
     expect(premier.lireBrouillon('u1', 'faq')).toEqual({ valeurs: ['saisie du premier'], modifieLe: '2026-12-27T10:00:00.000Z', base: 'v1' })
-    premier.jeterBrouillons('u1', 'faq') // « Reprendre » ou « Jeter » : tous ceux de la partie
+    premier.jeterBrouillons('u1', 'faq') // « Reprendre » ou « Effacer » : tous ceux de la partie
     expect(second.lireBrouillon('u1', 'faq')).toBeNull()
   })
   it('plus récent inutile (identique au site) : effacé, le plus ancien utile est proposé', async () => {

@@ -30,7 +30,7 @@ function clesDe(compte: string, cle: CleContenu): string[] {
 
 // Brouillon de cet onglet (publié, annulé, ou formulaire revenu au contenu du site)
 export const effacerBrouillon = (compte: string, cle: CleContenu): void => supprimer([cleBrouillon(compte, cle)])
-// Tous les brouillons de la partie, de chaque onglet (« Reprendre » ou « Jeter » : le choix est fait)
+// Tous les brouillons de la partie, de chaque onglet (« Reprendre » ou « Effacer » : le choix est fait)
 export const jeterBrouillons = (compte: string, cle: CleContenu): void => supprimer(clesDe(compte, cle))
 
 function lire(c: string): Brouillon | null {

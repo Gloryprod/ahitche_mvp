@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { CircleHelp } from 'lucide-vue-next'
 import FaqSection from '@/components/sections/FaqSection.vue'
 import { REGLES_FAQ, lienFaqValide, nouvelId, remplacerVariables, type QuestionFaq, type ValeursVariables } from '@/services/valeursSite'
+import ApercuDansCadre from './ApercuDansCadre.vue'
 import ChampAvecVariables from './ChampAvecVariables.vue'
 import ChampsLien from './ChampsLien.vue'
+import EtatVide from './EtatVide.vue'
 import ListeElementsSite from './ListeElementsSite.vue'
 import { CLASSES_FORMULAIRE, AIDE_LIEN_FAQ, faqAEnvoyer, idChamp, idElement, type QuestionFormulaire } from './champsSite'
 
@@ -43,14 +46,17 @@ const apercu = computed<QuestionFaq[]>(() => faqAEnvoyer(questions.value)
       :titre="q => q.question"
       :creer="creer"
     >
+      <template #vide>
+        <EtatVide :icone="CircleHelp" titre="Aucune question">Ajoutez au moins une question avant de publier : la section « Vous vous demandez… » en a besoin.</EtatVide>
+      </template>
       <template #badge="{ element }">
-        <span v-if="!element.visible" class="shrink-0 mt-2.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-creme2 text-noir">Masquée</span>
+        <span v-if="!element.visible" class="shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-creme2 text-noir">Masquée</span>
       </template>
       <template #panneau="{ element }">
         <div class="space-y-3">
           <label class="flex items-center gap-3 min-h-11 p-3 rounded-xl border cursor-pointer" :class="element.visible ? 'border-foret bg-foret/5' : 'border-creme2'">
             <input v-model="element.visible" type="checkbox" class="w-5 h-5 accent-foret" />
-            <span><strong class="text-noir">Afficher sur le site</strong><span class="block text-sm">Masquée : gardée ici, mais ni affichée ni donnée à Google.</span></span>
+            <span><strong class="text-noir">Afficher sur le site</strong><span class="block text-sm">Masquée : gardée ici, mais absente du site.</span></span>
           </label>
           <div>
             <label :for="idChamp(idElement('faq', element.id, 'question'))" :class="CLASSES_FORMULAIRE.etiquette">Question *</label>
@@ -81,12 +87,9 @@ const apercu = computed<QuestionFaq[]>(() => faqAEnvoyer(questions.value)
       </template>
     </ListeElementsSite>
 
-    <!-- Aperçu : la vraie section de l'accueil, sans ancre ni données structurées -->
-    <div class="space-y-2">
-      <p class="text-xs font-bold text-foret uppercase tracking-wider">Aperçu</p>
-      <div class="rounded-2xl border border-creme2 overflow-hidden">
-        <FaqSection :questions="apercu" apercu />
-      </div>
-    </div>
+    <!-- Aperçu (cadre de l'écran) : la vraie section de l'accueil, sans ancre ni données structurées -->
+    <ApercuDansCadre cle="faq">
+      <FaqSection :questions="apercu" apercu />
+    </ApercuDansCadre>
   </div>
 </template>

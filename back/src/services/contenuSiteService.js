@@ -108,9 +108,9 @@ const phrase = (debut, avant, liste) => (avant ? `${debut} : ${liste.length ? li
 // ------------------------------------------------------------------
 
 const MESSAGES = {
-  commande: 'Message WhatsApp « Commander une formule »',
+  commande: 'Message WhatsApp « Commander un pack »',
   premiereCommande: 'Message WhatsApp « Première commande »',
-  complements: 'Message WhatsApp « Produits de la semaine »',
+  complements: 'Message WhatsApp « Compléments de la semaine »',
   fondateur: 'Message WhatsApp « Client fondateur »',
 };
 
@@ -180,7 +180,7 @@ function lienBandeau(valeur) {
   const lien = texte(valeur, 'Lien du bandeau', 0, URL_MAX);
   if (!lien) return '';
   if (lien.startsWith('/')) {
-    if (!CHEMIN_INTERNE.test(lien)) refuser('Lien du bandeau : chemin du site invalide (ex. /blog).');
+    if (!CHEMIN_INTERNE.test(lien)) refuser('Lien du bandeau : page du site invalide (ex. /blog).');
     return lien;
   }
   return adresseHttps(lien, 'Lien du bandeau', ['wa.me'], (p) => /^\/[\w/-]*$/.test(p));
@@ -190,7 +190,7 @@ function validerBandeau(v) {
   if (typeof v.actif !== 'boolean') refuser('Bandeau affiché : oui ou non.');
   const message = texte(v.message, 'Message du bandeau', 0, 160);
   if (v.actif && !message) refuser('Message du bandeau : obligatoire pour afficher le bandeau.');
-  if (!['info', 'important'].includes(v.ton)) refuser('Ton du bandeau : « info » ou « important ».');
+  if (!['info', 'important'].includes(v.ton)) refuser('Couleur du bandeau : « info » ou « important ».');
   const lien = lienBandeau(v.lien);
   const texteLien = texte(v.texteLien, 'Texte du lien', 0, 40);
   if (lien && !texteLien) refuser('Texte du lien : obligatoire quand un lien est indiqué.');
@@ -272,10 +272,13 @@ const TEXTES_CARTE = {
   repas: [15, REPAS, 'chiffres et tiret seulement (ex. 20–30)'],
   heures: [15, HEURES, 'chiffres, tiret et « h » seulement (ex. 2–4h)'],
 };
-function texteCarte(valeur, champ, nom) {
+// Nom du champ dans les messages, comme l'écrit l'onglet de « Site public » (front : champsSite.ts, controlerFormules)
+const NOMS_TEXTES_CARTE = { cible: '« Pour qui »', heures: '« Heures économisées »' };
+// `libelle` : nom du champ dans le message (« Formules et prix » garde le nom de la clé : « cible »)
+function texteCarte(valeur, champ, nom, libelle = NOMS_TEXTES_CARTE[champ] ?? champ) {
   const [max, motif, refus] = TEXTES_CARTE[champ];
-  const propre = texte(valeur, `${nom} : ${champ}`, 1, max);
-  if (motif && !motif.test(propre)) refuser(`${nom} : ${champ}, ${refus}.`);
+  const propre = texte(valeur, `${nom} : ${libelle}`, 1, max);
+  if (motif && !motif.test(propre)) refuser(`${nom} : ${libelle}, ${refus}.`);
   return propre;
 }
 function emojiCarte(valeur, nom) {
@@ -289,7 +292,7 @@ function validerFormule(v, nom, publication) {
   if (!objet(v)) refuser(`${nom} : valeurs manquantes.`);
   const carte = {};
   const reglage = (champ, controle) => { if (publication || v[champ] !== undefined) carte[champ] = controle(v[champ]); };
-  reglage('afficher', (x) => (typeof x === 'boolean' ? x : refuser(`${nom} : afficher sur l'accueil, oui ou non.`)));
+  reglage('afficher', (x) => (typeof x === 'boolean' ? x : refuser(`${nom} : afficher sur le site, oui ou non.`)));
   reglage('ordre', (x) => (Number.isInteger(x) && x >= 0 && x <= 99 ? x : refuser(`${nom} : ordre, un nombre entier de 0 à 99.`)));
   reglage('emoji', (x) => emojiCarte(x, nom));
   reglage('couleur', (x) => (COULEURS.includes(x) || (typeof x === 'string' && HEXA.test(x))
@@ -311,13 +314,13 @@ function validerFormules(v, packs) {
   const publication = Array.isArray(packs);
   const connu = (slug) => (publication ? packs.some((p) => p.slug === slug) : TYPE_PACK.test(typeDepuisSlug(slug)));
   const inconnue = Object.keys(v).find((slug) => !connu(slug));
-  if (inconnue !== undefined) refuser(`Formule inconnue : ${inconnue.slice(0, 40)}.`);
+  if (inconnue !== undefined) refuser(`Pack inconnu : ${inconnue.slice(0, 40)}.`);
   const formules = {};
   for (const slug of Object.keys(v)) formules[slug] = validerFormule(v[slug], nomCarte(slug, packs), publication);
   if (publication && !cartesAffichees(formules, packs).length) refuser("Cartes de l'accueil : au moins une carte doit être affichée (pack actif).");
   // Comparateur de l'accueil : sur les cartes voulues, pack actif ou non (sa réactivation ne crée pas de conflit)
   const affichees = Object.keys(formules).filter((slug) => afficherCarte(formules, slug));
-  if (affichees.filter((slug) => formules[slug].recommandee).length > 1) refuser('Formule recommandée : une seule au plus parmi les cartes affichées.');
+  if (affichees.filter((slug) => formules[slug].recommandee).length > 1) refuser('Carte recommandée : une seule au plus parmi les cartes affichées.');
   return formules;
 }
 
@@ -432,7 +435,7 @@ const validerTextesPack = valider((v, { nom, creation }) => {
   for (const [champ, cle] of Object.entries(CHAMPS_TEXTES_PACK)) {
     if (creation ? laisseVide(v[champ]) : sansValeur(v[champ])) continue;
     if (champ === 'emoji') { champs[cle] = emojiCarte(v[champ], nom); continue; }
-    if (!BORNES_PACK[champ]) { champs[cle] = texteCarte(v[champ], champ, nom); continue; }
+    if (!BORNES_PACK[champ]) { champs[cle] = texteCarte(v[champ], champ, nom, champ); continue; }
     const [max, libelle, exemple] = BORNES_PACK[champ];
     const { min: a, max: b } = objet(v[champ]) ? v[champ] : {};
     const borne = (n) => Number.isInteger(n) && n >= 1 && n <= max;
@@ -450,35 +453,35 @@ const validerTextesPack = valider((v, { nom, creation }) => {
 // de l'admin) avec les valeurs publiées : le texte reste juste quand le paiement, les jours de livraison ou les
 // horaires changent. Liste à garder identique à celle du front.
 const VARIABLES = ['paiement', 'livraison', 'jours_livraison', 'horaires', 'whatsapp', 'nb_produits'];
-const LISTE_VARIABLES = VARIABLES.map((v) => `{${v}}`).join(', ');
 const VARIABLE = /\{([^{}]*)\}/g;
 
-// Texte qui accepte les variables : chaque accolade appartient à une variable connue (« {prix} » ou « { » seule : refus)
+// Texte qui accepte les variables : chaque accolade appartient à une variable connue (« {prix} » ou « { » seule : refus).
+// L'écran nomme les variables « infos du site », ajoutées par ses boutons « + »
 function texteAvecVariables(valeur, nom, min, max) {
   const propre = texte(valeur, nom, min, max);
   for (const [, variable] of propre.matchAll(VARIABLE)) {
     if (!VARIABLES.includes(variable)) {
-      refuser(`${nom} : variable inconnue : {${Array.from(variable).slice(0, 30).join('')}}. Variables possibles : ${LISTE_VARIABLES}.`);
+      refuser(`${nom} : info du site inconnue : {${Array.from(variable).slice(0, 30).join('')}}. Ajoutez les infos avec les boutons « + » sous le champ.`);
     }
   }
-  if (/[{}]/.test(propre.replace(VARIABLE, ''))) refuser(`${nom} : accolade seule ; une variable s'écrit entre accolades, par exemple {paiement}.`);
+  if (/[{}]/.test(propre.replace(VARIABLE, ''))) refuser(`${nom} : accolade { ou } en trop : ajoutez les infos avec les boutons « + ».`);
   return propre;
 }
 
 // Texte sans variable (question, titre, catégorie, texte d'un lien) : aucune accolade, pour qu'aucune ne s'affiche telle quelle
 function texteSansVariable(valeur, nom, min, max) {
   const propre = texte(valeur, nom, min, max);
-  if (/[{}]/.test(propre)) refuser(`${nom} : les accolades ne sont acceptées que dans les réponses et les résumés, pour les variables.`);
+  if (/[{}]/.test(propre)) refuser(`${nom} : les accolades { } ne sont pas acceptées ici.`);
   return propre;
 }
 
-// Identifiant stable d'un élément de liste (« paiement », « lancement-2026 »), unique dans la liste
+// Identifiant stable d'un élément de liste (« paiement », « lancement-2026 »), unique dans la liste : 1 à 40 caractères,
+// lettres minuscules sans accent, chiffres, tiret. Donné par l'écran, jamais saisi : un refus dit seulement de recharger.
 const IDENTIFIANT = /^[a-z0-9-]{1,40}$/;
-function identifiant(valeur, nom, vus, element) {
-  if (typeof valeur !== 'string' || !IDENTIFIANT.test(valeur)) {
-    refuser(`${nom} : identifiant invalide (1 à 40 caractères : lettres minuscules sans accent, chiffres, tiret).`);
+function identifiant(valeur, nom, vus) {
+  if (typeof valeur !== 'string' || !IDENTIFIANT.test(valeur) || vus.has(valeur)) {
+    refuser(`${nom} : problème d'enregistrement. Rechargez la page, puis recommencez.`);
   }
-  if (vus.has(valeur)) refuser(`${nom} : identifiant « ${valeur} » déjà utilisé par ${element} ${vus.get(valeur)}.`);
   return valeur;
 }
 
@@ -503,14 +506,14 @@ function lienContenu(valeur, nom, maxTexte, externe) {
   const nomVers = `${nom} : adresse du lien`;
   const vers = texte(valeur.vers, nomVers, 1, URL_MAX);
   const attendu = externe
-    ? 'chemin du site (ex. /blog), ancre de l\'accueil (ex. #formules) ou page https:// Facebook, TikTok ou WhatsApp'
-    : 'chemin du site (ex. /mentions-legales) ou ancre de l\'accueil (ex. #formules)';
+    ? 'une page du site (ex. /blog), une section de l\'accueil (ex. #formules) ou une page https:// Facebook, TikTok ou WhatsApp'
+    : 'une page du site (ex. /mentions-legales) ou une section de l\'accueil (ex. #formules)';
   if (vers.startsWith('/')) {
-    if (!CHEMIN_INTERNE.test(vers)) refuser(`${nomVers} : chemin du site invalide (${attendu}).`);
+    if (!CHEMIN_INTERNE.test(vers)) refuser(`${nomVers} : page du site invalide (${attendu}).`);
     return { texte: texteLien, vers };
   }
   if (vers.startsWith('#')) {
-    if (!ANCRE.test(vers)) refuser(`${nomVers} : ancre invalide, lettres, chiffres et tiret seulement (ex. #formules).`);
+    if (!ANCRE.test(vers)) refuser(`${nomVers} : section de l'accueil invalide, lettres, chiffres et tiret seulement (ex. #formules).`);
     return { texte: texteLien, vers };
   }
   if (!externe) refuser(`${nomVers} : ${attendu}.`);
@@ -529,7 +532,7 @@ function validerFaq(liste) {
   const faq = liste.map((q, i) => {
     const nom = `Question ${i + 1}`;
     if (!objet(q)) refuser(`${nom} : valeurs manquantes.`);
-    const id = identifiant(q.id, nom, vus, 'la question');
+    const id = identifiant(q.id, nom, vus);
     vus.set(id, i + 1);
     const question = texteSansVariable(q.question, `${nom} : question`, 5, 140);
     const reponse = texteAvecVariables(q.reponse, `${nom} : réponse`, 10, 700);
@@ -547,10 +550,10 @@ function validerActualites(liste) {
   return liste.map((c, i) => {
     const nom = `Carte ${i + 1}`;
     if (!objet(c)) refuser(`${nom} : valeurs manquantes.`);
-    const id = identifiant(c.id, nom, vus, 'la carte');
+    const id = identifiant(c.id, nom, vus);
     vus.set(id, i + 1);
     const categorie = texteSansVariable(c.categorie, `${nom} : catégorie`, 2, 30);
-    if (!ICONES.includes(c.icone)) refuser(`${nom} : icône, « lancement », « partenaire » ou « communaute ».`);
+    if (!ICONES.includes(c.icone)) refuser(`${nom} : icône : choisissez Livraison, Partenaire ou Communauté.`);
     const titre = texteSansVariable(c.titre, `${nom} : titre`, 5, 90);
     const resume = texteAvecVariables(c.resume, `${nom} : résumé`, 10, 300);
     return { id, categorie, icone: c.icone, titre, resume, lien: lienContenu(c.lien, nom, 40, true) };
@@ -646,9 +649,10 @@ const PHOTO_ID = /^site\/[\w-]{1,200}$/;
 function refusPhoto(url, publicId) {
   const cloud = process.env.CLOUDINARY_CLOUD_NAME;
   if (!cloud) return "le stockage des photos n'est pas configuré sur le serveur";
-  if (typeof publicId !== 'string' || !PHOTO_ID.test(publicId)) return 'identifiant de photo invalide ; envoyez la photo depuis cet écran';
+  const refus = 'photo non reconnue : envoyez-la de nouveau avec « Remplacer la photo »'; // Identifiant ou adresse
+  if (typeof publicId !== 'string' || !PHOTO_ID.test(publicId)) return refus;
   const attendue = new RegExp(`^https://res\\.cloudinary\\.com/${echapperRegex(cloud)}/image/upload/(?:v\\d{1,12}/)?${echapperRegex(publicId)}\\.(?:jpg|jpeg|png|webp)$`);
-  if (typeof url !== 'string' || !attendue.test(url)) return 'adresse refusée ; envoyez la photo depuis cet écran';
+  if (typeof url !== 'string' || !attendue.test(url)) return refus;
   return null;
 }
 
@@ -662,7 +666,7 @@ function validerPhoto(v, nom) {
   if (!alt) refuser(`${nom} : description obligatoire (ce que montre la photo, lue aux personnes malvoyantes).`);
   if (Array.from(alt).length < 10) refuser(`${nom} : description : 10 caractères au moins.`);
   if (v.droits !== true) {
-    refuser(`${nom} : cochez la case des droits (photo prise par l'équipe Ahitché, ou fournie avec l'accord écrit de son auteur et des personnes visibles).`);
+    refuser(`${nom} : cochez la case des droits (photo de l'équipe Ahitché, de son auteur avec son accord écrit, ou sous licence ; et accord écrit de chaque personne visible).`);
   }
   return { url, publicId: v.publicId, alt, droits: true };
 }
@@ -710,7 +714,7 @@ function validerTemoignages(liste, maintenant = new Date()) {
   return liste.map((t, i) => {
     const nom = `Témoignage ${i + 1}`;
     if (!objet(t)) refuser(`${nom} : valeurs manquantes.`);
-    const id = identifiant(t.id, nom, vus, 'le témoignage');
+    const id = identifiant(t.id, nom, vus);
     vus.set(id, i + 1);
     const prenom = texteSansVariable(t.prenom, `${nom} : prénom`, 2, 40);
     const quartier = texteSansVariable(t.quartier, `${nom} : quartier`, 0, 60);

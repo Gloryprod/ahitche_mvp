@@ -68,7 +68,7 @@ describe('alertes de chaque partie', () => {
     const packs = [...PACKS_DU_CODE, pack('ahi-etudiant', 'AHI Étudiant')]
     const cartesAuto = { 'ahi-etudiant': { carte: null, manquants: ['accroche', 'repas'], brouillon: null } }
     expect(alertes({}, { packs, cartesAuto }).formules)
-      .toEqual(['AHI Étudiant est ouvert à la commande, mais sa carte n\'apparaît pas : il manque l\'accroche et les repas.'])
+      .toEqual(['AHI Étudiant est ouvert à la commande, mais sa carte n\'apparaît pas : il manque « Accroche » et « Repas possibles ».'])
     expect(alertes({}, { prix: { ...PRIX, 'ahi-confort': null } }).formules)
       .toEqual(['Confort : pas de prix de vente dans « Formules et prix ». Le site affiche le prix de secours, 50 300 FCFA.'])
     // Pack « bientôt disponible » : sa carte ne s'affiche pas, son prix manquant n'est pas une alerte
@@ -84,7 +84,7 @@ describe('alertes de chaque partie', () => {
     const t = { id: 'awa', prenom: 'Awa', quartier: '', note: 4, texte: 'Les produits sont bons et le livreur est à l\'heure.', visible: true }
     // Publication ancienne, d'avant la date obligatoire
     expect(alertes({ temoignages: contenu([t as TemoignageSite]) }).temoignages)
-      .toEqual(['Témoignage de Awa : date de l\'accord manquante. Ajoutez-la avant la prochaine publication.'])
+      .toEqual(['Témoignage de Awa : sans date d\'accord. Si la personne a accepté par écrit, ajoutez la date ; sinon, supprimez ce témoignage et publiez.'])
     expect(alertes({ temoignages: contenu([{ ...t, accordLe: '2026-11-02' }]) }).temoignages).toEqual([])
   })
 })
@@ -98,7 +98,7 @@ describe('historique : ce qu\'une version a changé', () => {
     const b2 = { ...b1, message: 'Commandez avant le 20.', ton: 'important' }
     expect(ecartsValeurs('bandeau', b1, b2, contexte)).toEqual([
       { libelle: 'Message du bandeau', avant: 'Commandez avant le 22.', apres: 'Commandez avant le 20.' },
-      { libelle: 'Ton du bandeau', avant: 'info (fond vert forêt)', apres: 'important (fond or)' },
+      { libelle: 'Couleur du bandeau', avant: 'info (fond vert foncé)', apres: 'important (fond or)' },
     ])
     expect(ecartsValeurs('bandeau', b2, b2, contexte)).toEqual([])
   })

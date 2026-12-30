@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   AlertCircle, ArrowLeft, ChevronDown, ChevronUp, Clock, Eye, EyeOff, GripVertical, Sparkles, Star, Tags,
 } from 'lucide-vue-next'
 import FormuleCard from '@/components/ui/FormuleCard.vue'
+import ApercuDansCadre from './ApercuDansCadre.vue'
 import { COULEURS_NIVEAU, FORMULES_DU_CODE, TAILLES_FOYER, formaterPrix, type FormuleVitrine } from '@/config/formules'
 import {
   REGLES_EMOJI, REGLES_FORMULE, estTheme, trierParOrdre, type CouleurFormule, type PrixSite, type TextesFormules,
@@ -12,9 +13,10 @@ import {
 import { BLANC, contraste, contrasteTexte } from '@/services/couleurs'
 import { textesManquants, type Pack } from '@/services/packs'
 import {
-  COULEUR_OR, LIBELLES_ETAT_CARTE, NOMS_THEMES, deplacerCarte, etatCarte, formulesAEnvoyer, nomCourt, nomSurLaCarte, placeVisee,
+  COULEUR_OR, LIBELLES_ETAT_CARTE, NOMS_TEXTES_CARTE, NOMS_THEMES, deplacerCarte, etatCarte, formulesAEnvoyer, nomCourt, nomSurLaCarte,
   type CartesAuto, type EtatCarte,
 } from './champsSite'
+import { useGlisser } from './glisser'
 
 // Partie « Formules » de l'écran « Site public » (plan v2, lot 3) : la liste des cartes, une ligne par pack (emoji, nom,
 // prix, état, étoile de la recommandée), dans l'ordre de l'accueil, qui se change en glissant une ligne ou avec les
@@ -84,46 +86,15 @@ async function deplacer(slug: string, sens: -1 | 1) {
   ;(memeFleche && !memeFleche.disabled ? memeFleche : fleche(sens < 0 ? 'descendre' : 'monter'))?.focus()
 }
 
-// Glisser par la poignée (souris ou doigt) : la ligne suit le pointeur et prend sa nouvelle place dès qu'elle passe le
-// milieu d'une voisine. Le pointeur est suivi sur la fenêtre : la ligne déplacée dans la page perd la capture du
-// pointeur. shortcut: pas de défilement automatique en bord d'écran, à ajouter si la liste dépasse un écran.
+// Glisser par la poignée (souris ou doigt) : glisser.ts
 const liste = ref<HTMLOListElement | null>(null)
-const glisse = ref<{ slug: string; y0: number; dy: number; attente: boolean } | null>(null)
-function saisir(e: PointerEvent, slug: string) {
-  if (props.lectureSeule || e.button !== 0) return
-  ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-  glisse.value = { slug, y0: e.clientY, dy: 0, attente: false }
-  window.addEventListener('pointermove', bouger)
-  window.addEventListener('pointerup', lacher)
-  window.addEventListener('pointercancel', lacher)
-}
-async function bouger(e: PointerEvent) {
-  const g = glisse.value
-  if (!g || !liste.value) return
-  if (!e.buttons) return lacher() // Bouton relâché hors de la fenêtre
-  g.dy = e.clientY - g.y0
-  if (g.attente) return
-  const lignes = [...liste.value.children] as HTMLElement[]
-  const de = principales.value.indexOf(g.slug)
-  const vers = placeVisee(lignes.map(l => { const r = l.getBoundingClientRect(); return r.top + r.height / 2 }), de, e.clientY)
-  const avant = lignes[de]?.offsetTop ?? 0
-  if (!deplacerCarte(textes.value, principales.value, de, vers)) return
-  g.attente = true
-  await nextTick()
-  // La ligne a changé de place : le décalage repart de sa nouvelle position (offsetTop ignore le déplacement affiché)
-  g.y0 += (document.getElementById(`ligne-${g.slug}`)?.offsetTop ?? avant) - avant
-  g.dy = e.clientY - g.y0
-  g.attente = false
-}
-function lacher() {
-  window.removeEventListener('pointermove', bouger)
-  window.removeEventListener('pointerup', lacher)
-  window.removeEventListener('pointercancel', lacher)
-  if (!glisse.value) return
-  annoncer(glisse.value.slug)
-  glisse.value = null
-}
-onBeforeUnmount(lacher)
+const { glisse, saisir } = useGlisser({
+  liste,
+  ordre: () => principales.value,
+  deplacer: (de, vers) => deplacerCarte(textes.value, principales.value, de, vers),
+  idLigne: slug => `ligne-${slug}`,
+  lache: annoncer,
+})
 
 // --- Éditeur d'une carte ---
 const editeur = ref<HTMLElement | null>(null)
@@ -168,7 +139,7 @@ const TEXTES = [
 ] as const
 const CHIFFRES = [
   { champ: 'repas', libelle: 'Repas possibles', exemple: '20–30' },
-  { champ: 'heures', libelle: 'Heures gagnées', exemple: '2–4h' },
+  { champ: 'heures', libelle: 'Heures économisées', exemple: '2–4h' },
 ] as const
 
 // Couleur : trois thèmes réglés pour la lecture, l'or de la charte, ou une autre couleur (le titre suit le meilleur contraste)
@@ -184,10 +155,7 @@ const choisirCouleurLibre = (slug: string, e: Event) => {
 }
 function alerteCouleur(c: CouleurFormule): string {
   if (estTheme(c)) return ''
-  const rapport = contrasteTexte(c)
-  if (rapport < 4.5) {
-    return `Contraste faible (${rapport.toFixed(1).replace('.', ',')} : 1) : le texte de l'en-tête se lit mal. Choisissez une couleur plus claire ou plus foncée.`
-  }
+  if (contrasteTexte(c) < 4.5) return 'Couleur peu lisible : le nom en haut de la carte se lit mal. Choisissez une couleur plus claire ou plus foncée.'
   return contraste(c, BLANC) < 4.5 ? 'Couleur claire : sur le blanc de la carte, les chiffres et le prix s\'affichent en noir.' : ''
 }
 const NIVEAUX = [1, 2, 3] as const
@@ -199,9 +167,11 @@ function recommander(slug: string, e: Event) {
   for (const s of ordre.value) textes.value[s]!.recommandee = oui ? s === slug : s !== slug && textes.value[s]!.recommandee
 }
 
-// Aperçu : la carte du site avec les valeurs nettoyées comme à l'envoi et le prix que le site affichera.
-// Sans prix connu ici (pack créé : il vient de « Formules et prix »), l'en-tête seulement.
+// Aperçu (cadre de l'écran) : la carte du site avec les valeurs nettoyées comme à l'envoi et le prix que le site
+// affichera. Sans prix connu ici (pack créé : il vient de « Formules et prix »), l'en-tête seulement. Liste : les
+// cartes que l'accueil montre, dans l'ordre (affichées ou automatiques, commandables, avec un prix)
 const envoi = computed(() => formulesAEnvoyer(textes.value, props.cartesAuto))
+const surLeSite = computed(() => principales.value.filter(s => ['affichee', 'automatique'].includes(etat(s)) && prixAffiche(s) !== null))
 const apercu = (slug: string): FormuleVitrine => {
   const t = envoi.value[slug] ?? textes.value[slug]!
   return {
@@ -228,7 +198,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
     <!-- ============ LISTE DES CARTES ============ -->
     <template v-if="!reglages">
       <p>
-        Une ligne par pack, dans l'ordre de l'accueil. Touchez une carte pour la {{ lectureSeule ? 'voir' : 'modifier' }}.<template v-if="!lectureSeule"> Pour changer l'ordre, glissez la poignée ou utilisez les flèches.</template>
+        Une ligne par pack, dans l'ordre de l'accueil. Touchez une carte pour la {{ lectureSeule ? 'voir' : 'modifier' }}.<template v-if="!lectureSeule"> Pour changer l'ordre, faites glisser les points à gauche ou utilisez les flèches.</template>
         Le nom et le prix viennent de « Formules et prix ».
       </p>
 
@@ -241,9 +211,9 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
           :class="[
             'relative grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-1 rounded-xl border p-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foret',
             etat(slug) === 'affichee' || etat(slug) === 'automatique' ? 'border-creme2 bg-white' : 'border-dashed border-gris-lt bg-creme/50',
-            glisse?.slug === slug ? 'z-20 shadow-lg ring-2 ring-foret/40' : 'hover:bg-creme/60',
+            glisse?.id === slug ? 'z-20 shadow-lg ring-2 ring-foret/40' : 'hover:bg-creme/60',
           ]"
-          :style="glisse?.slug === slug ? { transform: `translateY(${glisse.dy}px)` } : undefined"
+          :style="glisse?.id === slug ? { transform: `translateY(${glisse.dy}px)` } : undefined"
         >
           <span
             v-if="!lectureSeule"
@@ -330,7 +300,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
     </template>
 
     <!-- ============ ÉDITEUR D'UNE CARTE ============ -->
-    <div v-else ref="editeur" class="scroll-mt-17 space-y-4" role="region" aria-labelledby="titre-editeur">
+    <div v-else ref="editeur" class="scroll-mt-32 space-y-4" role="region" aria-labelledby="titre-editeur">
       <div class="flex items-center gap-2">
         <button type="button" class="cursor-pointer shrink-0 inline-flex items-center gap-1.5 min-h-11 px-2 rounded-xl text-sm font-bold text-foret hover:bg-creme focus-visible:outline-2 focus-visible:outline-foret" @click="fermer">
           <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Cartes<span class="sr-only"> : retour à la liste</span>
@@ -351,24 +321,12 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
       <p v-else-if="cartesAuto[ouverte]" :id="`carte-auto-${ouverte}`" class="flex items-start gap-2 p-3 rounded-xl bg-or/15 text-sm text-noir">
         <AlertCircle class="w-4 h-4 shrink-0 text-red-700" aria-hidden="true" />
         <span>
-          Ce pack est ouvert à la commande, mais sa carte n'apparaît pas : il manque {{ textesManquants(cartesAuto[ouverte]!.manquants) }}
+          Ce pack est ouvert à la commande, mais sa carte n'apparaît pas : il manque {{ textesManquants(cartesAuto[ouverte]!.manquants, NOMS_TEXTES_CARTE) }}
           (à compléter ici ou dans <RouterLink :to="{ name: 'formulas-page' }" class="font-bold text-foret underline underline-offset-2 hover:text-savane">Formules et prix</RouterLink>).
         </span>
       </p>
 
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
-        <!-- Aperçu : la carte du site (sans valeur estimée barrée, calculée par le serveur), réduite sur téléphone pour
-             laisser voir les premiers champs -->
-        <div class="min-w-0 lg:order-2 lg:sticky lg:top-4 space-y-2">
-          <div class="max-w-[340px] mx-auto lg:mx-0">
-            <div :class="['max-sm:[zoom:0.85]', apercu(ouverte).recommandee ? 'pt-4' : '']">
-              <FormuleCard :formule="apercu(ouverte)" :entete-seule="prixAffiche(ouverte) === null" />
-            </div>
-          </div>
-          <p v-if="prixAffiche(ouverte) === null" class="text-sm">En-tête seulement : repas, heures et prix s'affichent avec le prix de vente du pack.</p>
-        </div>
-
-        <fieldset :disabled="lectureSeule" class="min-w-0 space-y-6 lg:order-1">
+      <fieldset :disabled="lectureSeule" class="min-w-0 space-y-6">
           <legend class="sr-only">Réglages de la carte {{ packDe(ouverte).nom }}</legend>
 
           <!-- Texte de la carte -->
@@ -389,7 +347,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
                 <p :id="`aide-${c.champ}-${ouverte}`" class="mt-1 text-sm"><strong v-if="aCompleter(ouverte, c.champ)" class="text-red-700">À compléter · </strong>Ex. {{ c.exemple }}</p>
               </div>
             </div>
-            <p class="text-sm -mt-1">Chiffres et tiret (20–30), plus « h » pour les heures (2–4h) : des estimations, pas des promesses.</p>
+            <p class="text-sm -mt-1">Chiffres et tiret (20–30), plus « h » pour les heures (2–4h) : des estimations prudentes, tirées du contenu du pack.</p>
             <template v-for="c in CHIFFRES" :key="c.champ">
               <p v-if="erreurDe(`${ouverte}.${c.champ}`)" :id="`${idChamp(`${ouverte}.${c.champ}`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${ouverte}.${c.champ}`) }}</p>
             </template>
@@ -460,13 +418,13 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
             <div>
               <label :for="idChamp(`${ouverte}.afficher`)" :class="[caseACocher, reglages.afficher ? 'border-foret bg-foret/5' : 'border-creme2 bg-white']">
                 <input :id="idChamp(`${ouverte}.afficher`)" v-model="reglages.afficher" type="checkbox" class="w-5 h-5 accent-foret" v-bind="attributsErreur(`${ouverte}.afficher`, `aide-afficher-${ouverte}`)" />
-                Afficher sur l'accueil
+                Afficher sur le site
               </label>
               <p :id="`aide-afficher-${ouverte}`" class="mt-1 text-sm">
                 <template v-if="packDe(ouverte).statut === 'inactif'">Pack inactif : sa carte reste masquée sur l'accueil, même cochée.</template>
                 <template v-else-if="packDe(ouverte).bientotDisponible">Bientôt disponible : ce pack ne peut pas encore être commandé.</template>
                 <template v-else-if="!reglages.afficher">
-                  Masquée : la carte n'apparaît pas sur l'accueil.<template v-if="!envoi[ouverte]"> Ses réglages ne sont enregistrés qu'avec ses quatre textes.</template>
+                  Masquée : gardée ici, mais absente du site.<template v-if="!envoi[ouverte]"> Ses réglages ne sont enregistrés qu'avec ses quatre textes.</template>
                 </template>
                 <template v-else>Affichée : sa place se règle dans la liste des cartes.</template>
               </p>
@@ -481,7 +439,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
               <p :id="`aide-recommandee-${ouverte}`" class="mt-1 text-sm">
                 <template v-if="!reglages.afficher">Affichez d'abord la carte.</template>
                 <template v-else>
-                  Badge « Le plus choisi » tant que le visiteur n'a pas indiqué la taille de son foyer. Une seule carte à la fois<template v-if="autreRecommandee && !recommandeeAffichee(ouverte)"> : elle remplacera {{ nomCourt(packDe(autreRecommandee).nom) }}</template>.
+                  La carte affiche « Le plus choisi » tant que le visiteur n'a pas dit combien il est à la maison. Une seule carte à la fois<template v-if="autreRecommandee && !recommandeeAffichee(ouverte)"> : elle remplacera {{ nomCourt(packDe(autreRecommandee).nom) }}</template>.
                 </template>
               </p>
             </div>
@@ -492,7 +450,7 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
                 <option v-for="taille in TAILLES_FOYER" :key="taille.valeur" :value="taille.valeur">{{ taille.libelle }}</option>
                 <option value="">Aucune taille</option>
               </select>
-              <p :id="`aide-foyer-${ouverte}`" class="mt-1 text-sm">Réponse au comparateur « Combien êtes-vous à la maison ? ». Plusieurs cartes peuvent viser la même taille.</p>
+              <p :id="`aide-foyer-${ouverte}`" class="mt-1 text-sm">Carte proposée quand le visiteur répond à « Combien êtes-vous à la maison ? ». Plusieurs cartes peuvent avoir la même réponse.</p>
               <p v-if="erreurDe(`${ouverte}.foyer`)" :id="`${idChamp(`${ouverte}.foyer`)}-erreur`" role="alert" :class="erreurChamp">{{ erreurDe(`${ouverte}.foyer`) }}</p>
             </div>
 
@@ -503,8 +461,9 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
                 Prix barré (valeur estimée)
               </label>
               <p :id="`aide-valeur-${ouverte}`" class="mt-1 text-sm">
-                Montant barré au-dessus du prix, calculé par le serveur quand il est connu. Décochez pour une offre dont la valeur
-                doit d'abord être validée par un juriste (par exemple un prix de lancement bien plus bas que la valeur).
+                Montant barré au-dessus du prix, calculé par le serveur quand il est connu. Ce n'est ni un ancien prix ni une remise :
+                ne parlez jamais de réduction à partir de ce montant. Décochez pour une offre dont la valeur doit d'abord être validée
+                par un juriste (par exemple un prix de lancement bien plus bas que la valeur).
               </p>
               <p v-if="erreurDe(`${ouverte}.valeurEstimee`)" :id="`${idChamp(`${ouverte}.valeurEstimee`)}-erreur`" :class="erreurChamp">{{ erreurDe(`${ouverte}.valeurEstimee`) }}</p>
             </div>
@@ -515,18 +474,37 @@ const caseACocher = 'flex items-center gap-3 min-h-11 p-3 rounded-xl border curs
                 Prix de vente : <strong class="tabular-nums">{{ formaterPrix(prix[ouverte]!) }} FCFA</strong> par mois
               </p>
               <p v-else-if="prixDuCode(ouverte) !== null" class="text-noir">
-                Pas de prix de vente en base (formule inactive, bientôt disponible ou sans prix) : le site affiche le prix par défaut,
+                Aucun prix de vente dans « Formules et prix » (pack inactif, bientôt disponible ou sans prix) : le site affiche le prix de secours,
                 <strong class="tabular-nums whitespace-nowrap">{{ formaterPrix(prixDuCode(ouverte)!) }} FCFA</strong>.
               </p>
-              <p v-else class="text-noir">Le prix vient de l'écran « Formules et prix » : la carte ne s'affiche qu'avec un prix de vente en base et un pack ouvert à la commande (pas « bientôt disponible »).</p>
+              <p v-else class="text-noir">Le prix vient de l'écran « Formules et prix » : la carte ne s'affiche qu'avec un prix de vente et un pack ouvert à la commande.</p>
               <p v-if="typeof prix[ouverte] === 'number' && prixDuCode(ouverte) !== null && prix[ouverte] !== prixDuCode(ouverte)">Prix de secours, affiché si le serveur ne répond pas : <span class="tabular-nums whitespace-nowrap">{{ formaterPrix(prixDuCode(ouverte)!) }} FCFA</span>.</p>
               <RouterLink :to="{ name: 'formulas-page' }" class="inline-flex items-center gap-1.5 min-h-11 text-savane font-bold hover:text-foret">
-                <Tags class="w-4 h-4 shrink-0" aria-hidden="true" /> Modifier le prix dans Formules et prix
+                <Tags class="w-4 h-4 shrink-0" aria-hidden="true" /> Ouvrir « Formules et prix »
               </RouterLink>
             </div>
           </section>
         </fieldset>
-      </div>
     </div>
+
+    <!-- Aperçu (cadre de l'écran) : la carte ouverte (sans valeur estimée barrée, calculée par le serveur), sinon la
+         rangée de cartes de l'accueil -->
+    <ApercuDansCadre cle="formules">
+      <div class="px-4 py-6 bg-creme2/40">
+        <template v-if="reglages">
+          <div :class="['max-w-[340px] mx-auto', apercu(ouverte).recommandee ? 'pt-4' : '']">
+            <FormuleCard :formule="apercu(ouverte)" :entete-seule="prixAffiche(ouverte) === null" />
+          </div>
+          <p v-if="prixAffiche(ouverte) === null" class="mt-2 text-sm text-gris">Haut de la carte seulement : repas, heures et prix s'afficheront quand le pack aura un prix de vente.</p>
+        </template>
+        <!-- Même rangée que la section des formules : glissée sur téléphone, trois colonnes sur ordinateur -->
+        <div v-else-if="surLeSite.length" class="flex md:flex-wrap md:justify-center gap-4 md:gap-8 items-stretch overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-4 px-4 pt-6 pb-4 [scrollbar-width:none]">
+          <div v-for="slug in surLeSite" :key="slug" class="snap-center shrink-0 w-[85%] sm:w-[60%] md:w-[calc((100%_-_4rem)/3)] flex">
+            <FormuleCard :formule="apercu(slug)" />
+          </div>
+        </div>
+        <p v-else class="text-sm text-gris">Aucune carte affichée : la section « Nos formules » n'a rien à montrer.</p>
+      </div>
+    </ApercuDansCadre>
   </div>
 </template>

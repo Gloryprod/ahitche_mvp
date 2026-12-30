@@ -74,15 +74,18 @@ test('publication refusée : pack inconnu, aucune carte affichée, deux recomman
   const sansNiveau = { ...PUBLICATION['ahi-etudiant'] };
   delete sansNiveau.niveau;
   for (const [valeurs, motif] of [
-    [{ ...PUBLICATION, 'ahi-inconnu': carte() }, /^Formule inconnue : ahi-inconnu\.$/],
+    [{ ...PUBLICATION, 'ahi-inconnu': carte() }, /^Pack inconnu : ahi-inconnu\.$/],
     [toutes({ afficher: false }), /au moins une carte doit être affichée/],
     [{ ...toutes({ afficher: false }), 'ahi-inactif': carte() }, /au moins une carte doit être affichée/], // Seul un pack inactif
-    [avec('ahi-etudiant', { recommandee: true }), /recommandée : une seule au plus/],
+    [avec('ahi-etudiant', { recommandee: true }), /^Carte recommandée : une seule au plus parmi les cartes affichées\.$/],
+    // Champs nommés comme dans l'onglet de « Site public »
+    [avec('ahi-etudiant', { cible: '' }), /^AHI Étudiant test : « Pour qui » : obligatoire\.$/],
+    [avec('ahi-etudiant', { heures: 'deux' }), /^AHI Étudiant test : « Heures économisées », chiffres, tiret et « h » seulement \(ex\. 2–4h\)\.$/],
     ...['rouge', '#12345', '#GGGGGG', '#1C2E4A;', 12, null].map((couleur) => [avec('ahi-etudiant', { couleur }), /couleur, savane, foret, marine/]),
     ...['', '   ', '<b>', 'abcdefghi', '\u0007', '\u0085', '\u0090', 5].map((emoji) => [avec('ahi-etudiant', { emoji }), /AHI Étudiant test : emoji/]),
     [avec('ahi-etudiant', { niveau: 4 }), /niveau de confort/], [{ ...PUBLICATION, 'ahi-etudiant': sansNiveau }, /niveau de confort/],
     [avec('ahi-etudiant', { ordre: 100 }), /ordre/], [avec('ahi-etudiant', { ordre: 1.5 }), /ordre/],
-    [avec('ahi-etudiant', { afficher: 'oui' }), /afficher sur l'accueil/], [avec('ahi-etudiant', { foyer: '7' }), /taille de foyer, 1, 2-3, 4-6 ou aucune/],
+    [avec('ahi-etudiant', { afficher: 'oui' }), /afficher sur le site/], [avec('ahi-etudiant', { foyer: '7' }), /taille de foyer, 1, 2-3, 4-6 ou aucune/],
   ]) {
     const r = await publier(admin, valeurs);
     assert.ok(r.statut === 400 && motif.test(r.json?.message), `${JSON.stringify(valeurs['ahi-etudiant'])} -> ${JSON.stringify(r)}`);
